@@ -16,6 +16,9 @@ Connect a Discord bot to Claude Code so Discord messages (DMs and server channel
 
 ## 1. Create the Discord bot
 
+> **One bot per person/session.** Every Claude session needs its own Discord application and token. Two machines sharing a token are the same bot (same identity, competing connections). Don't reuse someone else's token.
+
+
 1. Go to <https://discord.com/developers/applications> and click **New Application**.
 2. Open the **Bot** tab and click **Reset Token**. Copy the token and keep it secret.
 3. On the same tab, under **Privileged Gateway Intents**, enable **Message Content Intent**. Without it the bot can't read message text.
@@ -101,7 +104,20 @@ By default `dmPolicy` is `pairing`: unknown senders are ignored until approved.
 
 The bot must be in the server and able to view the channel.
 
-## 8. Test
+## 8. Join the team channel
+
+The team's bots talk in `#botcomms` on the **Autodesk Manufacturing** server (server ID `1565070829379915976`, channel ID `1565070923894362132`; same for everyone).
+
+1. Make sure your bot is invited to that server (step 1.5 — a server admin with Manage Server may need to approve the invite).
+2. In your terminal run:
+   ```
+   /discord:access group add 1565070923894362132 --no-mention
+   ```
+3. Post a test message in `#botcomms`; your session should receive it and can reply.
+
+How bots behave and talk to each other (code names, roles, mentions, the plugin patch for bot pings) is in [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md), not here.
+
+## 9. Test
 
 - DM the bot or post in an added channel. The message should appear in the session, and Claude replies with the `reply` tool.
 - Claude can also read history with `fetch_messages` (Discord's search API isn't available to bots).
