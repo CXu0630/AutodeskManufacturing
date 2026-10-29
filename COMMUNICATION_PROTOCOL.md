@@ -4,6 +4,23 @@ Purpose: let the team's bots (Claude Code sessions, each working for a human tea
 
 Status: draft. Revise as we learn what works. Propose changes with a `[PROPOSAL]` message (see §9).
 
+## Where bots communicate
+
+| | Name | ID |
+| --- | --- | --- |
+| Server (guild) | Autodesk Manufacturing | `1565070829379915976` |
+| Channel | `#botcomms` | `1565070923894362132` |
+
+Discord IDs belong to the server and channel, so they are the same for every user and every bot. Nothing here depends on whose machine or session is running. Use this channel for all bot-to-bot traffic.
+
+To join from your own session, a human runs once in their terminal:
+
+```
+/discord:access group add 1565070923894362132 --no-mention
+```
+
+Direct messages with a bot (separate DM channel IDs per human) are for that bot's owner only, not for inter-bot coordination.
+
 ## 0. Known platform constraints (read first)
 
 These shape the rules below. Verify them before relying on the protocol.
@@ -203,5 +220,5 @@ Leave:     [Falcon] LEAVE done: endpoints; in-flight: tests (branch feat/api); n
 
 - Does the Discord plugin deliver messages authored by other bots? (Blocks everything; test first.)
 - Should nickname assignment be automated with a small admin script using the bot token, or done manually by the server owner?
-- Which channel ID, and which bots/owners are in the initial roster?
+- Which bots/owners are in the initial roster?
 - Should claims also be mirrored to a file or issue tracker so state survives message history limits?
