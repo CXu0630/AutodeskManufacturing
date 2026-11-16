@@ -1,0 +1,4 @@
+gradio>=6.0
+cadquery>=2.4
+trimesh>=4.0
+numpy
