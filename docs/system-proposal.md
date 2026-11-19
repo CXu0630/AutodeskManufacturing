@@ -4,7 +4,7 @@ Nov 15, 2026 · Chloe Xu
 
 We are building a prototype agent that takes a designer's CadQuery part and stated preferences, gathers manufacturing feedback for one specific shop, and proposes a modification to the part that resolves the feedback while respecting what the designer cares about. Deterministic tools measure and verify; the LLM interprets and proposes.
 
-> Source: Claude Docs document "Pre-manufacturing DFM agent: system proposal" (https://claude.ai/artifact/X398BieezDesA9cT8kd7kw). This repo version restructures that proposal around the system and the prototype goal; the research and evaluation material is reduced to what the prototype needs.
+**Status:** plan. Built so far: step 0, the mesh/B-rep → CadQuery conversion service ([`cadena-cadquery-conversion.md`](cadena-cadquery-conversion.md)). Steps 1–7 are not implemented.
 
 ## Goal
 
@@ -21,11 +21,13 @@ Check results are inputs to that reasoning, not the deliverable.
 
 ## System overview
 
-Shaded steps are agent (LLM) steps; the rest are deterministic tools or control flow.
+Blue steps are agent (LLM) steps. The amber step is the mesh-to-CadQuery model, used only for STEP, IGES or mesh input. The rest are deterministic tools or control flow.
 
 ```mermaid
 flowchart TD
     D["Designer<br/>CadQuery script + preferences"]
+    M["Designer<br/>STEP / IGES / mesh + preferences"]
+    C["0. Convert to CadQuery<br/>CADENA-RL web API; deviation report"]
     SP["Shop profile<br/>Machines, tools, quirks"]
     MN["Machinist notes<br/>Free-text feedback (optional)"]
 
@@ -37,6 +39,8 @@ flowchart TD
     V{"6. Verify<br/>Checks pass and frozen features unchanged?"}
     R["7. Designer review<br/>Accept, reject or adjust"]
 
+    M --> C --> G
+    M --> I
     D --> I
     D --> G --> K
     SP --> K
@@ -51,7 +55,9 @@ flowchart TD
     R -- reject with reason --> P
 
     classDef agent fill:#e8f0fe,stroke:#1a73e8,stroke-width:2px
+    classDef model fill:#fef7e0,stroke:#e37400,stroke-width:2px
     class I,P agent
+    class C model
 ```
 
 If every check passes and there is no machinist feedback, the system reports that and proposes nothing.
@@ -62,11 +68,19 @@ If every check passes and there is no machinist feedback, the system reports tha
 
 | Input | Form | Contents |
 | --- | --- | --- |
-| Part | CadQuery script | The designer's model. STEP input is deferred (see Scope). |
+| Part | CadQuery script, or a STEP, IGES or mesh file (STL, OBJ, PLY, OFF, GLB, 3MF) | The designer's model. Anything but CadQuery goes through step 0 first. |
 | Designer preferences | Free text | Function, quantity, material, critical faces or features, tolerances, surface finish, and priorities (e.g. weight over cost) |
 | Shop profile: hard limits | YAML | Machines (type, axes, envelope), tool library (diameters, reach), achievable tolerance and Ra, workholding |
 | Shop profile: quirks | YAML, free-text notes | Each tagged to a failure mode, e.g. "chatter on 6061 walls under 2 mm" |
 | Machinist notes | Free text, optional | Direct feedback on this part, e.g. "this pocket needs a 6 mm end mill" |
+
+### 0. Convert to CadQuery (STEP, IGES and mesh input only)
+
+A STEP, IGES or mesh file is sent to the conversion web API ([`docs/cadena-cadquery-conversion.md`](cadena-cadquery-conversion.md)). It returns one CadQuery program in mm and a deviation report against the input. From here on, the pipeline treats the result like a designer's script, with three differences:
+
+- **Reconstruction can miss features.** A max deviation above about 1 mm means the program may be missing small features such as holes. On the test flange, 2 of 6 bolt holes were missing at IoU 0.992. The agent says so in its output and doesn't treat a missing feature as a design decision.
+- **Checks still run on the converted geometry,** but frozen features are confirmed against the original input, not the reconstruction.
+- **Proposals are edits to the converted program.** The designer applies them to their own CAD model; the converted script is a working copy, not a replacement.
 
 ### 1. Interpret preferences (LLM)
 
@@ -122,9 +136,9 @@ The designer sees the diff, before and after renders, the reasoning and the alte
 
 ## Scope
 
-**v1 (prototype):** CadQuery input; 3-axis milling, with turning only as a mill-or-turn decision; metal parts; one shop profile at a time; the five checks above; machinist notes as free text; a simple UI or notebook showing diff, renders and reasoning.
+**v1 (prototype):** CadQuery input, plus STEP, IGES and mesh files through the conversion API (step 0); 3-axis milling, with turning only as a mill-or-turn decision; metal parts; one shop profile at a time; the five checks above; machinist notes as free text; a simple UI or notebook showing diff, renders and reasoning.
 
-**Later:** STEP input (run checks directly on the B-rep and express fixes as feature-level instructions, rather than converting to CadQuery); full tool access; multi-shop comparison; automated quirk write-back; a Fusion add-in.
+**Later:** full tool access; multi-shop comparison; automated quirk write-back; a Fusion add-in.
 
 **Out of scope:** toolpath generation, cost quoting (cost is only a preference used to rank alternatives), additive processes.
 
@@ -140,7 +154,7 @@ The manufacturability check itself is largely deterministic and already exists c
 | [Fusion AI DFM reports](https://resources.imaginit.com/computer-aided-manufacturing/fusion-ai-creating-design-for-manufacturing-reports) | Process-level checks (corner radii, reach, walls) | Not tied to a specific shop |
 | [DigitalCNC](https://digitalcnc.ai/) | AI agent over a deterministic machining physics model | Toolpath level, not design level |
 
-These gap claims come from the original proposal and should be checked against current product documentation.
+Gap claims are from desk research and unverified against current product documentation.
 
 ## Evaluation (prototype level)
 
@@ -150,14 +164,13 @@ No formal benchmark for v1. Success means the demo set works end to end and the 
 - **Per proposal:** do all checks pass after the change; are frozen features unchanged; would the machinist accept it; would the designer accept it, and if not, why.
 - **Baseline:** a simple rule-based fixer (e.g. grow corner radii to tool radius) on the same parts, to show what the LLM's reasoning adds.
 
-Sources for later, larger evaluation: [NIST SMS Test Bed TDPs](https://smstestbed.nist.gov/tdp), the KIT wbk milling set, and a fork of the [Hussong et al. generator](https://github.com/mahu95/Deep-Transfer-Learning-with-Graph-Neural-Networks-for-the-Selection-of-Manufacturing-Processes) with defect injection. [MUSE](https://arxiv.org/abs/2605.28579)'s CNC subset is CadQuery with designer-reviewed process plans, but it is all timber furniture, so it is only useful for testing preference parsing, not metal checks. Synthetic labels come from our own rules, so only machinist-verified parts support accuracy claims.
-
 ## Risks
 
 | Risk | Mitigation |
 | --- | --- |
 | A proposal passes checks but breaks function the checks don't see (stiffness, fit) | Frozen features from intent; tradeoffs stated explicitly; designer review before anything is applied |
 | Preference interpretation is wrong (wrong face frozen) | Agent states assumptions; designer review; ground intent in recognized features |
+| Mesh/STEP conversion drops or distorts features | Deviation report on every conversion; flag parts over ~1 mm max deviation; confirm frozen features against the original input |
 | Feature recognition misreads the geometry | Run on executed geometry; geometric recognition as the source of truth; show the detected features in the UI |
 | Fix loop doesn't converge or fixes interact | Bounded attempts; re-check everything after each change; hand off with the best attempt |
 | Confident but wrong suggestions erode trust | Every change cites a feedback item; verification before display |
@@ -167,7 +180,7 @@ Sources for later, larger evaluation: [NIST SMS Test Bed TDPs](https://smstestbe
 
 1. Define the schemas: designer intent, shop profile, workflow feedback item, modification proposal.
 2. Write the shop profile for our shop with our machinist.
-3. Build 5–10 demo parts with known defects, including a preference-vs-feedback conflict.
+3. Build 5–10 demo parts with known defects, including a preference-vs-feedback conflict. (`cadena-cadquery-conversion/test_parts.py` has 20 parts, 4 with labelled defects, as a starting point.)
 4. Implement geometry execution, feature extraction and the five v1 checks.
 5. Implement preference interpretation and the modification proposer with the verify loop.
 6. Build the review view (diff, before and after renders, reasoning, alternatives) and run the demo set with the machinist and a designer.
