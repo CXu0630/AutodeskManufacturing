@@ -19,6 +19,7 @@ Slim guidelines. Details live in the docs below; read the relevant one before wo
 | [`README.md`](README.md) | Project overview and status |
 | [`docs/system-proposal.md`](docs/system-proposal.md) | The DFM agent plan (not built yet, except step 0): components, scope, evaluation, risks, next steps |
 | [`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md) | CAD/mesh → CadQuery service (CADENA-RL on Modal): usage, keys, internals, pitfalls. Read the Pitfalls before changing it |
+| [`docs/cost-model.md`](docs/cost-model.md) | Operation-count / cost model: FabriCAD loader, how FabriCAD prices steps, clamps vs. approach directions, pitfalls |
 | [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md) | How bots coordinate in `#botcomms`: code names, roles, mentions, conflicts, silence rules |
 | [`DISCORD_SETUP.md`](DISCORD_SETUP.md) | Connecting a Claude Code session to Discord and joining `#botcomms` |
 

@@ -140,7 +140,17 @@ The designer sees the diff, before and after renders, the reasoning and the alte
 
 **Later:** full tool access; multi-shop comparison; automated quirk write-back; a Fusion add-in.
 
-**Out of scope:** toolpath generation, cost quoting (cost is only a preference used to rank alternatives), additive processes.
+**Out of scope:** toolpath generation, additive processes.
+
+## Cost estimate (plan, not built)
+
+The goal is to price a part from predicted operation counts, so that a proposal can state its cost change. The analysis so far is in [`cost-model.md`](cost-model.md).
+
+1. Compute exactly from the B-rep: removed volume and machined area.
+2. Predict per subtractive step: clamps (setups), feature count, and thread and fit counts. Tool changes are dropped (constant in FabriCAD).
+3. Combine them with the step formulas in `cost-model.md`, with rates taken from the shop profile.
+4. Baseline: clamps = distinct approach directions from recognized features (`approach.py`, which uses ground-truth substeps today). Learned model: a B-rep encoder (UV-Net or similar) with Poisson count heads conditioned on material, trained on FabriCAD 1k-detailed once it arrives.
+5. Evaluate on parts with machinist-verified setups and prices. FabriCAD labels follow its generator's rules, so they don't count as ground truth.
 
 ## Prior work and positioning
 

@@ -2,7 +2,7 @@
 
 A prototype pre-manufacturing design-for-manufacturability (DFM) agent. It takes a designer's CadQuery part and preferences, gathers manufacturing feedback for one specific shop, and proposes a modification to the part that resolves the feedback while respecting the designer's intent.
 
-**Status:** the CAD/mesh → CadQuery conversion service is deployed ([`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md)). The DFM agent itself is planned ([`docs/system-proposal.md`](docs/system-proposal.md)), not built.
+**Status:** the CAD/mesh → CadQuery conversion service is deployed ([`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md)). Analysis for an operation-count cost model is under way ([`docs/cost-model.md`](docs/cost-model.md)). The DFM agent itself is planned ([`docs/system-proposal.md`](docs/system-proposal.md)), not built.
 
 ## What it does
 
@@ -17,6 +17,7 @@ Deterministic tools measure and verify; the LLM interprets preferences and feedb
 | --- | --- |
 | [`docs/system-proposal.md`](docs/system-proposal.md) | The DFM agent plan: components, scope, evaluation, risks, next steps |
 | [`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md) | CAD/mesh → CadQuery service: usage, API keys, how it works, results, pitfalls |
+| [`docs/cost-model.md`](docs/cost-model.md) | Cost model analysis on FabriCAD: loader, step pricing formulas, setups vs. approach directions |
 | [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md) | How the team's Claude bots coordinate in the Discord `#botcomms` channel |
 | [`DISCORD_SETUP.md`](DISCORD_SETUP.md) | Connecting a Claude Code session to Discord |
 | [`CLAUDE.md`](CLAUDE.md) | Short guidelines and doc directory for Claude Code sessions |
