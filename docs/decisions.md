@@ -50,6 +50,14 @@ Append-only log of non-obvious choices for the validator ([`validator.md`](valid
 | D-39 | Open | T-01.1 and T-03 measure against the **nominal thread diameter** (from `critical_features[].thread.spec`), not the tap-drill diameter of the modelled hole. | Thread-depth rules of thumb ("2 × D") use the nominal size; with the 3.3 mm tap drill an M4 × 8 thread would read 2.42 instead of 2.0. |
 | D-40 | Settled | Missing-input user items are grouped: one per rule and missing input, listing the affected features. | Two blind holes should not make two identical questions. |
 
+| D-41 | Open | Drill-point bottoms count as `conical_standard_drill_point` when the included angle is 118° or 135° (±1°); other cones are `conical_other`. | The ruleset says "standard drill point" without listing angles; these are the two common twist-drill points. Move to the shop profile if a shop uses others. |
+| D-42 | Open | Draft / taper (A-04) = a planar face 0.1°–20° off a principal axis, or a cone with half-angle ≤ 20° that is not part of a hole. Chamfers are separate: narrow faces oblique to the two faces they bridge. | The ruleset gives no angle; 20° keeps 45° chamfers and 59° drill points out. |
+| D-43 | Settled | A critical feature's `selector` is applied to the tied candidates' faces, not the whole solid, so `">X"` means "the candidate farthest in +X". It only ever breaks ties. | On the whole solid, directional selectors pick the stock faces and never narrow a tie. |
+| D-44 | Open | `min_concave_radius_or_gap` = the smaller of the feature's smallest non-zero corner radius and half its narrowest gap, i.e. the largest tool radius that fits. Sharp corners are left to F-01. | P-08 / F-07 need a tool-size bound; a sharp corner would make every bound zero. |
+| D-45 | Open | Access is straight-line visibility from sample points on each face. A face no allowed setup can see is low confidence (review), because a T-slot or keyseat cutter may still reach it; `undercut` features are always low confidence. | Visibility ignores side-cutting tools; a hard fail would be wrong for T-slots. |
+
+| D-46 | Open | Measurements from analytic faces (planes, cylinders, cones, tori) carry `uncertainty_mm: 0`: a sharp corner is exactly 0 and a modelled 3.0 mm hole is exactly 3.0, so the operator decides at the limit. Heuristic measurements (fallback widths, visibility access) carry 0.01 mm. | With the 0.001 mm output quantum as uncertainty, every value exactly at a limit became a review item. Rounding to 0.001 mm is far below any machining tolerance. |
+
 ## Tooling
 
 | # | Status | Decision | Why |
