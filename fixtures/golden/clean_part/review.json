@@ -1,0 +1,142 @@
+{
+  "schema": "review/1",
+  "request_id": "golden-clean_part",
+  "iteration": 1,
+  "decisions": [
+    {
+      "rule_id": "E-02",
+      "feature_id": null,
+      "decision": "pass",
+      "rationale": "No edge has to stay sharp: the request declares no critical features and no sharp-edge requirement.",
+      "evidence": [
+        {
+          "kind": "request",
+          "detail": "critical_features is empty; no sharp-edge callout requested"
+        }
+      ]
+    },
+    {
+      "rule_id": "E-03",
+      "feature_id": null,
+      "decision": "pass",
+      "rationale": "The only radii are the pocket's vertical corner radii, left by the end mill; none is a blend required to run tangent into a milled face.",
+      "evidence": [
+        {
+          "kind": "model_source",
+          "detail": "clean_plate.py: .edges('|Z').fillet(corner_r) on the pocket cutter only"
+        }
+      ]
+    },
+    {
+      "rule_id": "E-04",
+      "feature_id": null,
+      "decision": "pass",
+      "rationale": "The cutter exits only at the pocket rim on the top face, which is open and reachable from +Z for deburring.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "detail": "features.json: pocket access ['+Z']; no unrecognized faces"
+        }
+      ]
+    },
+    {
+      "rule_id": "P-03",
+      "feature_id": null,
+      "decision": "pass",
+      "rationale": "No square-cornered mating part is declared for the pocket.",
+      "evidence": [
+        {
+          "kind": "request",
+          "detail": "critical_features is empty; no mating geometry"
+        }
+      ]
+    },
+    {
+      "rule_id": "W-03",
+      "feature_id": null,
+      "decision": "pass",
+      "rationale": "Rigid under clamping: 10 mm side walls and a 17 mm floor under an 8 mm deep pocket in a 100 x 50 x 25 block.",
+      "evidence": [
+        {
+          "kind": "cross_check",
+          "detail": "bounding box 100 x 50 x 25 by BRepBndLib.AddOptimal"
+        },
+        {
+          "kind": "model_source",
+          "detail": "depth = 8.0 in clean_plate.py; pocket 60 x 30 in a 100 x 50 block"
+        }
+      ]
+    },
+    {
+      "rule_id": "T-07.2",
+      "feature_id": null,
+      "decision": "pass",
+      "rationale": "The model is a single solid, so there is no modelled insert body.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "detail": "features.json part.solid_count = 1"
+        }
+      ]
+    },
+    {
+      "rule_id": "A-07",
+      "feature_id": null,
+      "decision": "pass",
+      "rationale": "The bottom face is the full 100 x 50 mm stock face and the side faces are parallel pairs, so the part has a solid mounting surface and parallel clamping faces.",
+      "evidence": [
+        {
+          "kind": "measurement",
+          "detail": "derived setups +Z / -Z; bottom face on the bounding box"
+        }
+      ]
+    },
+    {
+      "rule_id": "A-10",
+      "feature_id": null,
+      "decision": "pass",
+      "rationale": "At a production volume of 20, stacking or slicing from a long workpiece is not justified; the rule's condition does not hold.",
+      "evidence": [
+        {
+          "kind": "request",
+          "detail": "context.production_volume = 20"
+        }
+      ]
+    },
+    {
+      "rule_id": "M-01.1",
+      "feature_id": null,
+      "decision": "pass",
+      "rationale": "6061-T6 aluminium has a high machinability rating and no hardened-material requirement.",
+      "evidence": [
+        {
+          "kind": "request",
+          "detail": "material 6061-T6, tags [aluminum], no hardness"
+        }
+      ]
+    }
+  ],
+  "overrides": [],
+  "cross_checks": [
+    {
+      "quantity": "bounding_box",
+      "feature_id": null,
+      "script_value": 100.0,
+      "independent_value": 100.0,
+      "tolerance": 0.01,
+      "method": "bounding_box",
+      "method_detail": "BRepBndLib.AddOptimal on the exact B-rep",
+      "agree": true
+    },
+    {
+      "quantity": "corner_radius",
+      "feature_id": "internal_vertical_corner-27440638",
+      "script_value": 6.5,
+      "independent_value": 6.5,
+      "tolerance": 0.001,
+      "method": "model_parameters",
+      "method_detail": "corner_r = 6.5 default in clean_plate.py build(); request sets no parameters",
+      "agree": true
+    }
+  ]
+}

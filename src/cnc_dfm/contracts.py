@@ -8,8 +8,14 @@ import jsonschema
 import yaml
 from referencing import Registry, Resource
 
-# ponytail: schemas are read from the repo checkout; tools/export_skills.py must ship them beside the package.
-SCHEMA_DIR = Path(__file__).resolve().parents[2] / "schemas"
+_BUNDLED = (
+    Path(__file__).resolve().parent / "_data"
+)  # filled by tools/export_skills.py for installs outside the repo
+SCHEMA_DIR = (
+    _BUNDLED / "schemas"
+    if (_BUNDLED / "schemas").is_dir()
+    else Path(__file__).resolve().parents[2] / "schemas"
+)
 
 
 class ContractError(ValueError):
@@ -18,8 +24,15 @@ class ContractError(ValueError):
 
 def load(path) -> dict:
     path = Path(path)
+    if not path.exists():
+        raise ContractError(f"{path} not found")
     text = path.read_text(encoding="utf-8")
-    return yaml.safe_load(text) if path.suffix in (".yaml", ".yml") else json.loads(text)
+    try:
+        return yaml.safe_load(text) if path.suffix in (".yaml", ".yml") else json.loads(text)
+    except (yaml.YAMLError, json.JSONDecodeError) as err:
+        raise ContractError(
+            f"{path} is not valid {'YAML' if path.suffix in ('.yaml', '.yml') else 'JSON'}: {err}"
+        ) from None
 
 
 @cache

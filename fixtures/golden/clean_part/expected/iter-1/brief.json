@@ -1,0 +1,126 @@
+{
+  "acceptance": [
+    "no blocking or major issues",
+    "no new issues",
+    "locked parameters unchanged",
+    "all critical features bind"
+  ],
+  "advisories": [
+    {
+      "direction": "maximize",
+      "feature_id": "internal_vertical_corner-27440638",
+      "measured": 6.5,
+      "parameter": "corner_radius",
+      "preferred_value": null,
+      "rule_id": "F-05"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": "internal_vertical_corner-3626a426",
+      "measured": 6.5,
+      "parameter": "corner_radius",
+      "preferred_value": null,
+      "rule_id": "F-05"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": "internal_vertical_corner-c14d40f6",
+      "measured": 6.5,
+      "parameter": "corner_radius",
+      "preferred_value": null,
+      "rule_id": "F-05"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": "internal_vertical_corner-c4b2042b",
+      "measured": 6.5,
+      "parameter": "corner_radius",
+      "preferred_value": null,
+      "rule_id": "F-05"
+    },
+    {
+      "direction": "minimize",
+      "feature_id": null,
+      "measured": 1,
+      "parameter": "distinct_corner_radius_count",
+      "preferred_value": 1,
+      "rule_id": "F-06"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": "pocket-511a7cd8",
+      "measured": 30.0,
+      "parameter": "min_gap_between_features",
+      "preferred_value": null,
+      "rule_id": "P-07.1"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": null,
+      "measured": 6.5,
+      "parameter": "min_concave_radius_or_gap",
+      "preferred_value": null,
+      "rule_id": "P-08"
+    },
+    {
+      "direction": "minimize",
+      "feature_id": null,
+      "measured": 0,
+      "parameter": "distinct_thread_size_count",
+      "preferred_value": null,
+      "rule_id": "T-05"
+    },
+    {
+      "direction": "minimize",
+      "feature_id": null,
+      "measured": 2,
+      "parameter": "setup_count",
+      "preferred_value": 1,
+      "rule_id": "A-02"
+    }
+  ],
+  "constraints": {
+    "global": [
+      "material and machine are fixed",
+      "stay inside the machine envelope [1016, 508, 635] mm"
+    ],
+    "locked_features": []
+  },
+  "context": {
+    "machine": {
+      "config": "3-axis",
+      "envelope_mm": [
+        1016,
+        508,
+        635
+      ],
+      "kinematics": null,
+      "name": "vf4",
+      "setups": [
+        "+Z",
+        "-Z"
+      ]
+    },
+    "material": {
+      "class": "metal",
+      "detail": "6061-T6",
+      "hardness_hrc": null,
+      "tags": [
+        "aluminum"
+      ]
+    }
+  },
+  "issues": [],
+  "iteration": 1,
+  "model": {
+    "parameters": {},
+    "path": "fixtures/models/clean_plate.py"
+  },
+  "pending_user": {
+    "count": 0,
+    "summary": []
+  },
+  "request_id": "golden-clean_part",
+  "schema": "generator_brief/1",
+  "status": "clean"
+}

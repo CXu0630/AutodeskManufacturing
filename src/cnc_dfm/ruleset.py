@@ -9,7 +9,8 @@ import jsonschema
 
 from . import contracts
 
-RULES_DIR = Path(__file__).resolve().parents[2] / "rules"
+_BUNDLED = Path(__file__).resolve().parent / "_data" / "rules"  # see contracts.SCHEMA_DIR
+RULES_DIR = _BUNDLED if _BUNDLED.is_dir() else Path(__file__).resolve().parents[2] / "rules"
 RULESET_PATH = RULES_DIR / "cnc_milling_rules.yaml"
 
 

@@ -1,0 +1,9 @@
+schema: validation_request/1
+request_id: golden-missing_input
+iteration: 1
+previous_report: null
+model: {path: fixtures/models/sensor_plate.py, entrypoint: build, parameters: {}, units: mm}
+context:
+  material: {class: metal}
+  machine: {config: 3-axis, setups: ["+Z", "-Z"]}
+critical_features: []

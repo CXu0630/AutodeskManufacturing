@@ -1,0 +1,17 @@
+schema: validation_request/1
+request_id: golden-binding_failure
+iteration: 1
+previous_report: null
+model: {path: fixtures/models/sensor_plate.py, entrypoint: build, parameters: {}, units: mm}
+context:
+  shop_profile: fixtures/examples/shop_profile.shop_a.yaml
+  material: {class: metal, detail: 6061-T6}
+  machine: {name: vf4, setups: ["+Z", "-Z"]}
+  general_tolerance_mm: 0.125
+critical_features:
+  - id: CF-01
+    name: bearing bore
+    type: hole
+    function: "press fit (the locator points at solid material: there is no hole there)"
+    locator: {point_mm: [0, -15, 5], direction: [0, 0, 1]}
+    locked: [hole_diameter, position]
