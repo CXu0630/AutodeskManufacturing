@@ -1,0 +1,801 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnc-dfm.local/schemas/common.schema.json",
+  "title": "Shared definitions",
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "direction": {
+      "description": "Principal setup direction, or a unit vector for indexed / 5-axis access",
+      "anyOf": [
+        {
+          "enum": [
+            "+X",
+            "-X",
+            "+Y",
+            "-Y",
+            "+Z",
+            "-Z"
+          ]
+        },
+        {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+        }
+      ]
+    },
+    "rule_id": {
+      "type": "string",
+      "pattern": "^[A-Z]+-\\d{2}(\\.\\d+)?$"
+    },
+    "rule_group": {
+      "type": "string",
+      "pattern": "^[A-Z]+-\\d{2}$"
+    },
+    "cf_id": {
+      "type": "string",
+      "pattern": "^CF-\\d{2,}$"
+    },
+    "feature_id": {
+      "type": "string",
+      "pattern": "^[a-z_]+-[0-9a-f]{8}$",
+      "description": "type + short hash of the rounded geometry; stable for identical geometry"
+    },
+    "feature_selector": {
+      "description": "Ruleset `feature` vocabulary",
+      "enum": [
+        "blind_drilled_hole",
+        "blind_hole",
+        "blind_tapped_hole",
+        "bottom_fillet",
+        "cavity",
+        "cavity_for_square_mating_part",
+        "coated_toleranced_feature",
+        "cutter_exit_edge",
+        "deep_cavity",
+        "drilled_hole",
+        "end_milled_slot",
+        "floor_fillet",
+        "hole",
+        "hole_intersecting_cavity",
+        "hole_on_curved_face",
+        "hole_or_pocket_near_wall",
+        "hole_seat",
+        "insert",
+        "internal_vertical_corner",
+        "machined_feature",
+        "machined_surface",
+        "machined_text",
+        "milled_face_next_to_unmachined_shoulder",
+        "milled_feature",
+        "milled_feature_tolerance",
+        "narrow_region",
+        "opposing_pocket_walls",
+        "outside_edge",
+        "part",
+        "partial_hole",
+        "pocket",
+        "radius_adjoining_milled_face",
+        "sharp_outside_edge",
+        "slot_or_keyway",
+        "surface_finish_callout",
+        "tapped_hole",
+        "thin_flat_part",
+        "thread",
+        "thread_or_insert",
+        "toleranced_dimension",
+        "undercut",
+        "unsupported_wall",
+        "untoleranced_angle",
+        "untoleranced_orientation_or_form",
+        "untoleranced_size_or_location",
+        "wall"
+      ]
+    },
+    "parameter_name": {
+      "description": "Ruleset check-parameter vocabulary, plus `position`",
+      "enum": [
+        "axis_to_entry_exit_normal_angle",
+        "blank_allowance_per_dimension",
+        "bottom_geometry",
+        "bounding_box",
+        "cavity_depth",
+        "cavity_width",
+        "corner_radius",
+        "corner_treatment",
+        "cutter_diameter",
+        "distinct_corner_radius_count",
+        "distinct_hole_diameter_count",
+        "distinct_thread_size_count",
+        "edge_break_type",
+        "end_geometry",
+        "entry_face_type",
+        "feature_depth",
+        "finishing_stock",
+        "floor_fillet_radius",
+        "font_family_class",
+        "font_size",
+        "gap",
+        "hardness",
+        "hole_area",
+        "hole_area_inside_material",
+        "hole_axis_outside_cavity",
+        "hole_depth",
+        "hole_diameter",
+        "hole_type",
+        "material_to_wall",
+        "min_concave_radius_or_gap",
+        "min_gap_between_features",
+        "modeled_depth",
+        "nearest_standard_tool_radius",
+        "overall_dimensions",
+        "plane_normal_alignment",
+        "plus_minus",
+        "pocket_depth",
+        "position",
+        "profile_dimensions",
+        "region_depth",
+        "required_depth",
+        "roughness_ra",
+        "seat_type",
+        "setup_count",
+        "shoulder_count_and_height",
+        "slot_depth",
+        "text_direction",
+        "thread_designation",
+        "thread_length",
+        "thread_size",
+        "thread_type",
+        "tolerance_plus_minus",
+        "tool_diameter",
+        "undercut_depth",
+        "undercut_width_or_radius",
+        "unthreaded_length_beyond_thread",
+        "wall_floor_angle",
+        "wall_height",
+        "wall_thickness",
+        "width_profile"
+      ]
+    },
+    "check_item": {
+      "description": "Ruleset `check.item` vocabulary (absence / presence checks)",
+      "enum": [
+        "burr_relief",
+        "constant_cross_section",
+        "cutter_clearance",
+        "floor_fillet",
+        "hole_cavity_intersection",
+        "insert_body_in_model",
+        "milled_face_crossing_parting_line_flash_or_weld",
+        "non_functional_draft_or_taper",
+        "non_functional_freeform_surface",
+        "parallel_clamping_faces",
+        "partial_hole",
+        "tangent_blend_to_milled_face",
+        "undercut"
+      ]
+    },
+    "material_class": {
+      "enum": [
+        "metal",
+        "plastic"
+      ]
+    },
+    "machine_config": {
+      "enum": [
+        "3-axis",
+        "3+2-axis",
+        "5-axis"
+      ]
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "fail",
+        "review",
+        "advisory",
+        "not_evaluated",
+        "not_applicable"
+      ]
+    },
+    "severity": {
+      "enum": [
+        "blocking",
+        "major",
+        "minor"
+      ]
+    },
+    "confidence": {
+      "enum": [
+        "exact",
+        "heuristic",
+        "low"
+      ]
+    },
+    "verdict": {
+      "enum": [
+        "pass",
+        "pass_with_advisories",
+        "changes_required",
+        "blocked_on_user"
+      ]
+    },
+    "value": {
+      "description": "Measured or required value: number (in `unit`), enum string, boolean, vector or null",
+      "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "null"
+      ]
+    },
+    "locator": {
+      "type": "object",
+      "properties": {
+        "point_mm": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selector": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "point_mm"
+      ],
+      "description": "Finds a feature again after regeneration. Face indices are never locators."
+    },
+    "tolerance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parameter"
+      ],
+      "properties": {
+        "parameter": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/parameter_name"
+        },
+        "nominal": {
+          "type": "number"
+        },
+        "upper": {
+          "type": "number"
+        },
+        "lower": {
+          "type": "number"
+        },
+        "fit": {
+          "type": "string",
+          "pattern": "^[A-Za-z]{1,2}\\d{1,2}$"
+        },
+        "operation": {
+          "enum": [
+            "end_milled_slot_width",
+            "face_milling",
+            "slot_width",
+            "straddle_milling"
+          ],
+          "description": "TOL-05 operation (operation_type input)"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "nominal",
+            "upper",
+            "lower"
+          ]
+        },
+        {
+          "required": [
+            "fit"
+          ]
+        }
+      ]
+    },
+    "thread": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "type": "string",
+          "minLength": 1
+        },
+        "depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "class": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "enum": [
+            "tapped",
+            "insert"
+          ]
+        },
+        "functional_length_mm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wear_concern": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "insert": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "part_number": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "orientation": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "depth_mm": {
+                  "type": "number"
+                },
+                "install_face": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false,
+              "required": []
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "spec",
+        "depth_mm"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "measurement",
+            "cross_check",
+            "model_source",
+            "ruleset",
+            "request",
+            "user_input"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "detail"
+      ]
+    },
+    "issue": {
+      "type": "object",
+      "properties": {
+        "issue_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Fingerprint: rule_id + (cf_id, or feature type + snapped location). Stable across iterations."
+        },
+        "severity": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/severity"
+        },
+        "rule": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_id"
+            },
+            "group": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_group"
+            },
+            "ears_text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "strength": {
+              "enum": [
+                "shall",
+                "should"
+              ]
+            },
+            "rule_type": {
+              "enum": [
+                "feasibility",
+                "limit",
+                "cost",
+                "best_practice",
+                "documentation"
+              ]
+            },
+            "rationale": {
+              "type": "string"
+            },
+            "source_value": {
+              "type": "string"
+            },
+            "provenance": {
+              "type": "object",
+              "properties": {
+                "tier": {
+                  "enum": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "assumption": {
+                  "type": "boolean"
+                },
+                "override": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "file": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "reason": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "original_value": {
+                          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "file",
+                        "reason",
+                        "original_value"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "tier",
+                "assumption"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "group",
+            "ears_text",
+            "strength",
+            "rule_type",
+            "rationale",
+            "source_value",
+            "provenance"
+          ]
+        },
+        "feature": {
+          "type": "object",
+          "properties": {
+            "feature_id": {
+              "anyOf": [
+                {
+                  "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_selector"
+            },
+            "locator": {
+              "anyOf": [
+                {
+                  "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/locator"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "measured_parameters": {
+              "type": "object",
+              "propertyNames": {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/parameter_name"
+              }
+            },
+            "model_parameters_hint": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "feature_id",
+            "type",
+            "locator",
+            "measured_parameters",
+            "model_parameters_hint"
+          ]
+        },
+        "check": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "minLength": 1
+            },
+            "parameter": {
+              "type": "string",
+              "minLength": 1
+            },
+            "operator": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "required": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "measured": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+            },
+            "margin": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "preferred_value": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "parameter",
+            "operator",
+            "required",
+            "unit",
+            "measured",
+            "margin",
+            "preferred_value"
+          ]
+        },
+        "related_rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rule_id": {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_id"
+              },
+              "feature_id": {
+                "anyOf": [
+                  {
+                    "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "parameter": {
+                "type": "string",
+                "minLength": 1
+              },
+              "current_margin": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "status": {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/status"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "rule_id",
+              "feature_id",
+              "parameter",
+              "current_margin",
+              "status"
+            ]
+          }
+        },
+        "touches_critical_feature": {
+          "anyOf": [
+            {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/cf_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "constraints_on_fix": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "issue_id",
+        "severity",
+        "rule",
+        "feature",
+        "check",
+        "related_rules",
+        "touches_critical_feature",
+        "constraints_on_fix"
+      ]
+    },
+    "user_item": {
+      "type": "object",
+      "properties": {
+        "item_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "conflict",
+            "missing_input",
+            "binding",
+            "review",
+            "assumption",
+            "drawing",
+            "model_note",
+            "manual",
+            "unrecognized"
+          ]
+        },
+        "rule_id": {
+          "anyOf": [
+            {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cf_id": {
+          "anyOf": [
+            {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/cf_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "feature_id": {
+          "anyOf": [
+            {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "item_id",
+        "kind",
+        "summary"
+      ]
+    },
+    "advisory": {
+      "type": "object",
+      "properties": {
+        "rule_id": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_id"
+        },
+        "feature_id": {
+          "anyOf": [
+            {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parameter": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "enum": [
+            "maximize",
+            "minimize"
+          ]
+        },
+        "measured": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+        },
+        "preferred_value": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "feature_id",
+        "parameter",
+        "direction",
+        "measured",
+        "preferred_value"
+      ]
+    }
+  }
+}

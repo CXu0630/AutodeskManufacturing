@@ -1,0 +1,46 @@
+schema: validation_request/1
+request_id: plate-001
+iteration: 1
+previous_report: null
+model:
+  path: fixtures/models/sensor_plate.py
+  entrypoint: build
+  parameters: {}
+  units: mm
+context:
+  material: {class: metal, detail: 6061-T6, hardness_hrc: null}
+  machine:
+    config: 3-axis
+    setups: ["+Z", "-Z"]
+    envelope_mm: null
+    kinematics: null
+  general_tolerance_mm: 0.125
+  tool_library: fixtures/examples/tool_library.basic.yaml
+  rule_overrides: [fixtures/examples/override.shop_a.yaml]
+  inputs:
+    thread_series: [M3x0.5, M4x0.7, M5x0.8, M6x1]
+    functional_features:
+      - {item: floor_fillet, locator: {point_mm: [0, 0, 30]}, reason: stress relief at the sensor seat}
+options: {max_iterations: 3, assumption_policy: review, fingerprint_grid_mm: 1.0}
+critical_features:
+  - id: CF-01
+    name: dowel hole
+    type: hole
+    function: locating dowel, 3 mm H7
+    locator: {point_mm: [30, 15, 40], direction: [0, 0, 1], selector: null}
+    model_parameters: [dowel_d, dowel_depth]
+    locked: [hole_diameter, hole_depth, position]
+    tolerances:
+      - {parameter: hole_diameter, fit: H7}
+    thread: null
+    surface_finish_ra_um: 1.6
+    notes: ""
+  - id: CF-02
+    name: sensor mounting thread
+    type: tapped_hole
+    function: M4 screw holding the sensor
+    locator: {point_mm: [-30, 15, 40], direction: [0, 0, 1]}
+    model_parameters: [tap_depth]
+    locked: [position]
+    tolerances: []
+    thread: {spec: M4x0.7, depth_mm: 8, class: 6H, type: tapped, functional_length_mm: 6, wear_concern: false}

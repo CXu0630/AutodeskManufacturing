@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnc-dfm.local/schemas/report.schema.json",
+  "title": "Report (report.json)",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "report/1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "iteration": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parameters": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "parameters"
+      ]
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "material": {
+          "type": "object"
+        },
+        "machine": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "material",
+        "machine"
+      ]
+    },
+    "verdict": {
+      "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/verdict"
+    },
+    "pending_user_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "regressions": {
+      "type": "boolean"
+    },
+    "counts": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/status"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/issue"
+      }
+    },
+    "user_items": {
+      "type": "array",
+      "items": {
+        "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/user_item"
+      }
+    },
+    "advisories": {
+      "type": "array",
+      "items": {
+        "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/advisory"
+      }
+    },
+    "critical_features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cf_id": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/cf_id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "binding": {
+            "enum": [
+              "bound",
+              "ambiguous",
+              "not_found"
+            ]
+          },
+          "feature_id": {
+            "anyOf": [
+              {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issue_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "user_item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cf_id",
+          "name",
+          "binding",
+          "feature_id",
+          "issue_ids",
+          "user_item_ids"
+        ]
+      }
+    },
+    "overrides": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Copied from review.json overrides; every one is shown to the user"
+    },
+    "cross_checks": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "evaluated": {
+          "type": "integer"
+        },
+        "not_evaluated": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rule_id": {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_id"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "rule_id",
+              "reason"
+            ]
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_id"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "evaluated",
+        "not_evaluated",
+        "gaps"
+      ]
+    },
+    "diff": {
+      "anyOf": [
+        {
+          "$ref": "https://cnc-dfm.local/schemas/diff.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "iteration",
+    "model",
+    "context",
+    "verdict",
+    "pending_user_count",
+    "regressions",
+    "counts",
+    "issues",
+    "user_items",
+    "advisories",
+    "critical_features",
+    "overrides",
+    "cross_checks",
+    "coverage",
+    "diff"
+  ]
+}

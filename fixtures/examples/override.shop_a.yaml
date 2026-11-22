@@ -1,0 +1,9 @@
+schema: override/1
+name: shop-a
+source: Shop A machine list, 2026-11-20
+description: Shop A's largest mill has a 1000 x 500 x 500 mm working envelope.
+overrides:
+  - rule_id: S-01
+    field: value
+    value: [1000, 500, 500]
+    reason: Largest machine at Shop A (Haas VF-4) travels 1016 x 508 x 635 mm; 1000 x 500 x 500 leaves room for fixturing.

@@ -1,0 +1,260 @@
+{
+  "advisories": [
+    {
+      "direction": "maximize",
+      "feature_id": "internal_vertical_corner-9b1e44a2",
+      "measured": 0.3,
+      "parameter": "corner_radius",
+      "preferred_value": null,
+      "rule_id": "F-05"
+    }
+  ],
+  "context": {
+    "machine": {
+      "config": "3-axis",
+      "setups": [
+        "+Z",
+        "-Z"
+      ]
+    },
+    "material": {
+      "class": "metal",
+      "detail": "6061-T6"
+    }
+  },
+  "counts": {
+    "advisory": 1,
+    "fail": 6,
+    "not_applicable": 71,
+    "not_evaluated": 1,
+    "pass": 2,
+    "review": 1
+  },
+  "coverage": {
+    "evaluated": 11,
+    "gaps": [],
+    "not_evaluated": [
+      {
+        "reason": "hardness not given",
+        "rule_id": "M-01.2"
+      }
+    ]
+  },
+  "critical_features": [
+    {
+      "binding": "bound",
+      "cf_id": "CF-01",
+      "feature_id": "hole-5c0d2e17",
+      "issue_ids": [],
+      "name": "dowel hole",
+      "user_item_ids": [
+        "U-1"
+      ]
+    },
+    {
+      "binding": "bound",
+      "cf_id": "CF-02",
+      "feature_id": "hole-a71f3b08",
+      "issue_ids": [],
+      "name": "sensor mounting thread",
+      "user_item_ids": []
+    }
+  ],
+  "cross_checks": [
+    {
+      "agree": true,
+      "feature_id": "wall-0e6c9d51",
+      "independent_value": 0.7402,
+      "method": "ocp_distance",
+      "method_detail": "BRepExtrema_DistShapeShape between faces 14 and 30",
+      "quantity": "wall_thickness",
+      "script_value": 0.74,
+      "tolerance": 0.01
+    },
+    {
+      "agree": true,
+      "feature_id": "hole-5c0d2e17",
+      "independent_value": 32.0,
+      "method": "model_parameters",
+      "method_detail": "dowel_depth = 32 in sensor_plate.py",
+      "quantity": "hole_depth",
+      "script_value": 32.0,
+      "tolerance": 0.01
+    }
+  ],
+  "diff": {
+    "ambiguities": [
+      {
+        "candidates": [
+          "W-01.1@wall@0,10,35",
+          "W-01.1@wall@0,11,35"
+        ],
+        "previous_issue_id": "W-01.1@wall@0,10,35",
+        "reason": "two walls within one grid cell of the previous location"
+      }
+    ],
+    "critical_regressions": [
+      {
+        "cf_id": "CF-02",
+        "current": [
+          -29,
+          15,
+          40
+        ],
+        "kind": "locked_parameter_changed",
+        "parameter": "position",
+        "previous": [
+          -30,
+          15,
+          40
+        ],
+        "tolerance": 0.01
+      }
+    ],
+    "current_iteration": 2,
+    "new": [
+      "W-01.1@wall@0,10,35"
+    ],
+    "no_progress": false,
+    "persisting": [
+      "H-03.1@CF-01"
+    ],
+    "previous_iteration": 1,
+    "request_id": "plate-001",
+    "resolved": [
+      "F-02.1@internal_vertical_corner@20,10,35",
+      "F-04@internal_vertical_corner@20,10,35"
+    ],
+    "schema": "diff/1"
+  },
+  "issues": [
+    {
+      "check": {
+        "kind": "threshold",
+        "margin": -0.081,
+        "measured": 0.3,
+        "operator": ">=",
+        "parameter": "corner_radius",
+        "preferred_value": 0.794,
+        "required": 0.381,
+        "unit": "mm"
+      },
+      "constraints_on_fix": [
+        "do not reduce the wall between the pocket and the +Y face (W-01.1 is pending the user)"
+      ],
+      "feature": {
+        "feature_id": "internal_vertical_corner-9b1e44a2",
+        "locator": {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "point_mm": [
+            19.7,
+            9.7,
+            35
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [
+          "corner_r"
+        ],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-02.1@internal_vertical_corner@20,10,35",
+      "related_rules": [
+        {
+          "current_margin": -29.333,
+          "feature_id": "internal_vertical_corner-9b1e44a2",
+          "parameter": "corner_radius",
+          "rule_id": "F-04",
+          "status": "fail"
+        },
+        {
+          "current_margin": 18.413,
+          "feature_id": "pocket-3fa2c1d0",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.022,
+          "feature_id": "wall-0e6c9d51",
+          "parameter": "wall_thickness",
+          "rule_id": "W-01.1",
+          "status": "review"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner, the part shall have a corner radius of at least 0.015 in (≈ 0.38 mm).",
+        "group": "F-02",
+        "id": "F-02.1",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Small-radius tools exist but required cut depths may exceed tool length, making machining impractical or much more expensive.",
+        "rule_type": "limit",
+        "source_value": "≥ 0.015 in",
+        "strength": "shall"
+      },
+      "severity": "blocking",
+      "touches_critical_feature": null
+    }
+  ],
+  "iteration": 2,
+  "model": {
+    "parameters": {},
+    "path": "fixtures/models/sensor_plate.py"
+  },
+  "overrides": [],
+  "pending_user_count": 4,
+  "regressions": true,
+  "request_id": "plate-001",
+  "schema": "report/1",
+  "user_items": [
+    {
+      "cf_id": "CF-01",
+      "detail": "",
+      "feature_id": "hole-5c0d2e17",
+      "item_id": "U-1",
+      "kind": "conflict",
+      "rule_id": "H-03.1",
+      "summary": "Dowel hole depth/diameter 10.67 exceeds the 10 limit, but depth and diameter are locked."
+    },
+    {
+      "cf_id": null,
+      "detail": "The wall between the pocket and the +Y face is 0.74 mm; the metal minimum is 0.762 mm. Accept it, or should the generator thicken it?",
+      "feature_id": "wall-0e6c9d51",
+      "item_id": "U-2",
+      "kind": "review",
+      "rule_id": "W-01.1",
+      "summary": "Wall 0.74 mm vs 0.762 mm minimum (inside the margin band)."
+    },
+    {
+      "cf_id": null,
+      "detail": "",
+      "feature_id": null,
+      "item_id": "U-3",
+      "kind": "drawing",
+      "rule_id": "TOL-01.1",
+      "summary": "General tolerance ±0.125 mm is tighter than the ±0.127 mm default."
+    },
+    {
+      "cf_id": null,
+      "detail": "Set context.material.hardness_hrc.",
+      "feature_id": null,
+      "item_id": "U-4",
+      "kind": "missing_input",
+      "rule_id": "M-01.2",
+      "summary": "Material hardness not given; M-01.2 not evaluated."
+    }
+  ],
+  "verdict": "blocked_on_user"
+}

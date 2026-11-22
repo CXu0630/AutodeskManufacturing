@@ -1,0 +1,12 @@
+schema: tool_library/1
+name: basic 3-axis shop
+end_mills:
+  - {diameter_mm: 3, corner_radius_mm: 0, flute_length_mm: 9, reach_mm: 12}
+  - {diameter_mm: 6, corner_radius_mm: 0, flute_length_mm: 16, reach_mm: 25}
+  - {diameter_mm: 10, corner_radius_mm: 0.5, flute_length_mm: 22, reach_mm: 40}
+bullnose_corner_radii_mm: [0.5, 1.0]
+drills_mm: [2.5, 3.0, 3.3, 4.2, 5.0, 6.0, 6.8, 8.5, 10.0]
+chamfer_mills:
+  - {angle_deg: 90, max_width_mm: 4}
+keyseat_cutters:
+  - {diameter_mm: 12, width_mm: 3}

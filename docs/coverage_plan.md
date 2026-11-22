@@ -63,7 +63,7 @@ Proposed fields are marked *new*. `tool_library` is a YAML file at `context.tool
 | `text_font_spec` | TX-02 | `context.inputs.text_font_spec` *new* (unused while TX-02 is not evaluated) |
 | `machine_kinematics` | A-11, A-12 | `context.machine.kinematics`: `{tilt_deg: [min, max]}` *new* |
 | `tool_assembly`, `fixture_model` | A-12 | none (A-12 is not evaluated) |
-| `blank_type` | A-09 | `context.blank.type`: `stock | casting | forging | weldment` *new* |
+| `blank_type` | A-09 | `context.blank.type`: `stock`, `casting`, `forging` or `weldment` *new* |
 | `standard_stock_sizes` | S-03 | `context.inputs.standard_stock_sizes_mm`: `[[x, y, z]]` *new* |
 | `production_volume` | A-10 | `context.production_volume` *new* |
 

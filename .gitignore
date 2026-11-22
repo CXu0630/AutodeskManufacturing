@@ -3,3 +3,4 @@ __pycache__/
 runs/
 dist/
 .DS_Store
+*.egg-info/

@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnc-dfm.local/schemas/diff.schema.json",
+  "title": "Iteration diff (diff.json)",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "diff/1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "previous_iteration": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "current_iteration": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "resolved": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "persisting": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "new": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "critical_regressions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cf_id": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/cf_id"
+          },
+          "kind": {
+            "enum": [
+              "locked_parameter_changed",
+              "binding_lost"
+            ]
+          },
+          "parameter": {
+            "anyOf": [
+              {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/parameter_name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+          },
+          "current": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+          },
+          "tolerance": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cf_id",
+          "kind"
+        ]
+      }
+    },
+    "ambiguities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "previous_issue_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 2
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "previous_issue_id",
+          "candidates",
+          "reason"
+        ]
+      }
+    },
+    "no_progress": {
+      "type": "boolean",
+      "description": "Same fingerprint set as the previous iteration"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "previous_iteration",
+    "current_iteration",
+    "resolved",
+    "persisting",
+    "new",
+    "critical_regressions",
+    "ambiguities",
+    "no_progress"
+  ]
+}
