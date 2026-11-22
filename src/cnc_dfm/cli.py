@@ -71,6 +71,12 @@ def cmd_diff(args) -> int:
     return 0
 
 
+def cmd_check(args) -> int:
+    contracts.load_validated(args.file, args.schema)
+    print(f"{args.file}: valid {args.schema}")
+    return 0
+
+
 def cmd_coverage(args) -> int:
     totals, problems = coverage.write(Path(args.out))
     print(", ".join(f"{k}: {v}" for k, v in sorted(totals.items())), f"→ {args.out}")
@@ -79,7 +85,7 @@ def cmd_coverage(args) -> int:
     return 1 if problems else 0
 
 
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="cnc-dfm", description="CadQuery CNC milling DFM validator")
     sub = p.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("evaluate", help="features.json + request → results.json")
@@ -103,10 +109,18 @@ def main(argv=None) -> int:
     d.add_argument("--grid", type=float, default=1.0, help="fingerprint grid, mm")
     d.add_argument("--out")
     d.set_defaults(fn=cmd_diff)
+    k = sub.add_parser("check", help="validate a JSON / YAML file against one of the schemas")
+    k.add_argument("--schema", required=True, help="e.g. review, validation_request, generator_brief")
+    k.add_argument("file")
+    k.set_defaults(fn=cmd_check)
     c = sub.add_parser("coverage", help="write docs/coverage.md; exit 1 if any statement is unaccounted for")
     c.add_argument("--out", default="docs/coverage.md")
     c.set_defaults(fn=cmd_coverage)
-    args = p.parse_args(argv)
+    return p
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
     try:
         return args.fn(args)
     except contracts.ContractError as err:

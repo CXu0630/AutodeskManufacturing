@@ -64,6 +64,11 @@ Append-only log of non-obvious choices for the validator ([`validator.md`](valid
 
 | D-50 | Settled | A radiused internal corner is located at the virtual sharp corner where its two walls meet (at mid-height), not at the fillet axis. Slot ends keep the axis point. | The axis moves when the radius changes, so a corner the generator only re-radiused looked resolved-plus-new instead of persisting. |
 
+| D-51 | Settled | The dfm-validator subagent's limits are enforced by a `PreToolUse` hook (`tools/hooks/validator_guard.py`): Write / Edit only under `runs/`; Bash only `cnc-dfm …` or Python on a script inside `.claude/skills/*/scripts/`, with no chaining, pipes, redirection or substitution. | Claude Code subagent `tools` cannot scope Bash to a command or Write to a path (docs, 2026-11-22); a hook can. Pitfall: the hook runs `python3`, which Windows may lack; use `py -3` there. |
+| D-52 | Settled | Skills use only `name` and `description` frontmatter, and their bodies name no Claude Code tools, subagents or commands. Claude Code wiring lives only in `.claude/agents/` and `.claude/commands/`. A test enforces both. | Agent Skills spec portability; `allowed-tools` etc. are not accepted outside Claude Code. |
+| D-53 | Settled | Review cross-checks (`cnc-dfm-review/scripts/cross_check.py`) use methods the recognizers do not: optimal B-rep box, ray casting through the material, and reading parameter defaults from the model source without running it. | Invariant 6: the script's numbers are not evidence about themselves. |
+| D-54 | Settled | The generator stub (`tools/generator_stub.py`) applies scripted parameters per iteration and refuses to change a locked critical feature's model parameters unless the script sets `force_locked` (used to simulate a regression in golden tests). | Test-only; it must behave like a well-behaved generator by default. |
+
 ## Tooling
 
 | # | Status | Decision | Why |
