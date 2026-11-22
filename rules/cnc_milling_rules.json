@@ -1,0 +1,5188 @@
+{
+  "schema_version": "1.0",
+  "ruleset": {
+    "id": "cnc-milling-dfm",
+    "title": "CNC milling DFM design rules",
+    "version": "2.0",
+    "date": "2026-11-20",
+    "format": "EARS (Mavin et al., RE'09)",
+    "units": {
+      "length": "mm",
+      "angle": "deg",
+      "roughness": "um",
+      "hardness": "HRC",
+      "font_size": "pt",
+      "note": "Numeric values are converted to these units; source_value holds the value as stated in the source."
+    },
+    "enums": {
+      "materials": [
+        "metal",
+        "plastic"
+      ],
+      "machines": [
+        "3-axis",
+        "3+2-axis",
+        "5-axis"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "id": "F-01",
+      "rule_group": "F-01",
+      "category": "Internal corners",
+      "feature": "internal_vertical_corner",
+      "feature_label": "Internal vertical corner",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part has an internal vertical corner, the part shall have a corner radius greater than zero at that corner."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "corner_radius",
+        "operator": ">",
+        "value": 0,
+        "unit": "mm"
+      },
+      "source_value": "> 0",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "feasibility",
+      "rationale": "Material is removed with a round rotating tool, so a radius is always left.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Fillets, p. 14"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations (intro)"
+          },
+          {
+            "source": "dfmxpress",
+            "locator": "Sharp Internal Corners"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Sharp Internal Corners"
+          }
+        ]
+      },
+      "notes": "DFMXpress / DFMPro: sharp inside corners require EDM; in a three-edge inside corner, one inside edge must be radiused."
+    },
+    {
+      "id": "F-02.1",
+      "rule_group": "F-02",
+      "category": "Internal corners",
+      "feature": "internal_vertical_corner",
+      "feature_label": "Internal vertical corner",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part has an internal vertical corner, the part shall have a corner radius of at least 0.015 in (≈ 0.38 mm)."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "corner_radius",
+        "operator": ">=",
+        "value": 0.381,
+        "unit": "mm"
+      },
+      "source_value": "≥ 0.015 in (≈ 0.38 mm)",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Source gives this as the smallest tool radius available; cut depths may exceed tool length, making machining impractical or much more expensive.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Inside Corner Fillets, pp. 14-15"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "F-02.2",
+      "rule_group": "F-02",
+      "category": "Internal corners",
+      "feature": "internal_vertical_corner",
+      "feature_label": "Internal vertical corner",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has an internal vertical corner, the part should have a corner radius greater than 1/32 in (≈ 0.79 mm)."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "corner_radius",
+        "operator": ">",
+        "value": 0.794,
+        "unit": "mm"
+      },
+      "source_value": "> 1/32 in (≈ 0.79 mm)",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "As F-02.1.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Inside Corner Fillets, pp. 14-15"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "F-03",
+      "rule_group": "F-03",
+      "category": "Internal corners",
+      "feature": "internal_vertical_corner",
+      "feature_label": "Internal vertical corner",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has an internal vertical corner, the part should have a corner radius of 1.3 × the radius of the closest standard tool."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "corner_radius",
+        "denominator": "nearest_standard_tool_radius",
+        "operator": "==",
+        "value": 1.3
+      },
+      "source_value": "= 1.3; not equal to a standard tool radius",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "tool_library"
+      ],
+      "rule_type": "cost",
+      "rationale": "When tool and corner radii match, the tool lacks clearance, forcing abrupt stops and pivots that reduce efficiency and cause chatter.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Inside Corner Fillets, p. 14"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 2, Fig. 4.6.6"
+          }
+        ]
+      },
+      "notes": "Conflicts with Bralla 4.6 item 2. See Open Items."
+    },
+    {
+      "id": "F-04",
+      "rule_group": "F-04",
+      "category": "Internal corners",
+      "feature": "internal_vertical_corner",
+      "feature_label": "Internal vertical corner in pocket",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has an internal vertical corner in a pocket, the part should have a pocket depth no greater than 4 × that corner radius."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "pocket_depth",
+        "denominator": "corner_radius",
+        "operator": "<=",
+        "value": 4
+      },
+      "source_value": "≤ 4",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Larger radii allow bigger tools that remove more material per cut.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Inside Corner Fillets, p. 14"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Deep Pockets and Slots"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Deep Radiused Corners"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "F-05",
+      "rule_group": "F-05",
+      "category": "Internal corners",
+      "feature": "internal_vertical_corner",
+      "feature_label": "Internal vertical corner",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has an internal vertical corner, the part should have the largest corner radius the design allows."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "maximize",
+        "parameter": "corner_radius"
+      },
+      "source_value": "Maximize",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Larger radii allow bigger tools, reducing machine time and cost.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Inside Corner Fillets, pp. 14-15"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 12"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "F-06",
+      "rule_group": "F-06",
+      "category": "Internal corners",
+      "feature": "part",
+      "feature_label": "All internal vertical corners",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should use a single internal corner radius value wherever possible."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "minimize",
+        "parameter": "distinct_corner_radius_count",
+        "target": 1
+      },
+      "source_value": "1",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Listed under simplifying the design to minimize cost and cycle time.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Part Complexity, p. 13"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmpro",
+            "locator": "Side Radius and Bottom Radius"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "F-07",
+      "rule_group": "F-07",
+      "category": "Internal corners",
+      "feature": "milled_feature",
+      "feature_label": "Milled feature depth",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a milled feature, the part should have a feature depth no greater than 2 × the diameter of the tool that cuts it."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "feature_depth",
+        "denominator": "tool_diameter",
+        "operator": "<=",
+        "value": 2
+      },
+      "source_value": "≤ 2",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "tool_diameter"
+      ],
+      "rule_type": "cost",
+      "rationale": "When cut depth exceeds twice the tool diameter, feed rates slow, increasing cycle time.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Inside Corner Fillets, p. 15"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Tool diameter is not part geometry; it is bounded by the smallest concave radius in the feature (see F-03)."
+    },
+    {
+      "id": "F-08",
+      "rule_group": "F-08",
+      "category": "Floor fillets",
+      "feature": "floor_fillet",
+      "feature_label": "Floor-to-wall edge",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have no floor fillets other than those required for form or function."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "absence",
+        "item": "floor_fillet"
+      },
+      "source_value": "None unless required",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "functional_requirement"
+      ],
+      "rule_type": "cost",
+      "rationale": "Floor fillets can be time consuming and difficult to machine.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Floor Fillets, p. 15"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "F-09",
+      "rule_group": "F-09",
+      "category": "Floor fillets",
+      "feature": "floor_fillet",
+      "feature_label": "Floor fillet meeting a corner",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a floor fillet that meets an internal vertical corner, the part should have a floor fillet radius smaller than the corner radius."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "comparison",
+        "left": "floor_fillet_radius",
+        "operator": "<",
+        "right": "corner_radius"
+      },
+      "source_value": "R_floor < R_corner",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "The same tool can then remove the material, increasing efficiency and cutting smoothness.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Floor Fillets, p. 15"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "F-10",
+      "rule_group": "F-10",
+      "category": "Floor fillets",
+      "feature": "floor_fillet",
+      "feature_label": "Floor fillet",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a floor fillet, the part should have a floor fillet radius equal to a standard bull-nose end mill corner radius."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "standard_size",
+        "parameter": "floor_fillet_radius",
+        "catalog": "bullnose_corner_radii"
+      },
+      "source_value": "Standard size",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "tool_library",
+        "bullnose_corner_radii"
+      ],
+      "rule_type": "cost",
+      "rationale": "Stated as improving manufacturability of floor fillets.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Floor Fillets, p. 15"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Side Radius and Bottom Radius"
+          }
+        ]
+      },
+      "notes": "p. 15 says bull-nose; p. 36 says ball nose. See Open Items."
+    },
+    {
+      "id": "F-11",
+      "rule_group": "F-11",
+      "category": "Floor fillets",
+      "feature": "bottom_fillet",
+      "feature_label": "Wall-to-floor angle",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a bottom fillet between a side face and a floor, the part should have the side face and floor at 90° to each other."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "wall_floor_angle",
+        "operator": "==",
+        "value": 90,
+        "unit": "deg"
+      },
+      "source_value": "90°",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Allows an end mill with a bottom corner radius; angled faces require multi-axis machining at higher cost.",
+      "provenance": {
+        "tier": 2,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "dfmpro",
+            "locator": "Angular Milling Faces"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Part Complexity, p. 13"
+          },
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 8"
+          }
+        ]
+      },
+      "notes": "On 3+2 and 5-axis machines angled faces are machinable; the source still treats them as a cost driver."
+    },
+    {
+      "id": "E-01",
+      "rule_group": "E-01",
+      "category": "External edges",
+      "feature": "outside_edge",
+      "feature_label": "Outside edge break",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a broken outside edge, the part should have a 45° chamfer rather than a fillet at that edge."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "edge_break_type",
+        "value": "chamfer_45"
+      },
+      "source_value": "45° chamfer",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Chamfers can be made with face mills; rounding needs a form-relieved cutter and a more precise setup.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 5, Fig. 4.6.9"
+          },
+          {
+            "source": "dfmxpress",
+            "locator": "Fillets on Outside Edges"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "E-02",
+      "rule_group": "E-02",
+      "category": "External edges",
+      "feature": "sharp_outside_edge",
+      "feature_label": "Edges required sharp",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "drawing",
+        "text": "Where an outside edge must remain sharp, the drawing shall identify that edge."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "annotation",
+        "required": [
+          "sharp_edge_callout"
+        ]
+      },
+      "source_value": "Present on each sharp edge",
+      "evaluation": "annotation",
+      "inputs_required": [],
+      "rule_type": "documentation",
+      "rationale": "Source default is to break and deburr all other edges.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "General Manufacturing Standards, p. 8"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 19"
+          }
+        ]
+      },
+      "notes": "Supplier-specific default."
+    },
+    {
+      "id": "E-03",
+      "rule_group": "E-03",
+      "category": "External edges",
+      "feature": "radius_adjoining_milled_face",
+      "feature_label": "Radius adjoining a milled face",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a radius adjoining a milled face, the part should not require that radius to blend tangentially into the face."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "absence",
+        "item": "tangent_blend_to_milled_face"
+      },
+      "source_value": "Step or chamfer instead of exact blend",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Exact blending is difficult to achieve.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 6, Fig. 4.6.10"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Fillets on Outside Edges"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "E-04",
+      "rule_group": "E-04",
+      "category": "External edges",
+      "feature": "cutter_exit_edge",
+      "feature_label": "Cutter exit edges",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has an edge at which the cutter exits, the part should provide relief space and access for burr removal."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "presence",
+        "item": "burr_relief"
+      },
+      "source_value": "Present",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Burr formation is an inherent result of machining.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 19"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 18"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "H-01",
+      "rule_group": "H-01",
+      "category": "Holes",
+      "feature": "drilled_hole",
+      "feature_label": "Hole diameter",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a drilled hole, the part should have a hole diameter equal to a standard drill size."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "standard_size",
+        "parameter": "hole_diameter",
+        "catalog": "standard_drill_sizes"
+      },
+      "source_value": "Standard fractional-inch or whole-millimetre size",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "standard_drill_sizes"
+      ],
+      "rule_type": "cost",
+      "rationale": "Non-standard sizes may need custom tooling or extra passes with end mills and reamers.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Standard Drill Sizes, p. 16"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 16"
+          },
+          {
+            "source": "dfmxpress",
+            "locator": "Standard Hole Sizes"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Standard Hole Sizes"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "H-02",
+      "rule_group": "H-02",
+      "category": "Holes",
+      "feature": "part",
+      "feature_label": "All holes",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should use the fewest distinct hole diameters the design allows."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "minimize",
+        "parameter": "distinct_hole_diameter_count"
+      },
+      "source_value": "Minimize",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "The same tool can be used for multiple features.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Standard Drill Sizes, p. 16"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmpro",
+            "locator": "Standard Hole Sizes"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "H-03.1",
+      "rule_group": "H-03",
+      "category": "Holes",
+      "feature": "hole",
+      "feature_label": "Hole depth",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part has a hole, the part shall have a hole depth no greater than 10 × the hole diameter."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "hole_depth",
+        "denominator": "hole_diameter",
+        "operator": "<=",
+        "value": 10
+      },
+      "source_value": "≤ 10",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Deep, narrow holes cause tool breakage, drill walking and chip evacuation problems; high ratios may need gun drilling.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Hole Depth to Diameter Ratio, p. 17"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Hole Diameters (> 2.75 not recommended)"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Deep Holes (< 3)"
+          }
+        ]
+      },
+      "notes": "Sources disagree on the ratio. See Open Items."
+    },
+    {
+      "id": "H-03.2",
+      "rule_group": "H-03",
+      "category": "Holes",
+      "feature": "hole",
+      "feature_label": "Hole depth",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a hole, the part should have a hole depth no greater than 4 × the hole diameter."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "hole_depth",
+        "denominator": "hole_diameter",
+        "operator": "<=",
+        "value": 4
+      },
+      "source_value": "≤ 4",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "As H-03.1.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Hole Depth to Diameter Ratio, p. 17"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "H-04",
+      "rule_group": "H-04",
+      "category": "Holes",
+      "feature": "hole",
+      "feature_label": "Hole diameter",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a hole, the part should have a hole diameter of at least 3.0 mm (≈ 0.118 in)."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "hole_diameter",
+        "operator": ">=",
+        "value": 3.0,
+        "unit": "mm"
+      },
+      "source_value": "≥ 3.0 mm (≈ 0.118 in)",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Small-diameter holes are difficult to machine.",
+      "provenance": {
+        "tier": 2,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "dfmxpress",
+            "locator": "Hole Diameters"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmpro",
+            "locator": "Deep Holes"
+          }
+        ]
+      },
+      "notes": "No minimum hole diameter is stated in the provided documents."
+    },
+    {
+      "id": "H-05.1",
+      "rule_group": "H-05",
+      "category": "Holes",
+      "feature": "part",
+      "feature_label": "Partial hole",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have no partial holes."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "absence",
+        "item": "partial_hole"
+      },
+      "source_value": "None",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Not stated",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Other Hole Design Tips, p. 18"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Partial Holes"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Partial Holes"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "H-05.2",
+      "rule_group": "H-05",
+      "category": "Holes",
+      "feature": "partial_hole",
+      "feature_label": "Partial hole",
+      "ears": {
+        "pattern": "unwanted_behaviour",
+        "strength": "shall",
+        "subject": "part",
+        "text": "If a hole is broken by the part edge, then the part shall have at least 75 % of the hole inside the material."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "hole_area_inside_material",
+        "denominator": "hole_area",
+        "operator": ">=",
+        "value": 0.75
+      },
+      "source_value": "≥ 75 %",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Not stated",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Other Hole Design Tips, p. 18"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Partial Holes (parameter: Minimum % of Hole Area inside Part)"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Partial Holes (75 % of hole area)"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "H-06.1",
+      "rule_group": "H-06",
+      "category": "Holes",
+      "feature": "hole_or_pocket_near_wall",
+      "feature_label": "Hole or pocket next to a wall",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is metal and has a hole or pocket next to a wall, the part shall have at least 1/32 in (0.030 in, ≈ 0.76 mm) of material between them."
+      },
+      "applies_to": {
+        "materials": [
+          "metal"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "material_to_wall",
+        "operator": ">=",
+        "value": 0.762,
+        "unit": "mm"
+      },
+      "source_value": "≥ 0.030 in (≈ 0.76 mm)",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Avoids defects.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Other Hole Design Tips, p. 18"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Wall Thickness, p. 21"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "H-06.2",
+      "rule_group": "H-06",
+      "category": "Holes",
+      "feature": "hole_or_pocket_near_wall",
+      "feature_label": "Hole or pocket next to a wall",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is plastic or composite and has a hole or pocket next to a wall, the part shall have at least 0.060 in (≈ 1.52 mm) of material between them."
+      },
+      "applies_to": {
+        "materials": [
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "material_to_wall",
+        "operator": ">=",
+        "value": 1.524,
+        "unit": "mm"
+      },
+      "source_value": "≥ 0.060 in (≈ 1.52 mm)",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Avoids defects.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Other Hole Design Tips, p. 18"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Source: double the metal value for milled plastic or composite materials."
+    },
+    {
+      "id": "H-07.1",
+      "rule_group": "H-07",
+      "category": "Holes",
+      "feature": "drilled_hole",
+      "feature_label": "Hole entry / exit face",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a drilled hole, the part should have its entry and exit faces perpendicular to the hole axis."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "axis_to_entry_exit_normal_angle",
+        "operator": "==",
+        "value": 0,
+        "unit": "deg"
+      },
+      "source_value": "0°",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "The drill tip can wander on a non-perpendicular surface, and exit burrs become uneven.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Other Hole Design Tips, p. 18"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Hole Entry and Exit Surfaces"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Entry/Exit Surface for Holes"
+          }
+        ]
+      },
+      "notes": "Xometry states the entry face; DFMXpress and DFMPro add the exit face."
+    },
+    {
+      "id": "H-07.2",
+      "rule_group": "H-07",
+      "category": "Holes",
+      "feature": "hole_on_curved_face",
+      "feature_label": "Hole on a curved face",
+      "ears": {
+        "pattern": "unwanted_behaviour",
+        "strength": "should",
+        "subject": "part",
+        "text": "If a hole enters a curved face, then the part should have a flat at the hole entry."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "entry_face_type",
+        "value": "planar"
+      },
+      "source_value": "Planar",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Ensures proper drill entry.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Other Hole Design Tips, p. 18"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "H-08",
+      "rule_group": "H-08",
+      "category": "Holes",
+      "feature": "hole",
+      "feature_label": "Through vs blind",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where a hole can be either through or blind, the part should have a through hole."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "hole_type",
+        "value": "through"
+      },
+      "source_value": "Through",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "through_hole_allowed"
+      ],
+      "rule_type": "best_practice",
+      "rationale": "Through holes are easier to machine, ream and tap.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Other Hole Design Tips, p. 18"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "H-09",
+      "rule_group": "H-09",
+      "category": "Holes",
+      "feature": "blind_hole",
+      "feature_label": "Blind hole depth",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a blind hole, the part should have a modelled depth at least 1.25 × the functionally required depth."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "modeled_depth",
+        "denominator": "required_depth",
+        "operator": ">=",
+        "value": 1.25
+      },
+      "source_value": "≥ 1.25",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "required_depth"
+      ],
+      "rule_type": "best_practice",
+      "rationale": "Accounts for drill points and chip evacuation.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Other Hole Design Tips, p. 18"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Required depth is design intent, not geometry; the checker needs it as input."
+    },
+    {
+      "id": "H-10.1",
+      "rule_group": "H-10",
+      "category": "Holes",
+      "feature": "part",
+      "feature_label": "Hole intersecting a cavity",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have no holes that intersect a cavity."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "absence",
+        "item": "hole_cavity_intersection"
+      },
+      "source_value": "None",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "The drill follows the path of least resistance when it meets a cavity and may wander on re-entry.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Other Hole Design Tips, p. 18"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Holes Intersecting Cavities"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Holes Intersecting Cavities"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "H-10.2",
+      "rule_group": "H-10",
+      "category": "Holes",
+      "feature": "hole_intersecting_cavity",
+      "feature_label": "Hole intersecting a cavity",
+      "ears": {
+        "pattern": "unwanted_behaviour",
+        "strength": "should",
+        "subject": "part",
+        "text": "If a hole intersects a cavity, then the part should have the hole axis outside the cavity."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "hole_axis_outside_cavity",
+        "value": true
+      },
+      "source_value": "Outside cavity",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "As H-10.1.",
+      "provenance": {
+        "tier": 2,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "dfmxpress",
+            "locator": "Holes Intersecting Cavities"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmpro",
+            "locator": "Holes Intersecting Cavities"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Other Hole Design Tips, p. 18"
+          }
+        ]
+      },
+      "notes": "Xometry's wording is to offset the drill axis from the cavity centre."
+    },
+    {
+      "id": "H-11",
+      "rule_group": "H-11",
+      "category": "Holes",
+      "feature": "blind_drilled_hole",
+      "feature_label": "Blind hole bottom",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a blind drilled hole, the part should have a conical bottom at a standard drill-point angle."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "bottom_geometry",
+        "value": "conical_standard_drill_point"
+      },
+      "source_value": "Conical, standard drill angle",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Standard tools can be used; flat bottoms cause problems in later operations such as reaming.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 16, Fig. 4.1.7"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Holes with Flat Bottoms"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Holes with Flat Bottom"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "H-12",
+      "rule_group": "H-12",
+      "category": "Holes",
+      "feature": "hole_seat",
+      "feature_label": "Seat around a hole",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part needs a small flat seat around a hole, the part should have a circular spotface."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "seat_type",
+        "value": "spotface"
+      },
+      "source_value": "Spotface",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "seat_required"
+      ],
+      "rule_type": "cost",
+      "rationale": "Spotfacing is quicker and more economical than face milling.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 3, Fig. 4.6.7"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 4, Fig. 4.6.8"
+          }
+        ]
+      },
+      "notes": "On castings, provide a low boss for the spotface (item 4)."
+    },
+    {
+      "id": "P-01.1",
+      "rule_group": "P-01",
+      "category": "Pockets, cavities and slots",
+      "feature": "cavity",
+      "feature_label": "Cavity depth",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part has a cavity, the part shall have a cavity depth no greater than 6 × the cavity width."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "cavity_depth",
+        "denominator": "cavity_width",
+        "operator": "<=",
+        "value": 6
+      },
+      "source_value": "≤ 6",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Deep cavities cause tool deflection, chip evacuation problems and tool breakage.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Pockets and Cavities, p. 19"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Deep Pockets and Slots (tool L/D ≤ 3)"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Deep Narrow Holes"
+          },
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 7"
+          }
+        ]
+      },
+      "notes": "Sources use different denominators. See Open Items."
+    },
+    {
+      "id": "P-01.2",
+      "rule_group": "P-01",
+      "category": "Pockets, cavities and slots",
+      "feature": "cavity",
+      "feature_label": "Cavity depth",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a cavity, the part should have a cavity depth less than 4 × the cavity width."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "cavity_depth",
+        "denominator": "cavity_width",
+        "operator": "<",
+        "value": 4
+      },
+      "source_value": "< 4",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "As P-01.1.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Pockets and Cavities, p. 19"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "P-02",
+      "rule_group": "P-02",
+      "category": "Pockets, cavities and slots",
+      "feature": "deep_cavity",
+      "feature_label": "Deep cavity",
+      "ears": {
+        "pattern": "unwanted_behaviour",
+        "strength": "should",
+        "subject": "part",
+        "text": "If a cavity must be deeper than 4 × its width, then the part should have the cavity wider at the top than at the bottom."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "width_profile",
+        "value": "wider_at_top"
+      },
+      "source_value": "Stepped / wider at top",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Allows better tool access at the bottom.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Pockets and Cavities, p. 19"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 7, Fig. 4.1.4"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "P-03",
+      "rule_group": "P-03",
+      "category": "Pockets, cavities and slots",
+      "feature": "cavity_for_square_mating_part",
+      "feature_label": "Cavity for a square mating part",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where a square-cornered mating part must fit into a cavity, the part should have corner reliefs (dog-bones) at the cavity corners instead of a reduced corner radius."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "corner_treatment",
+        "value": "corner_relief"
+      },
+      "source_value": "Corner relief",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "mating_part_geometry"
+      ],
+      "rule_type": "best_practice",
+      "rationale": "Not stated",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Pockets and Cavities, p. 19"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "P-04",
+      "rule_group": "P-04",
+      "category": "Pockets, cavities and slots",
+      "feature": "end_milled_slot",
+      "feature_label": "End-milled slot in mild steel",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part is mild steel and has an end-milled slot, the part should have a slot depth no greater than the cutter diameter."
+      },
+      "applies_to": {
+        "materials": [
+          "metal"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ],
+        "material_detail": "mild steel"
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "slot_depth",
+        "denominator": "cutter_diameter",
+        "operator": "<=",
+        "value": 1
+      },
+      "source_value": "≤ 1",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "cutter_diameter"
+      ],
+      "rule_type": "best_practice",
+      "rationale": "Not stated",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 13, Fig. 4.6.14"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Inside Corner Fillets, p. 15"
+          }
+        ]
+      },
+      "notes": "Stated for mild steel only."
+    },
+    {
+      "id": "P-06",
+      "rule_group": "P-06",
+      "category": "Pockets, cavities and slots",
+      "feature": "slot_or_keyway",
+      "feature_label": "Slot or keyway ends",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a slot or keyway, the part should have end radii formed by the cutter rather than square ends."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "end_geometry",
+        "value": "cutter_formed_radius"
+      },
+      "source_value": "End-mill radius, or side-mill run-out",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "A standard cutter can then produce sides and ends in one operation.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 7, Fig. 4.6.11"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmpro",
+            "locator": "Keyways (end mill diameter = key width)"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "P-07.1",
+      "rule_group": "P-07",
+      "category": "Pockets, cavities and slots",
+      "feature": "pocket",
+      "feature_label": "Narrow regions",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have no features spaced so closely that a cutter cannot pass between them."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "maximize",
+        "parameter": "min_gap_between_features"
+      },
+      "source_value": "Maximize",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "feasibility",
+      "rationale": "Cutter size is limited by the smallest gap; larger-diameter, shorter cutters are preferred.",
+      "provenance": {
+        "tier": 2,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "dfmpro",
+            "locator": "Narrow Regions in Pockets"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 12"
+          },
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 15"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "P-07.2",
+      "rule_group": "P-07",
+      "category": "Pockets, cavities and slots",
+      "feature": "narrow_region",
+      "feature_label": "Narrow regions",
+      "ears": {
+        "pattern": "unwanted_behaviour",
+        "strength": "should",
+        "subject": "part",
+        "text": "If features in a pocket are closely spaced, then the part should keep that region shallow."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "minimize",
+        "parameter": "region_depth"
+      },
+      "source_value": "Minimize",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "As P-07.1.",
+      "provenance": {
+        "tier": 2,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "dfmpro",
+            "locator": "Narrow Regions in Pockets"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "P-07.3",
+      "rule_group": "P-07",
+      "category": "Pockets, cavities and slots",
+      "feature": "opposing_pocket_walls",
+      "feature_label": "Narrow regions",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part has opposing walls in a pocket, the part shall have a gap of at least 1/16 in (≈ 1.59 mm) between them."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "gap",
+        "operator": ">=",
+        "value": 1.587,
+        "unit": "mm"
+      },
+      "source_value": "≥ 1/16 in (≈ 1.59 mm)",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "feasibility",
+      "rationale": "ASSUMPTION: twice the F-02.2 minimum corner radius.",
+      "provenance": {
+        "tier": 4,
+        "assumption": true,
+        "primary": [],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Inside Corner Fillets, pp. 14-15"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "P-08",
+      "rule_group": "P-08",
+      "category": "Pockets, cavities and slots",
+      "feature": "part",
+      "feature_label": "Cutter clearance",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have concave radii and gaps large enough to allow the largest practical cutter."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "maximize",
+        "parameter": "min_concave_radius_or_gap"
+      },
+      "source_value": "Maximize",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Small cutters are less rugged, need higher speeds, and are more subject to vibration, chatter and deflection.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 12"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Inside Corner Fillets, p. 15"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "P-09",
+      "rule_group": "P-09",
+      "category": "Pockets, cavities and slots",
+      "feature": "milled_face_next_to_unmachined_shoulder",
+      "feature_label": "Milled face next to unmachined shoulder",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where a milled face adjoins an unmachined shoulder or flange, the part should have cutter clearance (step, radius or relief angle) between them."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "presence",
+        "item": "cutter_clearance"
+      },
+      "source_value": "Present",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Avoids interference with cutter overrun; gives a non-critical space for burrs.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 8, Fig. 4.6.12"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 18"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "W-01.1",
+      "rule_group": "W-01",
+      "category": "Walls",
+      "feature": "wall",
+      "feature_label": "Wall thickness",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is metal, the part shall have a wall thickness of at least 0.030 in (0.762 mm)."
+      },
+      "applies_to": {
+        "materials": [
+          "metal"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "wall_thickness",
+        "operator": ">=",
+        "value": 0.762,
+        "unit": "mm"
+      },
+      "source_value": "≥ 0.030 in (0.762 mm)",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Thin walls warp, break through, chatter, and are hard to hold to accuracy.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Wall Thickness, p. 21"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 7"
+          }
+        ]
+      },
+      "notes": "Both units as given by source."
+    },
+    {
+      "id": "W-01.2",
+      "rule_group": "W-01",
+      "category": "Walls",
+      "feature": "wall",
+      "feature_label": "Wall thickness",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is plastic or composite, the part shall have a wall thickness of at least 0.060 in (1.52 mm)."
+      },
+      "applies_to": {
+        "materials": [
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "wall_thickness",
+        "operator": ">=",
+        "value": 1.52,
+        "unit": "mm"
+      },
+      "source_value": "≥ 0.060 in (1.52 mm)",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "As W-01.1.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Wall Thickness, p. 21"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Both units as given by source."
+    },
+    {
+      "id": "W-01.3",
+      "rule_group": "W-01",
+      "category": "Walls",
+      "feature": "wall",
+      "feature_label": "Wall thickness",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have wall thicknesses above the W-01.1 / W-01.2 minimum."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "comparison",
+        "left": "wall_thickness",
+        "operator": ">",
+        "right": "W-01 minimum for material"
+      },
+      "source_value": "> minimum",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Source: 'thicker is better'.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "W-02",
+      "rule_group": "W-02",
+      "category": "Walls",
+      "feature": "unsupported_wall",
+      "feature_label": "Wall height-to-thickness",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has an unsupported wall, the part should have a wall height no greater than 10 × the wall thickness."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "wall_height",
+        "denominator": "wall_thickness",
+        "operator": "<=",
+        "value": 10
+      },
+      "source_value": "≤ 10",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Thin walls lose rigidity; vibration forces slower machining and accuracy is harder to hold.",
+      "provenance": {
+        "tier": 4,
+        "assumption": true,
+        "primary": [],
+        "supporting": [
+          {
+            "source": "machines-11-3-359",
+            "locator": null
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Wall Thickness, p. 21"
+          },
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 7"
+          }
+        ]
+      },
+      "notes": "Threshold set at the lower bound of the range the review uses to describe thin-walled parts; not a published design limit."
+    },
+    {
+      "id": "W-03",
+      "rule_group": "W-03",
+      "category": "Walls",
+      "feature": "part",
+      "feature_label": "Part rigidity",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should be rigid enough to withstand clamping and cutting forces without distortion."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "manual",
+        "description": "Assess rigidity under clamping and cutting forces (thin walls, thin webs, deep pockets, deep holes)."
+      },
+      "source_value": "Avoided or supported",
+      "evaluation": "manual",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Cutter and clamping forces can be severe.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 7, Fig. 4.1.4"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Wall Thickness, p. 21"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "T-01.1",
+      "rule_group": "T-01",
+      "category": "Threads",
+      "feature": "tapped_hole",
+      "feature_label": "Thread length",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is metal and has a tapped hole, the part shall have a thread length no greater than 2 × the hole diameter."
+      },
+      "applies_to": {
+        "materials": [
+          "metal"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "thread_length",
+        "denominator": "hole_diameter",
+        "operator": "<=",
+        "value": 2
+      },
+      "source_value": "≤ 2",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Going deeper can increase cost due to specialized tooling.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Threads and Tapped Holes, p. 20"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Source states this limit for metals only."
+    },
+    {
+      "id": "T-01.2",
+      "rule_group": "T-01",
+      "category": "Threads",
+      "feature": "tapped_hole",
+      "feature_label": "Thread length",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a tapped hole, the part should have the shortest thread length its function allows."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "minimize",
+        "parameter": "thread_length"
+      },
+      "source_value": "Minimize",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "functional_thread_length"
+      ],
+      "rule_type": "cost",
+      "rationale": "As T-01.1.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Threads and Tapped Holes, p. 20"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "T-02.1",
+      "rule_group": "T-02",
+      "category": "Threads",
+      "feature": "tapped_hole",
+      "feature_label": "Thread size",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part has a tapped hole, the part shall have a thread size of at least M2 or #0-80."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "standard_size",
+        "parameter": "thread_size",
+        "catalog": "thread_series",
+        "minimum": {
+          "metric": "M2",
+          "unified": "#0-80"
+        }
+      },
+      "source_value": "≥ M2 / #0-80",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "thread_series"
+      ],
+      "rule_type": "limit",
+      "rationale": "Smaller taps are more likely to break.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Threads and Tapped Holes, p. 20"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Source text reads '#0-80 UNC'. See Open Items."
+    },
+    {
+      "id": "T-02.2",
+      "rule_group": "T-02",
+      "category": "Threads",
+      "feature": "tapped_hole",
+      "feature_label": "Thread size",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a tapped hole, the part should have the largest thread size the design allows."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "maximize",
+        "parameter": "thread_size"
+      },
+      "source_value": "Maximize",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "As T-02.1.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Threads and Tapped Holes, p. 20"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "T-03",
+      "rule_group": "T-03",
+      "category": "Threads",
+      "feature": "blind_tapped_hole",
+      "feature_label": "Blind tapped hole",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part has a blind tapped hole, the part shall have an unthreaded length of at least 0.5 × the hole diameter beyond the thread."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "ratio",
+        "numerator": "unthreaded_length_beyond_thread",
+        "denominator": "hole_diameter",
+        "operator": ">=",
+        "value": 0.5
+      },
+      "source_value": "≥ 0.5",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Allows for tap lead and chip removal.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Threads and Tapped Holes, p. 20"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "T-04",
+      "rule_group": "T-04",
+      "category": "Threads",
+      "feature": "thread",
+      "feature_label": "Thread series",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has a thread, the part should use a standard thread series."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "standard_size",
+        "parameter": "thread_designation",
+        "catalog": "thread_series"
+      },
+      "source_value": "Standard series",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "thread_series"
+      ],
+      "rule_type": "cost",
+      "rationale": "Custom threads may require expensive tooling.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Threads and Tapped Holes, p. 20"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 16"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "T-05",
+      "rule_group": "T-05",
+      "category": "Threads",
+      "feature": "part",
+      "feature_label": "All threads",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should use the fewest distinct thread sizes the design allows."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "minimize",
+        "parameter": "distinct_thread_size_count"
+      },
+      "source_value": "Minimize",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Listed under simplifying the design.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Part Complexity, p. 13"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "T-06",
+      "rule_group": "T-06",
+      "category": "Threads",
+      "feature": "thread",
+      "feature_label": "Threads in soft materials",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part is aluminum or plastic and has a thread subject to wear, the part should use a threaded insert."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ],
+        "material_detail": "aluminum or plastic"
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "thread_type",
+        "value": "insert"
+      },
+      "source_value": "Insert",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "wear_concern"
+      ],
+      "rule_type": "best_practice",
+      "rationale": "Tapped threads in soft materials are more prone to wear.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Threads and Tapped Holes, p. 20"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Inserts, p. 29"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ]
+      },
+      "notes": "Source wording is 'consider'."
+    },
+    {
+      "id": "T-07.1",
+      "rule_group": "T-07",
+      "category": "Threads",
+      "feature": "thread_or_insert",
+      "feature_label": "Thread and insert callouts",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "drawing",
+        "text": "Where the part has threads or inserts, the drawing shall specify thread type, hole size, depth and countersinks, and insert part number, orientation, depth and install face."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "annotation",
+        "required": [
+          "thread_type",
+          "hole_size",
+          "thread_depth",
+          "countersinks",
+          "insert_part_number",
+          "insert_orientation",
+          "insert_depth",
+          "insert_install_face"
+        ]
+      },
+      "source_value": "Present",
+      "evaluation": "annotation",
+      "inputs_required": [],
+      "rule_type": "documentation",
+      "rationale": "Needed for programming and quoting.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Threads and Tapped Holes, p. 20"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Inserts, p. 29"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Source also asks that allowable drill relief be marked on the drawing."
+    },
+    {
+      "id": "T-07.2",
+      "rule_group": "T-07",
+      "category": "Threads",
+      "feature": "insert",
+      "feature_label": "Inserts in the model",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part_model",
+        "text": "Where the part has inserts, the part model should not include the inserts as modelled components."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "absence",
+        "item": "insert_body_in_model"
+      },
+      "source_value": "Absent",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "documentation",
+      "rationale": "Embedded inserts complicate programming and quoting.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Inserts, p. 29"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "TX-01",
+      "rule_group": "TX-01",
+      "category": "Machined text",
+      "feature": "machined_text",
+      "feature_label": "Text style",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has machined text, the part should have engraved text rather than embossed text."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "text_direction",
+        "value": "engraved"
+      },
+      "source_value": "Engraved",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Embossing removes a large amount of material around the text.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Machined Text, p. 22"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Source also suggests laser marking."
+    },
+    {
+      "id": "TX-02",
+      "rule_group": "TX-02",
+      "category": "Machined text",
+      "feature": "machined_text",
+      "feature_label": "Font",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has machined text, the part should use a sans-serif font of at least 20 pt."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "compound",
+        "checks": [
+          {
+            "kind": "enum_value",
+            "parameter": "font_family_class",
+            "value": "sans_serif"
+          },
+          {
+            "kind": "threshold",
+            "parameter": "font_size",
+            "operator": ">=",
+            "value": 20,
+            "unit": "pt"
+          }
+        ]
+      },
+      "source_value": "Sans serif, ≥ 20 pt",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "text_font_spec"
+      ],
+      "rule_type": "best_practice",
+      "rationale": "Sharp internal edges of characters will be machined with a radius.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Machined Text, p. 22"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Quick Reference Poster, p. 36"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "No character height, stroke width or depth is stated."
+    },
+    {
+      "id": "U-01",
+      "rule_group": "U-01",
+      "category": "Undercuts",
+      "feature": "part",
+      "feature_label": "Undercut",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have no undercuts."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "absence",
+        "item": "undercut"
+      },
+      "source_value": "None",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Undercuts usually need separate operations or specially ground tools.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 10, Fig. 4.1.5"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Undercuts, p. 23"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "U-02",
+      "rule_group": "U-02",
+      "category": "Undercuts",
+      "feature": "undercut",
+      "feature_label": "Undercut dimensions",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has an undercut, the part should have undercut dimensions matching a standard keyseat or form cutter."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "standard_size",
+        "parameter": "undercut_width_or_radius",
+        "catalog": "keyseat_and_form_cutters"
+      },
+      "source_value": "Standard cutter size",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "tool_library",
+        "keyseat_and_form_cutters"
+      ],
+      "rule_type": "cost",
+      "rationale": "Non-standard dimensions may need custom tools, adding cost and lead time.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Undercuts, p. 23"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 16"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "U-03",
+      "rule_group": "U-03",
+      "category": "Undercuts",
+      "feature": "undercut",
+      "feature_label": "Undercut depth",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part has an undercut, the part should have the shallowest undercut depth the design allows."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "minimize",
+        "parameter": "undercut_depth"
+      },
+      "source_value": "Minimize",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Tool geometry limits achievable depth; shallow cuts maintain rigidity.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Undercuts, p. 23"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "No numeric value in any consulted source."
+    },
+    {
+      "id": "U-04",
+      "rule_group": "U-04",
+      "category": "Undercuts",
+      "feature": "undercut",
+      "feature_label": "Undercut location",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part has an undercut, the part shall have the undercut positioned where the cutter can reach it."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "accessibility",
+        "min_access_directions": 1
+      },
+      "source_value": "Accessible",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "feasibility",
+      "rationale": "An incorrectly positioned undercut may not be machinable by conventional CNC processes.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Undercuts, p. 23"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Inaccessible Features"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Tool Accessibility"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "A-01",
+      "rule_group": "A-01",
+      "category": "Tool access and setups",
+      "feature": "machined_surface",
+      "feature_label": "Feature accessibility",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is machined on a 3-axis machine, the part shall have every machined surface accessible to the cutter along the spindle axis of at least one setup."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis"
+        ]
+      },
+      "check": {
+        "kind": "accessibility",
+        "access_model": "spindle_axis_per_setup",
+        "min_access_directions": 1
+      },
+      "source_value": "Accessible",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "feasibility",
+      "rationale": "Inaccessible features require special cutters or machining techniques.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations (intro)"
+          },
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 15"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Inaccessible Features"
+          },
+          {
+            "source": "dfmpro",
+            "locator": "Tool Accessibility"
+          }
+        ]
+      },
+      "notes": "Multi-axis equivalent is A-11."
+    },
+    {
+      "id": "A-02",
+      "rule_group": "A-02",
+      "category": "Tool access and setups",
+      "feature": "part",
+      "feature_label": "Number of setups",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have its machined surfaces arranged so they can be machined in the fewest setups, ideally one."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "minimize",
+        "parameter": "setup_count",
+        "target": 1
+      },
+      "source_value": "Minimize (1)",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Fewest separate operations give the most economical design; added axes reach multiple faces with fewer setups.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 14"
+          },
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 10"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Part Complexity, p. 13"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "CNC Milling, p. 5"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "A-03",
+      "rule_group": "A-03",
+      "category": "Tool access and setups",
+      "feature": "machined_feature",
+      "feature_label": "Feature orientation",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have its machined features on planes normal to the principal axes."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "enum_value",
+        "parameter": "plane_normal_alignment",
+        "value": "principal_axis"
+      },
+      "source_value": "Aligned",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Parts needing multiple faces or contours take longer than one-setup, 3-axis parts.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Part Complexity, p. 13"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmpro",
+            "locator": "Angular Milling Faces"
+          }
+        ]
+      },
+      "notes": "On 3+2 and 5-axis machines off-axis planar features are machinable by indexing; the source still treats them as a cost driver."
+    },
+    {
+      "id": "A-04",
+      "rule_group": "A-04",
+      "category": "Tool access and setups",
+      "feature": "part",
+      "feature_label": "Draft and taper",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have no draft angles or tapers other than those required for function."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "absence",
+        "item": "non_functional_draft_or_taper"
+      },
+      "source_value": "None unless required",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "functional_requirement"
+      ],
+      "rule_type": "cost",
+      "rationale": "Rectangular shapes permit simple tooling and setups.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Part Complexity, p. 13"
+          },
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 8"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmpro",
+            "locator": "Angular Milling Faces"
+          }
+        ]
+      },
+      "notes": "On 5-axis machines tapered walls are machinable with simultaneous motion; the source still treats them as a cost driver (p. 4, p. 13)."
+    },
+    {
+      "id": "A-05",
+      "rule_group": "A-05",
+      "category": "Tool access and setups",
+      "feature": "part",
+      "feature_label": "Contoured geometry",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have no contoured or freeform surfaces other than those required for function."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "absence",
+        "item": "non_functional_freeform_surface"
+      },
+      "source_value": "None unless required",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "functional_requirement"
+      ],
+      "rule_type": "cost",
+      "rationale": "Curved surfaces need many small cuts with small tools.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Part Complexity, p. 13"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 8"
+          }
+        ]
+      },
+      "notes": "On 5-axis machines contoured surfaces are machinable with simultaneous motion; the source still treats them as a cost driver (p. 4, p. 13)."
+    },
+    {
+      "id": "A-06",
+      "rule_group": "A-06",
+      "category": "Tool access and setups",
+      "feature": "part",
+      "feature_label": "Shoulders",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have the fewest and smallest shoulders the design allows."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "minimize",
+        "parameter": "shoulder_count_and_height"
+      },
+      "source_value": "Minimize",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Shoulders usually need extra steps and additional material.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 9"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "A-07",
+      "rule_group": "A-07",
+      "category": "Tool access and setups",
+      "feature": "part",
+      "feature_label": "Fixturing surfaces",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have a large, solid mounting surface and parallel clamping surfaces."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "presence",
+        "item": "parallel_clamping_faces"
+      },
+      "source_value": "Present",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Assures a secure setup.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 3"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations (intro)"
+          }
+        ]
+      },
+      "notes": "Item 17: do not use parting lines or draft surfaces of cast or forged blanks as clamping or locating surfaces."
+    },
+    {
+      "id": "A-08",
+      "rule_group": "A-08",
+      "category": "Tool access and setups",
+      "feature": "machined_feature",
+      "feature_label": "Standard cutters",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have slot widths, radii, chamfers, corner shapes and other profiles that standard off-the-shelf cutters can produce."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "standard_size",
+        "parameter": "profile_dimensions",
+        "catalog": "standard_cutters"
+      },
+      "source_value": "Standard cutter",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "tool_library",
+        "standard_cutters"
+      ],
+      "rule_type": "cost",
+      "rationale": "Special form cutters are costly and difficult to maintain.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 16, Fig. 4.1.7"
+          },
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 1, Fig. 4.6.5"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "A-09",
+      "rule_group": "A-09",
+      "category": "Tool access and setups",
+      "feature": "part",
+      "feature_label": "Cast, forged or welded blanks",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part is made from a cast, forged or welded blank, the part should have no milled faces crossing parting lines, flash areas or welds."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "absence",
+        "item": "milled_face_crossing_parting_line_flash_or_weld"
+      },
+      "source_value": "None",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "blank_type"
+      ],
+      "rule_type": "best_practice",
+      "rationale": "Extends cutter life.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 9"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "A-10",
+      "rule_group": "A-10",
+      "category": "Tool access and setups",
+      "feature": "part",
+      "feature_label": "Stacking / slicing",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where production volume justifies it, the part should have a constant cross-section or nestable faces so parts can be stacked or sliced from a long workpiece."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "presence",
+        "item": "constant_cross_section"
+      },
+      "source_value": "Present",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "production_volume"
+      ],
+      "rule_type": "cost",
+      "rationale": "Allows gang milling of several parts in one operation.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Design Recommendations item 11, Fig. 4.6.13"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "A-11",
+      "rule_group": "A-11",
+      "category": "Tool access and setups",
+      "feature": "machined_feature",
+      "feature_label": "Tool access direction (multi-axis)",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is machined on a 3+2-axis or 5-axis machine, the part shall have at least one feasible tool access direction within the machine's tool orientation range for each machined feature."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "accessibility",
+        "access_model": "machine_tool_orientation_space",
+        "min_access_directions": 1
+      },
+      "source_value": "≥ 1",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "machine_kinematics"
+      ],
+      "rule_type": "feasibility",
+      "rationale": "Tool accessibility determines the number of setups and the part orientation in each.",
+      "provenance": {
+        "tier": 3,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "ijpr-46-3-setup-planning",
+            "locator": null
+          }
+        ],
+        "supporting": [
+          {
+            "source": "capponi-villeneuve-2009",
+            "locator": null
+          },
+          {
+            "source": "ijcim-23-7-visibility-cone",
+            "locator": null
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "CNC Milling, p. 5"
+          }
+        ]
+      },
+      "notes": "No numeric tilt limits given; these depend on the machine."
+    },
+    {
+      "id": "A-12",
+      "rule_group": "A-12",
+      "category": "Tool access and setups",
+      "feature": "machined_feature",
+      "feature_label": "Tool and holder clearance (multi-axis)",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is machined on a 3+2-axis or 5-axis machine, the part shall allow the tool, holder, clamps and fixtures to clear the workpiece at each required tool orientation."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "collision",
+        "bodies": [
+          "tool",
+          "holder",
+          "clamps",
+          "fixtures"
+        ],
+        "allowed_collisions": 0
+      },
+      "source_value": "No collision",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "tool_assembly",
+        "fixture_model",
+        "machine_kinematics"
+      ],
+      "rule_type": "feasibility",
+      "rationale": "Feasible orientations are those along which the tool reaches the point without colliding.",
+      "provenance": {
+        "tier": 3,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "vafaeesefa-elmaraghy-1998",
+            "locator": null
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 15"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "S-01",
+      "rule_group": "S-01",
+      "category": "Part size and stock",
+      "feature": "part",
+      "feature_label": "Part envelope",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "shall",
+        "subject": "part",
+        "text": "The part shall fit within 80 × 48 × 24 in (≈ 2032 × 1219 × 610 mm)."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "envelope",
+        "parameter": "bounding_box",
+        "operator": "<=",
+        "value": [
+          2032.0,
+          1219.2,
+          609.6
+        ],
+        "unit": "mm"
+      },
+      "source_value": "≤ 80 × 48 × 24 in",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Part size is limited by machine capability and the depth of cut required.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Size Limitations, p. 11"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Supplier-specific. Source: machinable height over 24 in needs manual review. Not broken down by machine type."
+    },
+    {
+      "id": "S-02",
+      "rule_group": "S-02",
+      "category": "Part size and stock",
+      "feature": "part",
+      "feature_label": "Blank allowance",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should allow a blank about 0.125 in (≈ 3.2 mm) larger than the finished part in each dimension."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "blank_allowance_per_dimension",
+        "operator": "==",
+        "value": 3.175,
+        "unit": "mm",
+        "approx": true
+      },
+      "source_value": "≈ 0.125 in",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Allows for raw-material variation and removal of rough faces.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Material Blank Size, p. 11"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "From a single worked example (1.125 in blank for a 1 in cube)."
+    },
+    {
+      "id": "S-03",
+      "rule_group": "S-03",
+      "category": "Part size and stock",
+      "feature": "part",
+      "feature_label": "Stock dimensions",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should have dimensions matching standard stock sizes, with stock surfaces left unmachined where function allows."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "standard_size",
+        "parameter": "overall_dimensions",
+        "catalog": "standard_stock_sizes"
+      },
+      "source_value": "Match",
+      "evaluation": "geometry_with_inputs",
+      "inputs_required": [
+        "standard_stock_sizes"
+      ],
+      "rule_type": "cost",
+      "rationale": "Eliminates machining operations; reduces cost and waste.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 5, Fig. 4.1.3"
+          },
+          {
+            "source": "xometry-2025",
+            "locator": "Material Blank Size, p. 11"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "S-04",
+      "rule_group": "S-04",
+      "category": "Part size and stock",
+      "feature": "thin_flat_part",
+      "feature_label": "Thin flat parts",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part is thin and flat and needs surface machining, the part should allow about 0.4 mm (0.015 in) of finishing stock beyond roughing."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "finishing_stock",
+        "operator": "==",
+        "value": 0.4,
+        "unit": "mm",
+        "approx": true
+      },
+      "source_value": "≈ 0.4 mm (0.015 in)",
+      "evaluation": "geometry",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Stress relieving between rough and finish cuts, and machining both sides, may be needed.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 13"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Both units as given by source."
+    },
+    {
+      "id": "TOL-01.1",
+      "rule_group": "TOL-01",
+      "category": "Tolerances and finish",
+      "feature": "untoleranced_size_or_location",
+      "feature_label": "Untoleranced size / location",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is metal and a size or location dimension has no stated tolerance, the part shall meet ± 0.005 in (≈ ± 0.127 mm)."
+      },
+      "applies_to": {
+        "materials": [
+          "metal"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "default_tolerance",
+        "plus_minus": 0.127,
+        "unit": "mm"
+      },
+      "source_value": "± 0.005 in",
+      "evaluation": "annotation",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Supplier default.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "General Tolerances, p. 9"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Linear and Angular Tolerances"
+          }
+        ]
+      },
+      "notes": "Source labels its table as ISO 2768. See Open Items."
+    },
+    {
+      "id": "TOL-01.2",
+      "rule_group": "TOL-01",
+      "category": "Tolerances and finish",
+      "feature": "untoleranced_size_or_location",
+      "feature_label": "Untoleranced size / location",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is plastic or composite and a size or location dimension has no stated tolerance, the part shall meet ± 0.010 in (≈ ± 0.254 mm)."
+      },
+      "applies_to": {
+        "materials": [
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "default_tolerance",
+        "plus_minus": 0.254,
+        "unit": "mm"
+      },
+      "source_value": "± 0.010 in",
+      "evaluation": "annotation",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Supplier default.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "General Tolerances, p. 9"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Source: plastic and composite tolerance is typically double that of metal."
+    },
+    {
+      "id": "TOL-02.1",
+      "rule_group": "TOL-02",
+      "category": "Tolerances and finish",
+      "feature": "untoleranced_orientation_or_form",
+      "feature_label": "Untoleranced orientation / form",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is metal and an orientation or form tolerance is not stated, the part shall meet the length-based default."
+      },
+      "applies_to": {
+        "materials": [
+          "metal"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "tolerance_table",
+        "parameter": "plus_minus",
+        "lookup_key": "part_length_max_mm",
+        "unit": "mm",
+        "rows": [
+          {
+            "part_length_max_mm": 304.8,
+            "plus_minus": 0.127
+          },
+          {
+            "part_length_max_mm": 609.6,
+            "plus_minus": 0.254
+          },
+          {
+            "part_length_max_mm": 914.4,
+            "plus_minus": 0.406
+          },
+          {
+            "part_length_max_mm": 1524.0,
+            "plus_minus": 0.787
+          },
+          {
+            "part_length_max_mm": null,
+            "plus_minus": 1.6
+          }
+        ]
+      },
+      "source_value": "0-12 in: ± 0.005 | 12-24: ± 0.010 | 24-36: ± 0.016 | 36-60: ± 0.031 | > 60: ± 0.063 in",
+      "evaluation": "annotation",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Supplier default.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "General Tolerances, p. 9"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Metric (converted): 0-305 mm: ± 0.13 | 305-610: ± 0.25 | 610-914: ± 0.40 | 914-1524: ± 0.79 | > 1524: ± 1.59 mm."
+    },
+    {
+      "id": "TOL-02.2",
+      "rule_group": "TOL-02",
+      "category": "Tolerances and finish",
+      "feature": "untoleranced_orientation_or_form",
+      "feature_label": "Untoleranced orientation / form",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is plastic or composite and an orientation or form tolerance is not stated, the part shall meet double the metal length-based default."
+      },
+      "applies_to": {
+        "materials": [
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "tolerance_table",
+        "parameter": "plus_minus",
+        "lookup_key": "part_length_max_mm",
+        "unit": "mm",
+        "rows": [
+          {
+            "part_length_max_mm": 304.8,
+            "plus_minus": 0.254
+          },
+          {
+            "part_length_max_mm": 609.6,
+            "plus_minus": 0.508
+          },
+          {
+            "part_length_max_mm": 914.4,
+            "plus_minus": 0.813
+          },
+          {
+            "part_length_max_mm": 1524.0,
+            "plus_minus": 1.575
+          },
+          {
+            "part_length_max_mm": null,
+            "plus_minus": 3.2
+          }
+        ]
+      },
+      "source_value": "0-12 in: ± 0.010 | 12-24: ± 0.020 | 24-36: ± 0.032 | 36-60: ± 0.062 | > 60: ± 0.126 in",
+      "evaluation": "annotation",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Supplier default.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "General Tolerances, p. 9"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Doubled values are computed from the source's general note; they are not printed in the source."
+    },
+    {
+      "id": "TOL-03",
+      "rule_group": "TOL-03",
+      "category": "Tolerances and finish",
+      "feature": "untoleranced_angle",
+      "feature_label": "Untoleranced angle",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where an angle has no stated tolerance, the part shall meet ± 0.5° for parts up to 24 in (≈ 610 mm) long and ± 1.0° for longer parts."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "tolerance_table",
+        "parameter": "plus_minus",
+        "lookup_key": "part_length_max_mm",
+        "unit": "deg",
+        "rows": [
+          {
+            "part_length_max_mm": 609.6,
+            "plus_minus": 0.5
+          },
+          {
+            "part_length_max_mm": null,
+            "plus_minus": 1.0
+          }
+        ]
+      },
+      "source_value": "≤ 24 in: ± 0.5° | > 24 in: ± 1.0°",
+      "evaluation": "annotation",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Supplier default.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "General Tolerances, p. 9"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "dfmxpress",
+            "locator": "Linear and Angular Tolerances"
+          }
+        ]
+      },
+      "notes": null
+    },
+    {
+      "id": "TOL-04",
+      "rule_group": "TOL-04",
+      "category": "Tolerances and finish",
+      "feature": "toleranced_dimension",
+      "feature_label": "Tight tolerances",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "drawing",
+        "text": "The drawing should specify tolerances tighter than ± 0.005 in (≈ ± 0.127 mm) only on critical features."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "tolerance_plus_minus",
+        "operator": ">=",
+        "value": 0.127,
+        "unit": "mm",
+        "exception": "critical features"
+      },
+      "source_value": "Tighter only where critical",
+      "evaluation": "annotation",
+      "inputs_required": [
+        "critical_features"
+      ],
+      "rule_type": "cost",
+      "rationale": "Tighter tolerances raise scrap, need special fixturing and measurement, and slow cycle times; part cost can more than double.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Tight Tolerances, p. 10"
+          },
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 2"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Fig. 4.1.2"
+          }
+        ]
+      },
+      "notes": "± 0.001 in (≈ ± 0.025 mm) is readily achievable; tighter needs reaming or grinding. For plastics, tight tolerances are harder to hold and parts may warp (p. 25)."
+    },
+    {
+      "id": "TOL-05",
+      "rule_group": "TOL-05",
+      "category": "Tolerances and finish",
+      "feature": "milled_feature_tolerance",
+      "feature_label": "Milling operation tolerances",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "drawing",
+        "text": "The drawing should specify milled-feature tolerances no tighter than the production tolerances for the milling operation."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "tolerance_table",
+        "parameter": "plus_minus",
+        "lookup_key": "operation_and_basic_dimension_max_mm",
+        "unit": "mm",
+        "rows": [
+          {
+            "operation": "end_milled_slot_width",
+            "basic_dimension_max_mm": 6.3,
+            "plus_minus": 0.05
+          },
+          {
+            "operation": "end_milled_slot_width",
+            "basic_dimension_max_mm": 25,
+            "plus_minus": 0.06
+          },
+          {
+            "operation": "slot_width",
+            "basic_dimension_max_mm": 12.7,
+            "plus_minus": 0.04
+          },
+          {
+            "operation": "slot_width",
+            "basic_dimension_max_mm": 50,
+            "plus_minus": 0.05
+          },
+          {
+            "operation": "slot_width",
+            "basic_dimension_max_mm": 100,
+            "plus_minus": 0.06
+          },
+          {
+            "operation": "face_milling",
+            "basic_dimension_max_mm": null,
+            "plus_minus": 0.05
+          },
+          {
+            "operation": "straddle_milling",
+            "basic_dimension_max_mm": null,
+            "plus_minus": 0.5
+          }
+        ]
+      },
+      "source_value": "End-milled slot width: ± 0.05 mm to 6.3 mm, ± 0.06 mm to 25 mm | Slot width: ± 0.04 mm to 12.7 mm, ± 0.05 mm to 50 mm, ± 0.06 mm to 100 mm | Face milling: ± 0.05 mm | Straddle milling: ± 0.5 mm",
+      "evaluation": "annotation",
+      "inputs_required": [
+        "operation_type"
+      ],
+      "rule_type": "limit",
+      "rationale": "Given for production work on properly maintained machines.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Dimensional Factors and Tolerances, Table 4.6.3"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": "Table source: General Motors Engineering Standards. Inch values: 0.002, 0.0025, 0.0015, 0.002, 0.0025, 0.002, 0.020 in."
+    },
+    {
+      "id": "TOL-06",
+      "rule_group": "TOL-06",
+      "category": "Tolerances and finish",
+      "feature": "surface_finish_callout",
+      "feature_label": "Surface finish",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "drawing",
+        "text": "The drawing should specify a surface finish no finer than 125 µin Ra (≈ 3.2 µm) unless function requires it."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "roughness_ra",
+        "operator": ">=",
+        "value": 3.175,
+        "unit": "um"
+      },
+      "source_value": "≥ 125 µin Ra",
+      "evaluation": "annotation",
+      "inputs_required": [
+        "functional_requirement"
+      ],
+      "rule_type": "cost",
+      "rationale": "Finer finishes add cost.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "General Manufacturing Standards, p. 8"
+          },
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 2"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Dimensional Factors and Tolerances (production range 60-150 µin)"
+          }
+        ]
+      },
+      "notes": "Plastics: clear plastics show matte or swirl marks; tolerances on compressible materials are not guaranteed (p. 8)."
+    },
+    {
+      "id": "TOL-07",
+      "rule_group": "TOL-07",
+      "category": "Tolerances and finish",
+      "feature": "coated_toleranced_feature",
+      "feature_label": "Coated toleranced features",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "drawing",
+        "text": "Where the part has a thick finish on toleranced or threaded features, the drawing shall state whether tolerances apply before or after finishing and shall call out masking."
+      },
+      "applies_to": {
+        "materials": [
+          "metal"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "annotation",
+        "required": [
+          "tolerance_before_or_after_finish",
+          "masking"
+        ]
+      },
+      "source_value": "Present",
+      "evaluation": "annotation",
+      "inputs_required": [],
+      "rule_type": "documentation",
+      "rationale": "Finish thickness per source: anodize Type II 0.0002-0.0012 in; Type III ≈ 0.002 in; chem film 0.00001-0.00004 in; electroless nickel from 0.0001 in.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Finishes, pp. 32-33"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "M-01.1",
+      "rule_group": "M-01",
+      "category": "Material",
+      "feature": "part",
+      "feature_label": "Machinability",
+      "ears": {
+        "pattern": "ubiquitous",
+        "strength": "should",
+        "subject": "part",
+        "text": "The part should use a material with a high machinability rating unless hardened or difficult-to-machine properties are essential."
+      },
+      "applies_to": {
+        "materials": [
+          "metal",
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "manual",
+        "description": "Select a material with high machinability unless hardened or difficult-to-machine properties are essential."
+      },
+      "source_value": "High",
+      "evaluation": "manual",
+      "inputs_required": [],
+      "rule_type": "cost",
+      "rationale": "Harder materials require reduced cutting speed and feed.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.1",
+            "locator": "Design Recommendations item 12"
+          },
+          {
+            "source": "bralla-4.6",
+            "locator": "Suitable Materials for Milling"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "Material Selection, p. 25"
+          },
+          {
+            "source": "bralla-4.6",
+            "locator": "Tables 4.6.1, 4.6.2"
+          }
+        ]
+      },
+      "notes": "Relative rates (Xometry p. 25): aluminum ≈ 4 × carbon steel; stainless ≈ ½ carbon steel; plastics faster than aluminum."
+    },
+    {
+      "id": "M-01.2",
+      "rule_group": "M-01",
+      "category": "Material",
+      "feature": "part",
+      "feature_label": "Hardness",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "shall",
+        "subject": "part",
+        "text": "Where the part is hardened metal, the part shall have a hardness no greater than about Rc 45."
+      },
+      "applies_to": {
+        "materials": [
+          "metal"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "threshold",
+        "parameter": "hardness",
+        "operator": "<=",
+        "value": 45,
+        "unit": "HRC",
+        "approx": true
+      },
+      "source_value": "≤ ≈ Rc 45",
+      "evaluation": "material_data",
+      "inputs_required": [],
+      "rule_type": "limit",
+      "rationale": "Source gives Rc 45 as the practical upper limit, at higher cost.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "bralla-4.6",
+            "locator": "Suitable Materials for Milling"
+          }
+        ],
+        "supporting": []
+      },
+      "notes": null
+    },
+    {
+      "id": "M-02",
+      "rule_group": "M-02",
+      "category": "Material",
+      "feature": "part",
+      "feature_label": "Plastic stability",
+      "ears": {
+        "pattern": "optional_feature",
+        "strength": "should",
+        "subject": "part",
+        "text": "Where the part is plastic, the part should not have tight tolerances on thin or heavily relieved geometry."
+      },
+      "applies_to": {
+        "materials": [
+          "plastic"
+        ],
+        "machines": [
+          "3-axis",
+          "3+2-axis",
+          "5-axis"
+        ]
+      },
+      "check": {
+        "kind": "manual",
+        "description": "Avoid tight tolerances on thin or heavily relieved plastic geometry."
+      },
+      "source_value": "Avoid",
+      "evaluation": "manual",
+      "inputs_required": [],
+      "rule_type": "best_practice",
+      "rationale": "Parts may warp after machining due to stress from material removal.",
+      "provenance": {
+        "tier": 1,
+        "assumption": false,
+        "primary": [
+          {
+            "source": "xometry-2025",
+            "locator": "Material Selection, p. 25"
+          }
+        ],
+        "supporting": [
+          {
+            "source": "xometry-2025",
+            "locator": "General Tolerances, p. 9"
+          }
+        ]
+      },
+      "notes": null
+    }
+  ],
+  "sources": [
+    {
+      "id": "ears-mavin-2009",
+      "short_name": "EARS",
+      "role": "format",
+      "reference": "Mavin, A., Wilkinson, P., Harwood, A., Novak, M. Easy Approach to Requirements Syntax (EARS). 17th IEEE International Requirements Engineering Conference (RE'09), 2009, pp. 317-322. DOI 10.1109/RE.2009.9.",
+      "url": "https://en.wikipedia.org/wiki/Easy_Approach_to_Requirements_Syntax"
+    },
+    {
+      "id": "xometry-2025",
+      "short_name": "Xometry 2025",
+      "role": "provided",
+      "reference": "Xometry Team. Design Guide: CNC Machining. 38 pp. (file: 2025_CNC_Machining_Design_Guide_pdf.pdf). Page numbers are the 'N of 38' footers.",
+      "url": null
+    },
+    {
+      "id": "bralla-4.1",
+      "short_name": "Bralla 4.1",
+      "role": "provided",
+      "reference": "Bralla, J. G. (ed.). Design for Manufacturability Handbook, 2nd ed., McGraw-Hill, ISBN 9780070071391. Ch. 4.1, Designing for Machining: General Guidelines. Cited by section, item, figure (export has no book page numbers).",
+      "url": "https://www.accessengineeringlibrary.com/content/book/9780070071391/chapter/chapter28"
+    },
+    {
+      "id": "bralla-4.6",
+      "short_name": "Bralla 4.6",
+      "role": "provided",
+      "reference": "Bralla, J. G. (ed.). Design for Manufacturability Handbook, 2nd ed. Ch. 4.6, Parts Produced on Milling Machines (T. W. Judson). Cited by section, item, figure, table.",
+      "url": "https://www.accessengineeringlibrary.com/content/book/9780070071391/chapter/chapter33"
+    },
+    {
+      "id": "dfmxpress",
+      "short_name": "DFMXpress",
+      "role": "fallback_1",
+      "reference": "Dassault Systèmes. SOLIDWORKS Help, DFMXpress > Rule Descriptions (Drill Rules, Mill Rules, Rule Parameters). Read from search-result excerpts.",
+      "url": "https://help.solidworks.com/2018/english/SolidWorks/dfmxpress/c_rules_mill.htm"
+    },
+    {
+      "id": "dfmpro",
+      "short_name": "DFMPro",
+      "role": "fallback_1",
+      "reference": "HCL Technologies. DFMPro for Machining Design Guidelines.",
+      "url": "https://dfmpro.geometricglobal.com/processes/design-for-machining/"
+    },
+    {
+      "id": "ijpr-46-3-setup-planning",
+      "short_name": "Adaptive setup planning (IJPR 46(3))",
+      "role": "fallback_2",
+      "reference": "Adaptive setup planning of prismatic parts for machine tools with varying configurations. Int. J. Production Research 46(3):571-594 (2008). DOI 10.1080/00207540600849125. Abstract only; authors not verified.",
+      "url": "https://doi.org/10.1080/00207540600849125"
+    },
+    {
+      "id": "capponi-villeneuve-2009",
+      "short_name": "Capponi & Villeneuve 2009",
+      "role": "fallback_2",
+      "reference": "Capponi, V., Villeneuve, F. Towards a five-axis machining CAPP system: a set-up planning tool solving accessibility constraints. J. Computing and Information Science in Engineering 9(4):041003 (2009). DOI 10.1115/1.3243632. Abstract only.",
+      "url": "https://doi.org/10.1115/1.3243632"
+    },
+    {
+      "id": "ijcim-23-7-visibility-cone",
+      "short_name": "Visibility-cone manufacturability analysis (IJCIM 23(7))",
+      "role": "fallback_2",
+      "reference": "Manufacturability analysis by visibility cone for multi-axis machine tool and workpiece orientation. Int. J. Computer Integrated Manufacturing 23(7):630-639 (2010). DOI 10.1080/09511921003700861. Abstract only; title and authors not verified.",
+      "url": "https://doi.org/10.1080/09511921003700861"
+    },
+    {
+      "id": "vafaeesefa-elmaraghy-1998",
+      "short_name": "Vafaeesefa & ElMaraghy 1998",
+      "role": "fallback_2",
+      "reference": "Vafaeesefa, A., ElMaraghy, H. A. Accessibility analysis in 5-axis machining of sculptured surfaces. Conference proceedings, 16-20 May 1998, vol. 3, p. 2464. Abstract only; venue not verified.",
+      "url": null
+    },
+    {
+      "id": "machines-11-3-359",
+      "short_name": "Thin-wall chatter review (Machines 11(3):359)",
+      "role": "fallback_2",
+      "reference": "A State-of-the-Art Review on Chatter Stability in Machining Thin-Walled Parts. Machines 11(3):359 (2023). Excerpt only; authors not verified.",
+      "url": "https://mdpi.com/2075-1702/11/3/359"
+    }
+  ],
+  "open_items": [
+    {
+      "type": "assumption",
+      "rules": "P-07.3",
+      "detail": "Minimum gap between opposing walls (1/16 in) is twice the F-02.2 minimum corner radius. No source gives a number."
+    },
+    {
+      "type": "assumption",
+      "rules": "W-02",
+      "detail": "Wall height-to-thickness limit of 10 is set from the range a review paper uses to describe thin-walled parts. No source gives a design limit."
+    },
+    {
+      "type": "assumption",
+      "rules": "Rows with Machine = All",
+      "detail": "The provided documents, DFMXpress and DFMPro give no axis-specific version of these rules. They are applied to 3+2 and 5-axis unchanged."
+    },
+    {
+      "type": "assumption",
+      "rules": "Rows with Material = Both",
+      "detail": "Where the source does not distinguish materials, the rule is applied to metals and plastics alike."
+    },
+    {
+      "type": "assumption",
+      "rules": "TOL-02.2",
+      "detail": "Plastic values are the metal table doubled per the source's general note; the doubled figures are not printed in the source."
+    },
+    {
+      "type": "format_choice",
+      "rules": "Strength column",
+      "detail": "EARS templates use 'shall' only. Rows whose source value is a preference or recommendation are written with 'should' to keep the two tiers distinct."
+    },
+    {
+      "type": "format_choice",
+      "rules": "System name",
+      "detail": "'The part' is the system for geometry rules; 'the drawing' for annotation and tolerance-callout rules; 'the part model' for T-07.2. Material, machine configuration and feature presence use the EARS 'Where' (optional feature) keyword."
+    },
+    {
+      "type": "format_choice",
+      "rules": "Event / state patterns",
+      "detail": "No rule uses 'When' or 'While': the rules describe static part properties, not behaviour over time."
+    },
+    {
+      "type": "unit_conversion",
+      "rules": "Values marked ≈",
+      "detail": "Xometry 2025 gives inch values only, except wall thickness. Values marked ≈ were converted (1 in = 25.4 mm)."
+    },
+    {
+      "type": "source_discrepancy",
+      "rules": "F-10",
+      "detail": "Xometry p. 15 says 'standard bull-nose end mill radius'; p. 36 says 'standard ball nose mill sizes'."
+    },
+    {
+      "type": "source_discrepancy",
+      "rules": "F-03",
+      "detail": "Xometry p. 14: avoid a corner radius equal to a standard tool radius. Bralla 4.6 item 2 / Fig. 4.6.6: allow the radius to equal the cutter's."
+    },
+    {
+      "type": "source_discrepancy",
+      "rules": "P-01, P-04, F-07",
+      "detail": "Depth limits use different denominators: cavity width (Xometry p. 19), cutter diameter in mild steel (Bralla 4.6 item 13), tool diameter for feed slowdown (Xometry p. 15), end mill length-to-diameter (DFMXpress)."
+    },
+    {
+      "type": "source_discrepancy",
+      "rules": "H-03",
+      "detail": "Hole depth-to-diameter: Xometry 4 optimal / 10 limit; DFMXpress 2.75; DFMPro 3."
+    },
+    {
+      "type": "source_discrepancy",
+      "rules": "H-06, F-02",
+      "detail": "Xometry writes 1/32 in as '0.030 in' (p. 18); 1/32 in is 0.03125 in."
+    },
+    {
+      "type": "source_discrepancy",
+      "rules": "T-02",
+      "detail": "Xometry p. 20 writes '#0-80 UNC'."
+    },
+    {
+      "type": "source_discrepancy",
+      "rules": "TOL-01",
+      "detail": "Xometry p. 9 describes its inch tolerance table as ISO 2768."
+    },
+    {
+      "type": "source_access",
+      "rules": "DFMXpress",
+      "detail": "Help pages were read from search-result excerpts, not in full. Default values for 'Minimum % of Hole Area inside Part' and the tolerance-zone parameters were not seen."
+    },
+    {
+      "type": "source_access",
+      "rules": "Peer-reviewed sources",
+      "detail": "Read from abstracts or excerpts only. Used for A-11, A-12 and as context for W-02."
+    },
+    {
+      "type": "checker_input",
+      "rules": "H-09, H-12, P-03, T-06, A-10",
+      "detail": "These depend on design intent (required depth, mating part, wear, volume) that is not in the solid; the checker needs it as input."
+    },
+    {
+      "type": "not_covered",
+      "rules": "Tall bosses / pins, minimum feature size, text depth and stroke width, undercut depth, 5-axis tilt limits",
+      "detail": "No value found in the provided documents, DFMXpress or DFMPro."
+    },
+    {
+      "type": "change_from_v1",
+      "rules": "Tabs",
+      "detail": "Six axis × material tabs and the All Rules tab replaced by one Rules tab with Material and Machine columns."
+    },
+    {
+      "type": "change_from_v1",
+      "rules": "Two-tier rules",
+      "detail": "Rules with a preferred value and a limit are split into two statements (.1 / .2)."
+    },
+    {
+      "type": "change_from_v1",
+      "rules": "Merged rules",
+      "detail": "MA-02 → A-02; P-05 → A-08; W-02 → W-01.3; TOL-05 → TOL-04; M-02 → M-01.1 notes."
+    },
+    {
+      "type": "change_from_v1",
+      "rules": "Renumbered rules",
+      "detail": "MA-01 → A-11; MA-03 → A-12; W-03 → W-02; W-04 → W-03; TOL-06/07/08 → TOL-05/06/07; M-03 → M-02."
+    },
+    {
+      "type": "change_from_v1",
+      "rules": "Removed assumptions",
+      "detail": "Multi-axis variants of H-07 and U-04 dropped: the EARS statements are axis-independent. Multi-axis notes on F-11, A-03, A-04, A-05 moved to the Notes column."
+    }
+  ]
+}
