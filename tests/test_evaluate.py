@@ -170,9 +170,9 @@ def test_presence(present, status):
     inv["part"]["items"]["parallel_clamping_faces"] = present
     out = EVALUATORS["presence"](rule, rule["check"], Target(inv["part"], inventory=inv), make_ctx(), {})
     assert out["status"] == status
-    assert run("A-07", inventory=inv)["status"] == (
-        "review" if present is not None else "not_evaluated"
-    )  # review-only
+    assert (
+        run("A-07", inventory=inv)["status"] == "review"
+    )  # review-only: the agent judges, even when unknown
 
 
 # standard_size ------------------------------------------------------------------------------------------

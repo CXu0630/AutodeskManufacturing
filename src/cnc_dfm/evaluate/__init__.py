@@ -150,8 +150,9 @@ def evaluate_rule(rule, target: Target, ctx: Context, env) -> dict:
             status="review",
             reason=f"low-confidence geometry; script says {out['status']}. {out['reason']}".strip(),
         )
-    if out["status"] in ("pass", "fail", "review") and rule["id"] in plan.REVIEW_ONLY:
-        said = f"script says {out['status']}. " if out["status"] != "review" else ""
+    unknown = out["status"] == "not_evaluated" and not out["missing_inputs"]
+    if (out["status"] in ("pass", "fail", "review") or unknown) and rule["id"] in plan.REVIEW_ONLY:
+        said = f"script says {out['status']}. " if out["status"] in ("pass", "fail") else ""
         out.update(
             status="review",
             reason=f"review-only ({plan.REVIEW_ONLY[rule['id']]}); {said}{out['reason']}".strip(),
@@ -180,6 +181,8 @@ def evaluate_all(rules: list[dict], inventory: dict, ctx: Context) -> list[dict]
     out = []
     for rule in rules:
         targets = _targets(rule, inventory, ctx, bound)
+        if rule["id"] in plan.BY_DESIGN:
+            targets = ("not_evaluated", f"by design: {plan.BY_DESIGN[rule['id']]}")
         if isinstance(targets, tuple):
             status, reason = targets
             if status == "not_evaluated" and rule["id"] in plan.REVIEW_ONLY:

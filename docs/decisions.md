@@ -58,6 +58,12 @@ Append-only log of non-obvious choices for the validator ([`validator.md`](valid
 
 | D-46 | Open | Measurements from analytic faces (planes, cylinders, cones, tori) carry `uncertainty_mm: 0`: a sharp corner is exactly 0 and a modelled 3.0 mm hole is exactly 3.0, so the operator decides at the limit. Heuristic measurements (fallback widths, visibility access) carry 0.01 mm. | With the 0.001 mm output quantum as uncertainty, every value exactly at a limit became a review item. Rounding to 0.001 mm is far below any machining tolerance. |
 
+| D-47 | Open | A locked parameter "changed beyond tolerance" uses the critical feature's stated tolerance on that parameter (half the band); with none stated, 0.01 mm (position: straight-line distance). | The spec leaves "tolerance" open; 0.01 mm is tighter than any drawing tolerance and looser than float noise. |
+| D-48 | Settled | `report.regressions` is true when the diff has new issues or critical regressions; a critical regression forces the verdict to `changes_required` and adds a "restore CF-…" line to the brief's global constraints. | Spec: a critical regression is always blocking. The brief stays "what, not how": it names the locked value to restore, not how to restore it. |
+| D-49 | Open | A review-only statement whose evidence is unknown is `review` (the agent checks it by other means), not `not_evaluated`. | Review-only rules exist precisely because the script can't decide them. |
+
+| D-50 | Settled | A radiused internal corner is located at the virtual sharp corner where its two walls meet (at mid-height), not at the fillet axis. Slot ends keep the axis point. | The axis moves when the radius changes, so a corner the generator only re-radiused looked resolved-plus-new instead of persisting. |
+
 ## Tooling
 
 | # | Status | Decision | Why |

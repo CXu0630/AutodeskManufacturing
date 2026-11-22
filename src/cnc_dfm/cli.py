@@ -37,6 +37,40 @@ def cmd_run(args) -> int:
     return cmd_evaluate(args)
 
 
+def cmd_report(args) -> int:
+    from .report import build
+
+    req, ctx = request.load(args.request)
+    out = run_dir(req)
+    inventory = contracts.load_validated(out / "features.json", "feature_inventory")
+    results = contracts.load_validated(out / "results.json", "rule_results")
+    review = (
+        contracts.load_validated(out / "review.json", "review") if (out / "review.json").exists() else None
+    )
+    previous = (
+        contracts.load_validated(req["previous_report"], "report") if req.get("previous_report") else None
+    )
+    report, brief, md = build(req, ctx, inventory, results, review, previous)
+    print(contracts.write(report, out / "report.json", "report"))
+    print(contracts.write(brief, out / "brief.json", "generator_brief"))
+    if report["diff"]:
+        print(contracts.write(report["diff"], out / "diff.json", "diff"))
+    (out / "report.md").write_text(md, encoding="utf-8")
+    print(out / "report.md")
+    return 0
+
+
+def cmd_diff(args) -> int:
+    from .report.diff import diff
+
+    prev = contracts.load_validated(args.previous, "report")
+    cur = contracts.load_validated(args.current, "report")
+    d = diff(prev, cur, args.grid)
+    out = Path(args.out) if args.out else Path(args.current).with_name("diff.json")
+    print(contracts.write(d, out, "diff"))
+    return 0
+
+
 def cmd_coverage(args) -> int:
     totals, problems = coverage.write(Path(args.out))
     print(", ".join(f"{k}: {v}" for k, v in sorted(totals.items())), f"→ {args.out}")
@@ -58,6 +92,17 @@ def main(argv=None) -> int:
     r = sub.add_parser("run", help="probe + evaluate")
     r.add_argument("--request", required=True)
     r.set_defaults(fn=cmd_run)
+    rp = sub.add_parser(
+        "report", help="features + results (+ review.json) → report.json, report.md, brief.json"
+    )
+    rp.add_argument("--request", required=True)
+    rp.set_defaults(fn=cmd_report)
+    d = sub.add_parser("diff", help="two report.json → diff.json")
+    d.add_argument("--previous", required=True)
+    d.add_argument("--current", required=True)
+    d.add_argument("--grid", type=float, default=1.0, help="fingerprint grid, mm")
+    d.add_argument("--out")
+    d.set_defaults(fn=cmd_diff)
     c = sub.add_parser("coverage", help="write docs/coverage.md; exit 1 if any statement is unaccounted for")
     c.add_argument("--out", default="docs/coverage.md")
     c.set_defaults(fn=cmd_coverage)

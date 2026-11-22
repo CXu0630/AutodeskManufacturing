@@ -128,6 +128,13 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "locked_values": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/parameter_name"
+            },
+            "description": "measured value of each locked parameter this iteration (position = feature point)"
           }
         },
         "additionalProperties": false,

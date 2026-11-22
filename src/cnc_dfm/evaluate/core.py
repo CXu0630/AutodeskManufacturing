@@ -156,9 +156,7 @@ def _tool_for(target: Target, ctx: Context):
             if m["diameter_mm"] / 2 <= radius + LENGTH_RESOLUTION_MM
         ]
         if not fits:
-            return Missing(
-                f"no shop end mill fits the {radius} mm concave radius", "shop_profile.tools.end_mills"
-            )
+            return Missing(f"no shop end mill fits the {radius} mm concave radius (see F-02 / F-03)")
         return Value(max(fits))
     return Value(2 * radius, bound="upper")  # no shop tools: only an upper bound (D-12)
 

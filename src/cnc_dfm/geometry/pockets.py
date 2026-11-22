@@ -59,7 +59,9 @@ def classify_blends(model, face_access, allowed, claimed):
             fillets.append({"face": f, "floor": floor, "walls": walls})
         elif principal_name(f.axis):
             lo, hi = f.axial_range()
-            mid = tuple(a + (lo + hi) / 2 * b for a, b in zip(f.axis_point, unit(f.axis)))
+            mid = _virtual_sharp(
+                model, f, tuple(a + (lo + hi) / 2 * b for a, b in zip(f.axis_point, unit(f.axis)))
+            )
             corners.append(
                 {
                     "faces": [f.index],
@@ -92,6 +94,22 @@ def classify_blends(model, face_access, allowed, claimed):
                 }
             )
     return corners, fillets
+
+
+def _virtual_sharp(model, f, axis_mid):
+    """Where the two walls a corner fillet blends would meet: stable when only the radius changes (fingerprints)."""
+    walls = [
+        model.faces[j]
+        for j in model.neighbours[f.index]
+        if model.faces[j].kind == "plane" and abs(dot(model.faces[j].normal, unit(f.axis))) < 1e-6
+    ]
+    if len(walls) != 2:
+        return axis_mid
+    n1, n2 = unit(walls[0].normal), unit(walls[1].normal)
+    if 1 + dot(n1, n2) < 1e-6:
+        return axis_mid  # slot end: the walls are parallel and never meet
+    k = -f.radius / (1 + dot(n1, n2))  # solve n_i · c = n_i · p - r for c = p + k (n1 + n2)
+    return tuple(p + k * (a + b) for p, a, b in zip(axis_mid, n1, n2))
 
 
 def _outer_edge_convexity(model, floor):
