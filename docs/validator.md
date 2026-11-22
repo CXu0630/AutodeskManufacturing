@@ -19,7 +19,8 @@ Division of responsibility:
 |---|---|---|
 | `rules/cnc_milling_rules.yaml` | EARS ruleset v2.0 (canonical) | **No.** Log suspected errors in `docs/ruleset_issues.md` and tell the user. |
 | `rules/cnc_milling_rules.schema.json` | Ruleset schema. Validate on every load and fail loudly if invalid. | No |
-| `rules/overrides/*.yaml` | Per-shop or per-tool-library threshold overrides, keyed by statement `id` | Yes. This is the only place thresholds change. |
+| `rules/overrides/*.yaml` | Per-shop threshold overrides, keyed by statement `id` (`schemas/override.schema.json`) | Yes. This is the only place thresholds change. |
+| `shops/*.yaml` | Shop profiles (`schemas/shop_profile.schema.json`): machines, tools, thread series, stock sizes, materials, the shop's override files | Yes. Never holds thresholds itself. |
 | `schemas/*.schema.json` | Data contracts below | Change only with user sign-off after Checkpoint 1 |
 | `docs/decisions.md` | Every non-obvious design choice, with its reason | Append-only log |
 | `references/` | Source PDFs and `CNC_Milling_DFM_Rule_Matrix.xlsx` (human-readable matrix, not canonical; the YAML wins) | No |
@@ -28,9 +29,9 @@ Once `schemas/` exists, the schemas override the contract prose in this file. If
 
 ### Ruleset fields this code relies on (verify against the file; don't trust this summary)
 
-`id` (`A-02`, `H-03.1`), `rule_group`, `.1` = `shall` limit and `.2` = `should` preferred value within a group, `feature` (selector vocabulary, `part` = whole part), `ears.{pattern,strength,subject,text}` (`subject` ∈ `part | drawing | part_model`), `applies_to.{materials,machines,material_detail}`, `check.kind` (`threshold, ratio, comparison, maximize, minimize, absence, presence, standard_size, enum_value, accessibility, collision, envelope, annotation, default_tolerance, tolerance_table, compound, manual`), `check.approx`, `check.exception`, `source_value`, `evaluation` (`geometry | geometry_with_inputs | annotation | manual`), `inputs_required`, `rule_type`, `rationale`, `provenance.{tier,assumption,primary,supporting}`, `open_items`.
+`id` (`A-02`, `H-03.1`), `rule_group` (the `.1`/`.2` suffix does **not** reliably mean `shall`/`should`: see `docs/ruleset_issues.md` R1), `feature` (selector vocabulary, `part` = whole part), `ears.{pattern,strength,subject,text}` (`subject` ∈ `part | drawing | part_model`), `applies_to.{materials,machines,material_detail}`, `check.kind` (`threshold, ratio, comparison, maximize, minimize, absence, presence, standard_size, enum_value, accessibility, collision, envelope, annotation, default_tolerance, tolerance_table, compound, manual`), `check.approx`, `check.exception`, `source_value`, `evaluation` (`geometry | geometry_with_inputs | annotation | material_data | manual`), `inputs_required`, `rule_type`, `rationale`, `provenance.{tier,assumption,primary,supporting}`, `open_items`.
 
-Check `evaluation: material_data`: the schema enum and `rules/README.md` both list it (README counts 1 statement). Confirm the data agrees, decide which evaluator handles it, and record the resolution in `docs/decisions.md`.
+`evaluation: material_data` (M-01.2 only) is handled by the `threshold` evaluator, reading the material's hardness (D-01).
 
 ## Architecture
 
@@ -52,11 +53,11 @@ src/cnc_dfm/                 # all deterministic logic; never calls an LLM
   ruleset.py                 # load, schema-validate, filter by material/machine, apply overrides
   request.py                 # load + validate ValidationRequest
   geometry/                  # model loading, recognizers, measurement, access, binding
-  evaluate/                  # one evaluator module per check.kind
+  evaluate/                  # one evaluator per check.kind, registered in kinds.py (D-38)
   triage.py                  # status -> severity, critical escalation, conflicts, group collapse
   report/                    # report.md, report.json, brief.json, diff
   cli.py                     # `cnc-dfm` entry point
-rules/  schemas/  fixtures/  tests/  tools/  docs/  runs/ (gitignored)
+rules/  shops/  schemas/  fixtures/  tests/  tools/  docs/  runs/ (gitignored)
 ```
 
 **Layering:** skills call the `cnc-dfm` CLI, the CLI calls the package, and the package is pure and deterministic. All agent judgment lives in `cnc-dfm-review`, and its output is a JSON file that the report step reads.
@@ -97,17 +98,20 @@ model:
   parameters: {}                    # optional kwargs for the entrypoint
   units: mm
 context:
-  material: {class: metal, detail: 6061-T6}       # class ∈ ruleset enums
+  shop_profile: shops/shop-a.yaml   # machines, tools, catalogs, materials, shop overrides
+  material: {class: metal, detail: 6061-T6}       # class ∈ ruleset enums; tags / hardness_hrc from the shop material if unset
   machine:
-    config: 3-axis                  # 3-axis | 3+2-axis | 5-axis
-    setups: ["+Z", "-Z"]            # allowed access directions; omitted = derive from config
-    envelope_mm: null               # [x, y, z] if known
+    name: vf4                       # selects a shop machine; or give config: 3-axis | 3+2-axis | 5-axis
+    setups: ["+Z", "-Z"]            # allowed access directions; omitted = shop machine, else derive from config
+    envelope_mm: null               # [x, y, z]; omitted = shop machine
   general_tolerance_mm: 0.125
-  tool_library: null                # path; required by rules whose inputs_required need it
-  rule_overrides: []                # paths under rules/overrides/
-  inputs: {}                        # other inputs_required values, keyed by ruleset vocabulary
+  rule_overrides: []                # applied after the shop profile's overrides
+  inputs: {}                        # per-part inputs_required values (closed key set; see the schema)
+options: {max_iterations: 3, assumption_policy: review, fingerprint_grid_mm: 1.0, binding_tolerance_mm: 0.5, timeout_s: 120}
 critical_features: []               # see below
 ```
+
+Precedence for anything both can give: request field, then shop profile, then nothing, which makes the dependent rules `not_evaluated`. The full field list (`blank`, `finish`, `production_volume`, `model.conversion_report`, …) is in `schemas/validation_request.schema.json`.
 
 If the model file has its own notes (e.g. a `MANUFACTURING_NOTES` dict), the request wins. Report any disagreement between the two as a user item.
 
@@ -123,10 +127,10 @@ If the model file has its own notes (e.g. a `MANUFACTURING_NOTES` dict), the req
     direction: [0, 0, 1]            # optional: axis or face normal
     selector: null                  # optional CadQuery selector on the final solid (brittle; tiebreaker only)
   model_parameters: [bore_d, bore_depth]   # names in the parametric model, if any
-  locked: [diameter, depth, position]      # ruleset parameter names + `position`
+  locked: [hole_diameter, hole_depth, position]   # ruleset parameter names + `position`
   tolerances:
-    - {parameter: diameter, nominal: 22.0, upper: 0.021, lower: 0.0}   # or {parameter, fit: H7}
-  thread: null                      # {spec: M5x0.8, depth_mm: 10, class: 6H}
+    - {parameter: hole_diameter, nominal: 22.0, upper: 0.021, lower: 0.0}   # or {parameter, fit: H7}
+  thread: null                      # {spec: M5x0.8, depth_mm: 10, class: 6H, type: tapped}
   surface_finish_ra_um: null
   notes: ""
 ```
@@ -137,10 +141,11 @@ Rules whose `ears.subject` is `drawing` (tolerances, threads, callouts) are eval
 
 ### FeatureInventory (`features.json`)
 
-- `part`: bounding box, volume, stock estimate, derived setups.
+- `part`: bounding box, volume, stock estimate, derived setups, part-level `parameters`, and `items` (presence of each absence/presence check item; null = unknown).
+- `recognized_selectors`: the ruleset `feature` values whose recognizer ran. A rule on a feature not listed is `not_evaluated`, never `not_applicable`.
 - `features[]`, each with:
   - `feature_id`: type plus a short hash of the rounded geometry. Stable for identical geometry.
-  - `type` and `subtype`.
+  - `type` and `subtype`, plus `selectors`: every ruleset `feature` value the feature answers to. A rule applies when its `feature` is in `selectors`.
   - `location` (`point_mm`, `axis`).
   - `parameters` (ruleset names).
   - `access_directions`.
@@ -221,7 +226,7 @@ The brief gives **what and why, never how**: required values and rule data, but 
 | Fail on a rule with `provenance.assumption: true` | review (default; `assumption_policy` in config) | user |
 | `review`, `not_evaluated`, binding failure, missing input | none | user, counted in `pending_user` |
 
-- **Group collapse:** if `X.1` fails on a feature, `X.2` is not raised as a separate issue; it becomes `preferred_value` on the `X.1` issue.
+- **Group collapse:** if a `shall` statement fails on a feature, every `should` statement in the same `rule_group` that checks the same parameter on that feature is not raised separately; its value becomes `preferred_value` on the `shall` issue.
 - **Margin band:** if `|measured − limit| ≤ uncertainty + rule tolerance`, the status is `review`, not pass or fail.
 
 **Verdict:** `pass`, `pass_with_advisories`, `changes_required` or `blocked_on_user`. The verdict is also reported with `pending_user_count` and a `regressions` flag.

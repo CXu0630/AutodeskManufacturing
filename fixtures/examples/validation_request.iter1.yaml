@@ -8,17 +8,14 @@ model:
   parameters: {}
   units: mm
 context:
-  material: {class: metal, detail: 6061-T6, hardness_hrc: null}
+  shop_profile: fixtures/examples/shop_profile.shop_a.yaml
+  material: {class: metal, detail: 6061-T6}
   machine:
-    config: 3-axis
-    setups: ["+Z", "-Z"]
-    envelope_mm: null
-    kinematics: null
+    name: vf4
+    setups: ["+Z", "-Z"]          # request narrows the shop machine's setups
   general_tolerance_mm: 0.125
-  tool_library: fixtures/examples/tool_library.basic.yaml
-  rule_overrides: [fixtures/examples/override.shop_a.yaml]
+  rule_overrides: []
   inputs:
-    thread_series: [M3x0.5, M4x0.7, M5x0.8, M6x1]
     functional_features:
       - {item: floor_fillet, locator: {point_mm: [0, 0, 30]}, reason: stress relief at the sensor seat}
 options: {max_iterations: 3, assumption_policy: review, fingerprint_grid_mm: 1.0}
@@ -43,4 +40,4 @@ critical_features:
     model_parameters: [tap_depth]
     locked: [position]
     tolerances: []
-    thread: {spec: M4x0.7, depth_mm: 8, class: 6H, type: tapped, functional_length_mm: 6, wear_concern: false}
+    thread: {spec: M4x0.7, depth_mm: 8, class: 6H, type: tapped, functional_length_mm: 6, wear_concern: false, countersink: none}

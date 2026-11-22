@@ -347,6 +347,13 @@
             "null"
           ]
         },
+        "countersink": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "countersink callout, or \"none\""
+        },
         "insert": {
           "anyOf": [
             {
@@ -382,6 +389,104 @@
         "spec",
         "depth_mm"
       ]
+    },
+    "kinematics": {
+      "type": "object",
+      "properties": {
+        "tilt_deg": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tilt_deg"
+      ]
+    },
+    "tools": {
+      "type": "object",
+      "properties": {
+        "end_mills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "diameter_mm": {
+                "type": "number"
+              },
+              "corner_radius_mm": {
+                "type": "number"
+              },
+              "flute_length_mm": {
+                "type": "number"
+              },
+              "reach_mm": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "diameter_mm"
+            ]
+          }
+        },
+        "bullnose_corner_radii_mm": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "drills_mm": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "chamfer_mills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "angle_deg": {
+                "type": "number"
+              },
+              "max_width_mm": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "angle_deg",
+              "max_width_mm"
+            ]
+          }
+        },
+        "keyseat_cutters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "diameter_mm": {
+                "type": "number"
+              },
+              "width_mm": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "diameter_mm",
+              "width_mm"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": []
     },
     "evidence": {
       "type": "object",

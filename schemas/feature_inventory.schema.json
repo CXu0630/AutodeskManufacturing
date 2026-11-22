@@ -81,6 +81,32 @@
           "items": {
             "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/direction"
           }
+        },
+        "uncertainty_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "parameters": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/parameter_name"
+          },
+          "additionalProperties": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+          }
+        },
+        "items": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/check_item"
+          },
+          "additionalProperties": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "description": "presence of each absence / presence check item; missing or null = unknown"
         }
       },
       "additionalProperties": false,
@@ -93,6 +119,14 @@
         "stock_estimate_mm",
         "derived_setups"
       ]
+    },
+    "recognized_selectors": {
+      "type": "array",
+      "items": {
+        "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_selector"
+      },
+      "uniqueItems": true,
+      "description": "Selectors whose recognizer ran. A rule whose feature is not listed is not_evaluated, never not_applicable."
     },
     "features": {
       "type": "array",
@@ -337,6 +371,7 @@
     "iteration",
     "model",
     "part",
+    "recognized_selectors",
     "features",
     "bindings",
     "unrecognized"

@@ -265,14 +265,52 @@
       "cylinder": 12,
       "plane": 19
     },
+    "items": {
+      "floor_fillet": false,
+      "hole_cavity_intersection": false,
+      "insert_body_in_model": false,
+      "partial_hole": false,
+      "undercut": false
+    },
+    "parameters": {
+      "bounding_box": [
+        80,
+        50,
+        40
+      ],
+      "distinct_corner_radius_count": 1,
+      "distinct_hole_diameter_count": 2,
+      "overall_dimensions": [
+        80,
+        50,
+        40
+      ],
+      "setup_count": 1
+    },
     "solid_count": 1,
     "stock_estimate_mm": [
       83.175,
       53.175,
       43.175
     ],
+    "uncertainty_mm": 0.001,
     "volume_mm3": 151240.0
   },
+  "recognized_selectors": [
+    "blind_drilled_hole",
+    "blind_hole",
+    "blind_tapped_hole",
+    "cavity",
+    "drilled_hole",
+    "hole",
+    "internal_vertical_corner",
+    "machined_feature",
+    "milled_feature",
+    "part",
+    "pocket",
+    "tapped_hole",
+    "wall"
+  ],
   "request_id": "plate-001",
   "schema": "feature_inventory/1",
   "unrecognized": [

@@ -39,16 +39,16 @@ The part summary is cheap and comes first regardless of rank. The wall recognize
 
 ## inputs_required → ValidationRequest
 
-Proposed fields are marked *new*. `tool_library` is a YAML file at `context.tool_library`; its keys are part of the request contract.
+Proposed fields are marked *new*. Shop-specific data lives in a **shop profile** (`schemas/shop_profile.schema.json`, path in `context.shop_profile`): machines, tools, thread series, stock sizes, materials and the shop's override files. Precedence: request field, then shop profile, then nothing (→ `not_evaluated`). Thresholds still change only through override files.
 
 | `inputs_required` | Rules | Request field |
 | --- | --- | --- |
-| `tool_library` | F-03, F-10, U-02, A-08 | `context.tool_library` (path) |
-| `bullnose_corner_radii` | F-10 | tool library `bullnose_corner_radii_mm` *new* |
-| `standard_cutters` | A-08 | tool library `end_mills` (`diameter_mm`, `corner_radius_mm`, `flute_length_mm`, `reach_mm`) and `chamfer_mills` *new* |
-| `keyseat_and_form_cutters` | U-02 | tool library `keyseat_cutters` (`diameter_mm`, `width_mm`) *new* |
-| `standard_drill_sizes` | H-01 | tool library `drills_mm` *new* |
-| `tool_diameter` | F-07 | `context.inputs.tool_diameter_mm`: `[{locator, value}]` *new*; else bounded from the corner radius (D-12) |
+| `tool_library` | F-03, F-10, U-02, A-08 | shop profile `tools` |
+| `bullnose_corner_radii` | F-10 | shop `tools.bullnose_corner_radii_mm` |
+| `standard_cutters` | A-08 | shop `tools.end_mills` (`diameter_mm`, `corner_radius_mm`, `flute_length_mm`, `reach_mm`) and `tools.chamfer_mills` |
+| `keyseat_and_form_cutters` | U-02 | shop `tools.keyseat_cutters` (`diameter_mm`, `width_mm`) |
+| `standard_drill_sizes` | H-01 | shop `tools.drills_mm` |
+| `tool_diameter` | F-07 | `context.inputs.tool_diameter_mm`: `[{locator, value}]` *new*; else the largest shop end mill that fits the feature (D-12) |
 | `cutter_diameter` | P-04 | same key as `tool_diameter` |
 | `critical_features` | TOL-04 | `critical_features` |
 | `functional_requirement` | F-08, A-04, A-05, TOL-06 | `context.inputs.functional_features`: `[{item, locator, reason}]` *new*, where `item` is the rule's `check.item` / parameter |
@@ -57,19 +57,20 @@ Proposed fields are marked *new*. `tool_library` is a YAML file at `context.tool
 | `through_hole_allowed` | H-08 | `context.inputs.through_hole_allowed`: `[locator]` *new* |
 | `mating_part_geometry` | P-03 | `critical_features[].mating`: `{square_corners: bool}` *new* |
 | `functional_thread_length` | T-01.2 | `critical_features[].thread.functional_length_mm` *new* |
-| `thread_series` | T-02.1, T-04 | `context.inputs.thread_series`: list of allowed designations *new* |
+| `thread_series` | T-02.1, T-04 | shop `thread_series` |
 | `wear_concern` | T-06 | `critical_features[].thread.wear_concern` *new* |
 | `operation_type` | TOL-05 | `critical_features[].tolerances[].operation`, enum from the TOL-05 table *new* |
 | `text_font_spec` | TX-02 | `context.inputs.text_font_spec` *new* (unused while TX-02 is not evaluated) |
-| `machine_kinematics` | A-11, A-12 | `context.machine.kinematics`: `{tilt_deg: [min, max]}` *new* |
+| `machine_kinematics` | A-11, A-12 | `context.machine.kinematics`, else the shop machine named by `context.machine.name` |
 | `tool_assembly`, `fixture_model` | A-12 | none (A-12 is not evaluated) |
-| `blank_type` | A-09 | `context.blank.type`: `stock`, `casting`, `forging` or `weldment` *new* |
-| `standard_stock_sizes` | S-03 | `context.inputs.standard_stock_sizes_mm`: `[[x, y, z]]` *new* |
+| `blank_type` | A-09 | `context.blank.type`, else shop `blank_type` (`stock`, `casting`, `forging` or `weldment`) |
+| `standard_stock_sizes` | S-03 | shop `stock_sizes_mm` |
 | `production_volume` | A-10 | `context.production_volume` *new* |
 
 Context data the ruleset uses without listing it in `inputs_required`:
-- `context.material.hardness_hrc` for M-01.2 *new*;
-- `context.material.detail` for P-04 and T-06 (`material_detail`);
+- `context.material.hardness_hrc` for M-01.2, else the shop material whose `name` equals `material.detail`;
+- `context.material.tags` for P-04 and T-06 (`material_detail`), else the shop material's tags (`mild_steel`, `aluminum`, `hardened`);
+- machine `setups` and `envelope_mm`: request, else the named shop machine;
 - `context.general_form_tolerance_mm` and `general_angle_tolerance_deg` for TOL-02 / TOL-03 *new*;
 - `context.finish` (`{type, thickness_um}`) for TOL-07 *new*.
 
@@ -103,16 +104,16 @@ A change to one parameter moves the margin on every rule in its row. The brief l
 | F-04 | internal_vertical_corner | should | ratio | corner, pocket | pocket_depth, corner_radius | geometry | implement | Corner must be bound to its pocket |
 | F-05 | internal_vertical_corner | should | maximize | corner | corner_radius | geometry | implement | advisory |
 | F-06 | part | should | minimize | corner | distinct_corner_radius_count | geometry | implement | advisory; target 1 reported as preferred value |
-| F-07 | milled_feature | should | ratio | pocket, corner | feature_depth, tool_diameter | geometry, inputs (tool_diameter) | implement | Without tool_diameter, bound it by 2 × smallest concave radius (rule note); fail only if the bound already exceeds 2 (D-12) |
+| F-07 | milled_feature | should | ratio | pocket, corner | feature_depth, tool_diameter | geometry, inputs (tool_diameter) | implement | Tool = input, else the largest shop end mill that fits (D-12) |
 | F-08 | floor_fillet | should | absence | floor_fillet | floor_fillet (presence) | geometry, inputs (functional_requirement) | implement | Present and not declared functional → review |
 | F-09 | floor_fillet | should | comparison | floor_fillet, corner | floor_fillet_radius, corner_radius | geometry | implement |  |
-| F-10 | floor_fillet | should | standard_size | floor_fillet | floor_fillet_radius | geometry, inputs (tool_library, bullnose_corner_radii) | implement | Catalog: tool_library.bullnose_corner_radii_mm |
+| F-10 | floor_fillet | should | standard_size | floor_fillet | floor_fillet_radius | geometry, inputs (tool_library, bullnose_corner_radii) | implement | Catalog: shop tools.bullnose_corner_radii_mm |
 | F-11 | bottom_fillet | should | threshold | floor_fillet | wall_floor_angle | geometry | implement | `==` within uncertainty (D-07) |
 | E-01 | outside_edge | should | enum_value | edge | edge_break_type | geometry | implement | Only edges that are broken (fillet or chamfer present) |
 | E-02 | sharp_outside_edge | shall | annotation | edge | sharp_edge_callout | critical-feature | review-only | Which edges must stay sharp is intent; ask the user |
 | E-03 | radius_adjoining_milled_face | should | absence | edge | tangent_blend_to_milled_face | geometry, manual | review-only | Every fillet is tangent; whether a tangent blend is *required* is intent |
 | E-04 | cutter_exit_edge | should | presence | edge | burr_relief | geometry, manual | review-only | No measurable definition of relief space |
-| H-01 | drilled_hole | should | standard_size | hole | hole_diameter | geometry, inputs (standard_drill_sizes) | implement | Catalog: tool_library.drills_mm |
+| H-01 | drilled_hole | should | standard_size | hole | hole_diameter | geometry, inputs (standard_drill_sizes) | implement | Catalog: shop tools.drills_mm |
 | H-02 | part | should | minimize | hole | distinct_hole_diameter_count | geometry | implement | advisory |
 | H-03.1 | hole | shall | ratio | hole | hole_depth, hole_diameter | geometry | implement |  |
 | H-03.2 | hole | should | ratio | hole | hole_depth, hole_diameter | geometry | implement | Collapses into H-03.1 when it fails |
@@ -133,7 +134,7 @@ A change to one parameter moves the margin on every rule in its row. The brief l
 | P-01.2 | cavity | should | ratio | pocket | cavity_depth, cavity_width | geometry | implement | Collapses into P-01.1 when it fails |
 | P-02 | deep_cavity | should | enum_value | pocket | width_profile | geometry | implement | Only cavities deeper than 4 × width |
 | P-03 | cavity_for_square_mating_part | should | enum_value | pocket, corner | corner_treatment | geometry, critical-feature (mating_part_geometry) | review-only | Dog-bone recognition is unreliable; review when a critical feature declares a square mating part |
-| P-04 | end_milled_slot | should | ratio | pocket | slot_depth, cutter_diameter | geometry, inputs, context (cutter_diameter) | implement | Mild steel only (material.detail); cutter bound as F-07 |
+| P-04 | end_milled_slot | should | ratio | pocket | slot_depth, cutter_diameter | geometry, inputs, context (cutter_diameter) | implement | Mild steel only (material tags); cutter as F-07 |
 | P-06 | slot_or_keyway | should | enum_value | pocket | end_geometry | geometry | implement | Slot ends are arcs of radius width/2 |
 | P-07.1 | pocket | should | maximize | pocket, wall | min_gap_between_features | geometry | implement | advisory |
 | P-07.2 | narrow_region | should | minimize | pocket | region_depth | geometry | implement | advisory |
@@ -147,18 +148,18 @@ A change to one parameter moves the margin on every rule in its row. The brief l
 | W-03 | part | should | manual | — | — | manual | review-only | manual |
 | T-01.1 | tapped_hole | shall | ratio | hole | thread_length, hole_diameter | geometry, critical-feature | implement | Threads come from critical_features[].thread; solids carry none |
 | T-01.2 | tapped_hole | should | minimize | hole | thread_length | critical-feature (functional_thread_length) | implement | advisory; functional_length_mm from the thread |
-| T-02.1 | tapped_hole | shall | standard_size | hole | thread_size | critical-feature, inputs (thread_series) | implement | Catalog: inputs.thread_series |
+| T-02.1 | tapped_hole | shall | standard_size | hole | thread_size | critical-feature, inputs (thread_series) | implement | Catalog: shop thread_series |
 | T-02.2 | tapped_hole | should | maximize | hole | thread_size | critical-feature | implement | advisory |
 | T-03 | blind_tapped_hole | shall | ratio | hole | unthreaded_length_beyond_thread, hole_diameter | geometry, critical-feature | implement | Measured hole depth − thread depth |
 | T-04 | thread | should | standard_size | hole | thread_designation | critical-feature, inputs (thread_series) | implement |  |
 | T-05 | part | should | minimize | hole | distinct_thread_size_count | critical-feature | implement | advisory |
-| T-06 | thread | should | enum_value | hole | thread_type | critical-feature, context (wear_concern) | implement | Aluminum or plastic only (material.detail) |
+| T-06 | thread | should | enum_value | hole | thread_type | critical-feature, context (wear_concern) | implement | Aluminum or plastic only (material tags) |
 | T-07.1 | thread_or_insert | shall | annotation | — | annotation fields | critical-feature | implement | Missing thread / insert fields → user |
 | T-07.2 | insert | should | absence | — | insert_body_in_model | geometry | review-only | More than one solid → review |
 | TX-01 | machined_text | should | enum_value | — | text_direction | geometry | not_evaluated_by_design | No text recognizer; B-rep text is not reliably distinguishable from pockets |
 | TX-02 | machined_text | should | compound | — | font_family_class, font_size | inputs (text_font_spec) | not_evaluated_by_design | Depends on TX-01 detecting text |
 | U-01 | part | should | absence | access | undercut (presence) | geometry | implement | Undercut = machined face reachable from no allowed direction |
-| U-02 | undercut | should | standard_size | access | undercut_width_or_radius | geometry, inputs (tool_library, keyseat_and_form_cutters) | implement | Catalog: tool_library.keyseat_cutters |
+| U-02 | undercut | should | standard_size | access | undercut_width_or_radius | geometry, inputs (tool_library, keyseat_and_form_cutters) | implement | Catalog: shop tools.keyseat_cutters |
 | U-03 | undercut | should | minimize | access | undercut_depth | geometry | implement | advisory |
 | U-04 | undercut | shall | accessibility | access | access directions | geometry, context | implement | Same access model as A-01 / A-11 (D-11) |
 | A-01 | machined_surface | shall | accessibility | access | access directions per setup | geometry, context | implement | 3-axis only |
@@ -168,14 +169,14 @@ A change to one parameter moves the margin on every rule in its row. The brief l
 | A-05 | part | should | absence | part | non_functional_freeform_surface (presence) | geometry, inputs (functional_requirement) | implement | Present and not declared functional → review |
 | A-06 | part | should | minimize | part | shoulder_count_and_height | geometry | implement | advisory |
 | A-07 | part | should | presence | part | parallel_clamping_faces | geometry, manual | review-only | "Large" is undefined; agent judges the candidate face pairs |
-| A-08 | machined_feature | should | standard_size | corner, pocket, edge | profile_dimensions | geometry, inputs (tool_library, standard_cutters) | implement | Catalog: tool_library.end_mills / chamfer_mills |
+| A-08 | machined_feature | should | standard_size | corner, pocket, edge | profile_dimensions | geometry, inputs (tool_library, standard_cutters) | implement | Catalog: shop tools.end_mills / chamfer_mills |
 | A-09 | part | should | absence | — | milled_face_crossing_parting_line_flash_or_weld | context, manual (blank_type) | review-only | Stock blank → not_applicable; cast / forged / welded → user |
 | A-10 | part | should | presence | part | constant_cross_section | geometry, context, manual (production_volume) | review-only | Only when production_volume is given |
 | A-11 | machined_feature | shall | accessibility | access | access directions in tilt range | geometry, context (machine_kinematics) | implement | 3+2 / 5-axis; needs machine.kinematics |
 | A-12 | machined_feature | shall | collision | — | collision | inputs (tool_assembly, fixture_model, machine_kinematics) | not_evaluated_by_design | Tool, holder and fixture collision is toolpath-level; deferred in system-proposal |
 | S-01 | part | shall | envelope | part | bounding_box | geometry | implement |  |
 | S-02 | part | should | threshold | — | blank_allowance_per_dimension | geometry | not_evaluated_by_design | Property of the stock, not the solid (R4) |
-| S-03 | part | should | standard_size | part | overall_dimensions | geometry, inputs (standard_stock_sizes) | implement | Catalog: inputs.standard_stock_sizes_mm |
+| S-03 | part | should | standard_size | part | overall_dimensions | geometry, inputs (standard_stock_sizes) | implement | Catalog: shop stock_sizes_mm |
 | S-04 | thin_flat_part | should | threshold | — | finishing_stock | geometry | not_evaluated_by_design | Property of the process, not the solid (R4) |
 | TOL-01.1 | untoleranced_size_or_location | shall | default_tolerance | part | general_tolerance_mm | context | implement | Request general tolerance tighter than default → user (D-06) |
 | TOL-01.2 | untoleranced_size_or_location | shall | default_tolerance | part | general_tolerance_mm | context | implement | As TOL-01.1, plastic |
@@ -187,5 +188,5 @@ A change to one parameter moves the margin on every rule in its row. The brief l
 | TOL-06 | surface_finish_callout | should | threshold | — | roughness_ra | critical-feature, inputs (functional_requirement) | implement | Finer than 3.175 µm and not declared functional → user |
 | TOL-07 | coated_toleranced_feature | shall | annotation | — | annotation fields | critical-feature, context | implement | Only when context.finish is thick; fields on the critical feature |
 | M-01.1 | part | should | manual | — | — | manual | review-only | manual |
-| M-01.2 | part | shall | threshold | — | hardness | context | implement | material.hardness_hrc; missing → not_evaluated (D-05) |
+| M-01.2 | part | shall | threshold | — | hardness | context | implement | material.hardness_hrc, else shop material; missing → not_evaluated (D-05) |
 | M-02 | part | should | manual | — | — | manual, critical-feature | review-only | manual; agent reviews tolerances on thin plastic geometry |

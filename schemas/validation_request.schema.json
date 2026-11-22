@@ -69,6 +69,13 @@
                 "null"
               ]
             },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
             "hardness_hrc": {
               "type": [
                 "number",
@@ -79,11 +86,18 @@
           "additionalProperties": false,
           "required": [
             "class"
-          ]
+          ],
+          "description": "Unset fields are filled from the shop profile material whose name equals detail"
         },
         "machine": {
           "type": "object",
           "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "config": {
               "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/machine_config"
             },
@@ -114,21 +128,7 @@
             "kinematics": {
               "anyOf": [
                 {
-                  "type": "object",
-                  "properties": {
-                    "tilt_deg": {
-                      "type": "array",
-                      "items": {
-                        "type": "number"
-                      },
-                      "minItems": 2,
-                      "maxItems": 2
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "tilt_deg"
-                  ]
+                  "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/kinematics"
                 },
                 {
                   "type": "null"
@@ -137,9 +137,20 @@
             }
           },
           "additionalProperties": false,
-          "required": [
-            "config"
-          ]
+          "required": [],
+          "anyOf": [
+            {
+              "required": [
+                "config"
+              ]
+            },
+            {
+              "required": [
+                "name"
+              ]
+            }
+          ],
+          "description": "name selects a shop profile machine; fields set here win over it"
         },
         "general_tolerance_mm": {
           "type": [
@@ -217,17 +228,19 @@
           ],
           "minimum": 1
         },
-        "tool_library": {
+        "shop_profile": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "description": "path to a shop_profile/1 file"
         },
         "rule_overrides": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "applied after the shop profile overrides"
         },
         "inputs": {
           "type": "object",
@@ -296,19 +309,6 @@
                 "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/locator"
               }
             },
-            "thread_series": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
-            "standard_stock_sizes_mm": {
-              "type": "array",
-              "items": {
-                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
-              }
-            },
             "text_font_spec": {
               "anyOf": [
                 {
@@ -368,11 +368,6 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "default": 0.5
-        },
-        "approx_tolerance_rel": {
-          "type": "number",
-          "minimum": 0,
-          "default": 0.05
         },
         "timeout_s": {
           "type": "number",
@@ -476,6 +471,19 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "finish_tolerance_applies": {
+            "enum": [
+              "before_finish",
+              "after_finish",
+              null
+            ]
+          },
+          "masking": {
+            "type": [
+              "boolean",
+              "null"
             ]
           },
           "notes": {
