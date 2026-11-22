@@ -51,7 +51,11 @@ Once `schemas/` exists, the schemas override the contract prose in this file. If
     dfm-validate.md          # /dfm-validate <request.yaml>
 src/cnc_dfm/                 # all deterministic logic; never calls an LLM
   ruleset.py                 # load, schema-validate, filter by material/machine, apply overrides
-  request.py                 # load + validate ValidationRequest
+  request.py                 # load + validate ValidationRequest; resolve context (request, then shop profile)
+  contracts.py               # schema validation, byte-stable JSON writing
+  plan.py                    # planned status of every statement (implement / review-only / by design)
+  recognizers.py             # data-only registry of what each recognizer produces (read by coverage)
+  coverage.py                # `cnc-dfm coverage` → docs/coverage.md
   geometry/                  # model loading, recognizers, measurement, access, binding
   evaluate/                  # one evaluator per check.kind, registered in kinds.py (D-38)
   triage.py                  # status -> severity, critical escalation, conflicts, group collapse
