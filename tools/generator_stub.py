@@ -47,6 +47,7 @@ def main(argv=None):
         Path("runs") / req["request_id"] / f"iter-{req['iteration']}" / "brief.json", "generator_brief"
     )
     new = contracts.validate(next_request(req, brief, contracts.load(args.script)), "validation_request")
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(yaml.safe_dump(new, sort_keys=False), encoding="utf-8")
     print(args.out)
 

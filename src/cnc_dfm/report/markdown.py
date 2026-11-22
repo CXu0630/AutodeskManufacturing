@@ -42,6 +42,15 @@ def _cell(s):
     return str(s).replace("|", "\\|").replace("\n", " ")
 
 
+def _since(r):
+    d = r["diff"] or {}
+    if d.get("critical_regressions"):
+        return "; **a locked critical feature changed since the last iteration**."
+    if d.get("new"):
+        return f"; {len(d['new'])} new issue(s) since the last iteration."
+    return "."
+
+
 def render(r: dict) -> str:
     sev = {s: [i for i in r["issues"] if i["severity"] == s] for s in ("blocking", "major", "minor")}
     assumptions = [u for u in r["user_items"] if u["kind"] == "assumption"]
@@ -54,8 +63,7 @@ def render(r: dict) -> str:
         f"# DFM report: {r['request_id']}, iteration {r['iteration']}",
         "",
         f"**Verdict: {VERDICT[r['verdict']]}.** {len(sev['blocking'])} blocking, {len(sev['major'])} major, "
-        f"{len(sev['minor'])} minor issues; {r['pending_user_count']} item(s) need your decision"
-        + ("; **regressions since the last iteration**." if r["regressions"] else "."),
+        f"{len(sev['minor'])} minor issues; {r['pending_user_count']} item(s) need your decision" + _since(r),
         "",
         f"Model `{r['model']['path']}` · {ctx['material'].get('class')} {ctx['material'].get('detail') or ''}".rstrip()
         + f" · {ctx['machine'].get('config')} {ctx['machine'].get('name') or ''}".rstrip(),

@@ -42,7 +42,6 @@ def run_case(case: Path) -> dict[int, Path]:
         dirs[n] = out
         if n < last:
             nxt = out.parent / f"iter-{n + 1}" / "request.yaml"
-            nxt.parent.mkdir(parents=True, exist_ok=True)
             generator_stub.main(
                 ["--request", str(request), "--script", str(case / "generator.yaml"), "--out", str(nxt)]
             )

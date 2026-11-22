@@ -4,7 +4,7 @@ Nov 15, 2026 · Chloe Xu
 
 We are building a prototype agent that takes a designer's CadQuery part and stated preferences, gathers manufacturing feedback for one specific shop, and proposes a modification to the part that resolves the feedback while respecting what the designer cares about. Deterministic tools measure and verify; the LLM interprets and proposes.
 
-**Status:** plan. Built so far: step 0, the mesh/B-rep → CadQuery conversion service ([`cadena-cadquery-conversion.md`](cadena-cadquery-conversion.md)). Steps 1–7 are not implemented.
+**Status:** plan. Built so far: step 0, the mesh/B-rep → CadQuery conversion service ([`cadena-cadquery-conversion.md`](cadena-cadquery-conversion.md)), and the DFM validator ([`validator.md`](validator.md)), which implements steps 2 and 3 against the full CNC milling ruleset and the re-check of step 6. Steps 1, 4 (machinist notes and quirks), 5 and 7 are not implemented.
 
 ## Goal
 

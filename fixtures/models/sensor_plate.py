@@ -1,7 +1,7 @@
 """Sensor plate used by fixtures/examples: a pocket with near-sharp corners, a deep dowel hole and an M4 tap hole.
 
 Defects by design: 0.3 mm pocket corners (F-02.1), dowel depth/diameter 10.7 (H-03.1, locked → conflict),
-0.74 mm wall between the pocket and the +Y face (W-01.1 margin band).
+0.74 mm walls between the pocket and the ±Y faces (W-01.1 fail, 0.022 mm under the 0.762 mm minimum).
 """
 
 import cadquery as cq

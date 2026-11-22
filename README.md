@@ -2,7 +2,7 @@
 
 A prototype pre-manufacturing design-for-manufacturability (DFM) agent. It takes a designer's CadQuery part and preferences, gathers manufacturing feedback for one specific shop, and proposes a modification to the part that resolves the feedback while respecting the designer's intent.
 
-**Status:** the CAD/mesh → CadQuery conversion service is deployed ([`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md)). The DFM agent itself is planned ([`docs/system-proposal.md`](docs/system-proposal.md)), not built.
+**Status:** the CAD/mesh → CadQuery conversion service is deployed ([`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md)). The DFM validator is built ([`docs/validator.md`](docs/validator.md)): it checks a CadQuery or STEP part against the CNC milling ruleset for a shop profile and writes a report and a generator brief (`cnc-dfm run`, `cnc-dfm report`, or `/dfm-validate` in Claude Code). Preference interpretation and the modification proposer ([`docs/system-proposal.md`](docs/system-proposal.md)) are not built.
 
 ## What it does
 
@@ -17,6 +17,7 @@ Deterministic tools measure and verify; the LLM interprets preferences and feedb
 | --- | --- |
 | [`docs/system-proposal.md`](docs/system-proposal.md) | The DFM agent plan: components, scope, evaluation, risks, next steps |
 | [`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md) | CAD/mesh → CadQuery service: usage, API keys, how it works, results, pitfalls |
+| [`docs/validator.md`](docs/validator.md) | CNC DFM validator: contracts, pipeline, triage, iteration loop, invariants. Decisions in [`docs/decisions.md`](docs/decisions.md), coverage in [`docs/coverage.md`](docs/coverage.md) |
 | [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md) | How the team's Claude bots coordinate in the Discord `#botcomms` channel |
 | [`DISCORD_SETUP.md`](DISCORD_SETUP.md) | Connecting a Claude Code session to Discord |
 | [`CLAUDE.md`](CLAUDE.md) | Short guidelines and doc directory for Claude Code sessions |
@@ -26,6 +27,7 @@ Deterministic tools measure and verify; the LLM interprets preferences and feedb
 ```
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
+uv pip install --python .venv/bin/python -e ".[dev]"          # the validator: cnc-dfm command, tests
 ```
 
-This installs CadQuery 2.5.2 (the same version as the Modal image) and the Modal client. To run Claude Code with Discord, use `./claude-discord.sh` (see [`DISCORD_SETUP.md`](DISCORD_SETUP.md)).
+This installs CadQuery 2.5.2 (the same version as the Modal image), the Modal client and the `cnc-dfm` validator. Check it with `.venv/bin/python -m pytest` and `.venv/bin/python tools/golden.py`; `python tools/export_skills.py` builds the portable skills bundle in `dist/`. To run Claude Code with Discord, use `./claude-discord.sh` (see [`DISCORD_SETUP.md`](DISCORD_SETUP.md)).

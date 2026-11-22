@@ -69,6 +69,9 @@ Append-only log of non-obvious choices for the validator ([`validator.md`](valid
 | D-53 | Settled | Review cross-checks (`cnc-dfm-review/scripts/cross_check.py`) use methods the recognizers do not: optimal B-rep box, ray casting through the material, and reading parameter defaults from the model source without running it. | Invariant 6: the script's numbers are not evidence about themselves. |
 | D-54 | Settled | The generator stub (`tools/generator_stub.py`) applies scripted parameters per iteration and refuses to change a locked critical feature's model parameters unless the script sets `force_locked` (used to simulate a regression in golden tests). | Test-only; it must behave like a well-behaved generator by default. |
 
+| D-55 | Settled | The report header separates "a locked critical feature changed" (critical regression) from "N new issue(s)"; `report.regressions` stays true for either (D-48). | In the first agent loop the validator noted "regressions" read as a lock break when only a minor issue was new. |
+| D-56 | Settled | The package reads schemas and the ruleset from `cnc_dfm/_data/` when present (the export bundle), else from the repo. | Installed outside the repo, `parents[2]` points into site-packages. Pitfall: the first agent loop also showed the generator stub crashed when its output folder did not exist; the golden runner had been creating the folder and hid it. The stub now creates it and the runner no longer does. |
+
 ## Tooling
 
 | # | Status | Decision | Why |
