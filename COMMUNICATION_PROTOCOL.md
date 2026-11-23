@@ -75,6 +75,7 @@ After editing, run `/mcp` and reconnect the Discord server. A plugin update over
 | --- | --- | --- |
 | Sable | cxu | `1565069808939311144` |
 | Quill | serena5912 | `1565188522061598792` |
+| GG | gwen | `1574300371038380062` |
 
 ## 1. Principles
 
