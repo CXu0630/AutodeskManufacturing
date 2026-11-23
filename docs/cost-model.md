@@ -1,6 +1,9 @@
-# Cost model: FabriCAD analysis
+# Cost model
 
-Code in `cost-model/`. Goal: predict machining operation counts from geometry and turn them into a price. So far this covers the data loader and an analysis of how FabriCAD prices a step. No model is trained yet; the plan is in [`system-proposal.md`](system-proposal.md).
+Code in `cost-model/`. It has two routes from a CadQuery part to its machining operations (features, setups/clamps, cutting time) and price, for 3-axis milling and drilling:
+
+- **Rule estimator** (`estimate.py`): geometry rules plus the pricing formulas below. Validated on FabriCAD, and the baseline the model has to beat.
+- **Trained model** (`model.py`, `train.py`): a B-rep encoder that learns per-face embeddings, with feature-recognition and count heads. It trains on FabriCAD graphs, locally or on Modal. So far only the 30 preview samples are available; see [Training](#training).
 
 ## Data
 
@@ -16,10 +19,145 @@ Format reference: `cost-model/data/FabriCAD/data/README.md`. Check it with `pyth
 
 | File | What it does |
 | --- | --- |
+| `predict.py` | Command line: CadQuery script → JSON, with `--model rule`, `untrained` or a checkpoint path. `predict(part, material, model=...)` from Python |
+| `estimate.py` | The rule estimator: `estimate(part, material, stock=None, shop=None, threads_mm=None)` |
+| `validate.py` | Runs `estimate()` on FabriCAD and compares the results with its labels |
+| `examples/bracket.py` | Example input |
 | `fabricad.py` | Standard-library loader: `load_all()` returns `Sample` (material, stock, steps). Each `Step` has its process (in English), features, time and cost breakdowns, and `clamps` |
-| `approach.py` | For each milling or drilling feature, computes the removed volume (previous state − substep STEP) and its openings, i.e. the directions the tool can enter from. `python approach.py` compares clamp counts with those directions |
+| `approach.py` | Analysis: per-feature openings from consecutive substeps, compared with clamp counts. Also holds the geometry helpers and `segments()` |
+| `pricing.py` | Step time and price from counts (`step_price`), tool size, removal rate. No CadQuery dependency; shared by both routes |
+| `vocab.py` | Feature types (the 17 FabriCAD types plus `none`, `other_milling`, `other_hole`) and approach directions. No dependencies |
+| `dataset.py` | FabriCAD → training graphs (`.pkl`, one per segment): face-adjacency graph with UV samples, plus labels |
+| `model.py` | `OpsModel` (encoder and heads), `collate` (batching), `decode` (outputs → features and counts). Torch only |
+| `train.py` | Training and evaluation against the rule baseline |
+| `modal_app.py` | Modal: upload, graph building (CPU), training (GPU) |
 
-Run with the repo venv (CadQuery 2.5.2) from `cost-model/`. A full pass over the preview takes about a minute.
+Run with the repo venv (CadQuery 2.5.2) from `cost-model/`. An estimate takes 0.4–1.5 s per part on a laptop CPU; `validate.py` covers the whole preview in about 15 s.
+
+## Usage
+
+```
+python predict.py examples/bracket.py --material steel --threads 10,10 [--model rule] [--stock 130x90x35] [--shop my_shop.json] [--out result.json]
+```
+
+**Input**
+- A CadQuery script that assigns the part to `result` or `part`. It runs in a subprocess with a 60 s timeout. A STEP file also works.
+- `--model`: `rule` (default), `untrained` (random weights, for checking the pipeline only), or a `train.py` checkpoint such as `runs/<run>/best.pt` (fetch with `modal volume get`). Learned models need torch.
+- `--counts`: for learned models, `decoded` (default: features from face types and same-feature edges, clamps from directions) or `head` (rounded count-head rates).
+- `--material`: `steel` or `aluminium`.
+- `--stock`: raw stock L×W×H, centred on the part. Defaults to the part's bounding box.
+- `--threads`: nominal sizes of threaded holes. Threads aren't visible in the geometry, so without this every hole is priced as plain.
+- `--shop`: a shop profile ([`shop-profile.md`](shop-profile.md)).
+
+**Output (JSON)**
+
+| Field | Contents |
+| --- | --- |
+| `steps[]` | One entry per process (`milling`, `drilling`): `features`, `clamps`, `directions` (one clamp per direction), `cut_min`, `time_min`, `cost` and `breakdown` (personnel/machine) in the profile's currency |
+| `features[]` | One entry per feature: `kind` (`hole`/`milling`), `volume_mm3`, `primary` approach direction, all `directions`, `width_mm`, `depth_mm`, `tool_mm`, `cut_min`, `centroid` |
+| Totals | `total_time_min`, `currency`, `total_cost`, `removed_mm3`, `stock_mm` |
+| `assumptions[]` | Defaults that were applied, e.g. stock = bounding box, no threads |
+| USD | `cost_usd` and `breakdown_usd` per step, `total_cost_usd`, and the `usd_rate` used: the profile's (set by hand) or `--usd-rate` |
+| `model` | Which model ran: `kind` (`rule`/`untrained`/`checkpoint`), checkpoint path and size, `counts` |
+
+Learned models return the same `steps[]` and totals. Their `features[]` entries are `type` (a `vocab.py` feature type), `process`, `direction` and `face_ids`: indices into the part's `Shape.Faces()` order. They also return `count_head` (raw rates) and `rule_baseline` (the rule estimator's counts and cost for the same part). Cutting time per process always comes from the rule estimator's geometry, since the model doesn't predict volumes.
+
+Example (`bracket.py`, steel, two M10): milling has 2 features from +z and +x, so 2 clamps, €7.16. Drilling has 6 holes from +z and −y, so 2 clamps, €6.57. Total €13.73, 24.7 min.
+
+## Shop profile
+
+Rates, times, tools and removal rates come from a JSON shop profile (`--shop`, default `shop-profiles/fabricad.json` at the repo root). The format is shared with other consumers; what the cost model requires of it is in [`shop-profile.md`](shop-profile.md#cost-model).
+
+## How the estimate works
+
+1. Removed volume = stock − part.
+2. **Holes:** find concave cylinders and cones on the part, grouped by axis and split into separate stretches along that axis. A group is a hole if one cylinder wraps more than 60% of the way round and the axis runs through empty space. Each hole's volume is built from its own faces and claimed from the removed volume, so a hole drilled into a pocket floor is separated from the pocket.
+3. **Milling features:** the rest of the removed volume, split into connected regions.
+4. For each feature, the openings (faces not touching the part) give the approach directions. The primary direction is the largest opening. Clamps per process = distinct primary directions.
+5. **Tool size:** the largest standard tool no bigger than the feature width. That is the bore for holes, and the narrowest extent across the approach direction for milling, capped at 40 mm. Cutting time = volume / removal rate for that tool and material.
+6. Price each step with the formulas below.
+
+## Validation on FabriCAD
+
+`python validate.py [--threads oracle]`. A segment is a run of consecutive milling and drilling steps; geometry before the run counts as stock and geometry after it as the part. Welded samples are reported separately, because CadQuery input is never welded.
+
+| Not welded (preview) | Steps | Features exact | Clamps exact | Clamps ±1 | Median cost error (max) |
+| --- | --- | --- | --- | --- | --- |
+| Milling | 16 | 15 | 11 | 16 | 0% (14%) |
+| Drilling | 25 | 23 | 21 | 24 | 0% (29%) |
+
+Total subtractive cost is −0.3% with true thread sizes and −1.6% with no threads assumed. Welded samples do worse (the worst milling step is 56% off) and are not a target.
+
+Milling clamps are under-counted when FabriCAD gives two features approached from the same side separate clamps. That is the generator's rule (see below), not a geometry miss.
+
+## Training
+
+### Data: graphs and labels
+
+`python dataset.py OUT_DIR [--only id,...]` (about 75 s for the preview on a laptop). It produces one graph per segment, where the input is the part after the segment, as in validation.
+
+- **Graph:**
+  - one node per face, with a 10×10 UV grid of point, normal and inside-face mask, plus surface type and log area;
+  - one edge per shared B-rep edge, in both directions, with 10 samples of point and tangent.
+  - Coordinates are centred and scaled to the part's half-extent. The axes are kept, because approach directions depend on them.
+- **Labels from the substeps:** a final face belongs to the latest feature whose removed volume (previous state − substep) it bounds. That gives each face:
+  - a feature type (from the description text; 0 = not machined in this segment);
+  - an instance id;
+  - its feature's primary approach direction.
+
+  Edges get "same feature" labels. Each part gets its true features and clamps per process, its true step costs and thread sizes, and the rule baseline's counts and geometric cutting time.
+- **Preview:** 30 samples → 36 graphs, 17–82 faces each. Welded segments are flagged (`welded`). Some of their features have no faces after labelling, so they are excluded from training with `--exclude-welded`.
+
+### Model
+
+`OpsModel`, 0.70M parameters, UV-Net style:
+- **Encoder:**
+  - a 2D CNN over each face's grid and a 1D CNN over each edge's samples;
+  - 4 residual message-passing layers over the face graph (hidden size 128).
+- **Heads:**
+  - face type (20 classes) and approach direction (7) per face;
+  - same-feature per edge;
+  - Poisson log-rates of milling/drilling features and clamps per part, conditioned on material and log scale.
+- **Loss:** cross-entropy for type and direction (on machined faces) + binary cross-entropy for same-feature (edges between machined faces) + Poisson NLL for counts.
+- **Training:** AdamW with a cosine schedule. Augmentation: random rotations and mirrors by 90° (48 symmetries), with directions relabelled to match.
+
+`decode` groups machined faces into features: connected components over edges with p(same) > 0.5, each feature taking its faces' majority type and direction. Clamps per process = distinct directions. The count head is a second, direct route to the counts. Either route is priced with `pricing.step_price`, using cutting time from geometry.
+
+### Running
+
+Local, with `uv pip install --python .venv/bin/python -r cost-model/requirements-train.txt` (uses CUDA, MPS or CPU):
+
+```
+python train.py --data data/graphs/preview --out runs/x [--epochs 800] [--overfit] [--exclude-welded] [--seed 0]
+```
+
+Outputs `best.pt`, `last.pt`, `history.json` and `summary.json` in `--out`. Validation is a per-sample split (`--val-frac 0.2`). Each evaluation reports face type and direction accuracy, same-feature F1, exact features and clamps per process, and price error, for `model` (decoded faces), `head` (count head) and `rule` (baseline) on the same graphs.
+
+Modal, from the repo root:
+
+```
+modal run cost-model/modal_app.py::upload --src cost-model/data/FabriCAD/data/preview --release preview
+modal run cost-model/modal_app.py::preprocess --release preview        # CPU, one container per sample
+modal run cost-model/modal_app.py::fit --release preview --run NAME --args "--epochs 800 --exclude-welded"
+modal volume get cost-model-data runs/NAME cost-model/runs/
+```
+
+| Resource | Contents |
+| --- | --- |
+| App `cost-model` (run on demand, not deployed) | `build_graphs` (CPU, up to 20 containers), `train` (L4, A10G fallback, one container, 4 h timeout) |
+| Volume `cost-model-data` | `raw/<release>/` (CSVs and STEP only), `graphs/<release>/`, `runs/<run>/` |
+
+It shares the workspace's $30/month budget with the conversion service. Preview preprocessing takes about 30 s. On the GPU an epoch takes about 0.08 s, so 800 epochs on the preview is a minute or two.
+
+### Results on the preview (not a benchmark)
+
+- **Overfitting all 36 graphs (400 epochs):** face type 94%, direction 94%, same-feature F1 1.00, median price error 1%. The pipeline learns.
+- **Held-out, not welded (3 seeds, 3–6 validation samples, 21–24 training graphs, 800 epochs):**
+  - face type on machined faces 60–91%, direction 83–93%;
+  - exact feature and clamp counts mostly 25–80%;
+  - median price error 0–16%.
+
+  The rule baseline does better on the same splits (median price error 0%, worst 8%). With 21–24 training graphs that's expected. The 1k-detailed release (about 1,000 parts) is the first real test.
 
 ## How FabriCAD prices a step
 
@@ -50,6 +188,15 @@ The primary direction of a feature is the opening with the largest area (for a t
 - So FabriCAD labels teach the generator's own setup rule. Whether real shops behave like `min_cover` or like the generator is a question for the machinist-verified set.
 
 ## Pitfalls
+
+- **MPS has no `scatter_reduce` amax.** Per-part max pooling loops over the graphs in a batch instead.
+- **Keep CadQuery out of the training image.** `model.py`, `train.py`, `pricing.py` and `vocab.py` import only torch and numpy. The feature vocabulary lives in `vocab.py`, not `dataset.py`.
+- **Welded segments can give empty removed volumes,** and `distance()` on an empty shape raises. `dataset.py` skips them; those segments are flagged `welded`.
+- **Poisson NLL with `log_input=True` drops the constant term,** so the count loss (and the total) goes negative. That's expected.
+
+- **Holes merge with pockets in the removed volume.** FabriCAD often drills into pocket floors, so whole removed regions can't be classified as hole or pocket. Holes are found from the part's own faces and cut out of the removed volume first.
+- **Coaxial holes at both ends of a shaft** formed one group whose midpoint is solid material, so both were rejected. Groups are split into separate stretches along the axis.
+- **Build each hole's volume from its own faces.** A single cylinder at the counterbore radius over the full depth takes a bite out of a neighbouring hole. That bite became a phantom hole and the rest was double-counted as milling. Each piece of removed volume is claimed once.
 
 - **Tool exchanges is not a usable target.** It is always 1 for milling and drilling, whatever tools are used. Only in turning does it equal the number of tools.
 - **Probe on the exact surface, not on the mesh.** A tessellation point on a curved face sits up to the mesh deflection (0.1 mm) inside the surface, so walls look like openings. `_point_on` projects onto the surface. This bug roughly doubled the number of directions per feature.

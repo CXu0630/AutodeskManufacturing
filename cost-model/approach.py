@@ -45,6 +45,27 @@ def states(s: Sample):
             prev = cur
 
 
+def segments(s):
+    """Yield (steps, before, after) per run of consecutive milling/drilling steps."""
+    prev = stock_shape(s)
+    run, start = [], prev
+    for step in s.steps:
+        if not step.features:
+            continue  # delivery, inspection: no geometry change
+        last = _load(str(s.substep_file(step.features[-1].substep)))
+        if step.process in ("milling", "drilling"):
+            if not run:
+                start = prev
+            run.append(step)
+        else:
+            if run:
+                yield run, start, prev
+            run = []
+        prev = last
+    if run:
+        yield run, start, prev
+
+
 def _point_on(face: cq.Face) -> cq.Vector:
     """A point inside the face, exactly on its surface.
 

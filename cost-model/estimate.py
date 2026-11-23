@@ -1,0 +1,248 @@
+"""Estimate machining operations and price of a CadQuery part (3-axis milling + drilling).
+
+    estimate(part_shape, material="steel", stock=None, shop=None, threads_mm=None)
+
+Command line (CadQuery script -> JSON): predict.py --model rule.
+
+Pipeline: stock (bounding box unless given) - part = removed volume, split into connected
+regions. Each region is a hole (drilling) or a milling feature. Its openings give the
+approach directions; clamps = distinct primary directions per process. Counts, volumes
+and tool sizes go into the shop's step formulas (see docs/cost-model.md).
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+import cadquery as cq
+from OCP.BRepAdaptor import BRepAdaptor_Surface
+from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder
+
+from approach import TOUCH_TOL, _fmt, _point_on, _snap
+from pricing import load_shop, removal_rate, step_price, tool_size
+
+MATERIALS = {"steel": "steel", "baustahl": "steel", "aluminium": "aluminium", "aluminum": "aluminium",
+             "aluminiumlegierungen": "aluminium"}
+ANG_TOL = 1e-3   # |cross| of unit vectors for "parallel"
+AXIS_TOL = 0.05  # mm, coaxial / on-axis
+MIN_REGION_MM3 = 1.0  # boolean slivers below this are ignored
+
+
+@dataclass
+class Feature:
+    kind: str                  # "hole" or "milling"
+    volume_mm3: float
+    primary: str               # approach direction, e.g. "+z"
+    directions: list[str]      # all openings, largest first
+    width_mm: float            # hole: bore diameter; milling: narrowest lateral extent
+    depth_mm: float            # extent along the primary direction
+    tool_mm: float
+    cut_min: float
+    centroid: list[float]
+
+
+@dataclass
+class Step:
+    process: str
+    features: int
+    clamps: int
+    directions: list[str]
+    cut_min: float
+    time_min: float
+    cost: float                # in the shop's currency
+    breakdown: dict[str, float]
+
+
+@dataclass
+class Estimate:
+    material: str
+    stock_mm: list[float]
+    removed_mm3: float
+    steps: list[Step]
+    total_time_min: float
+    currency: str
+    total_cost: float
+    features: list[Feature]
+    assumptions: list[str] = field(default_factory=list)
+
+
+# ---------- geometry ----------
+
+def _openings(region: cq.Solid, part: cq.Shape) -> dict[tuple, float]:
+    area: dict[tuple, float] = {}
+    for f in region.Faces():
+        p = _point_on(f)
+        if part.distance(cq.Vertex.makeVertex(*p.toTuple())) > TOUCH_TOL:
+            d = _snap(f.normalAt(p))
+            area[d] = area.get(d, 0.0) + f.Area()
+    return area
+
+
+def _par(a: cq.Vector, b: cq.Vector) -> bool:
+    return a.normalized().cross(b.normalized()).Length < ANG_TOL
+
+
+def _holes(part: cq.Shape) -> list[dict]:
+    """Drilled holes in the part: coaxial groups of concave cylinders (and cones).
+
+    A group is a hole if one of its cylinders wraps most of the way round and the
+    axis runs through empty space (an O-ring groove's axis runs through material).
+    Returns axis, axial range, bore (smallest cylinder diameter) and outer radius.
+    """
+    groups: list[dict] = []
+    for f in part.Faces():
+        s = BRepAdaptor_Surface(f.wrapped)
+        t = s.GetType()
+        if t not in (GeomAbs_Cylinder, GeomAbs_Cone):
+            continue
+        ax = s.Cylinder().Axis() if t == GeomAbs_Cylinder else s.Cone().Axis()
+        o, d = cq.Vector(ax.Location()), cq.Vector(ax.Direction()).normalized()
+        p = _point_on(f)
+        radial = (p - o) - d * (p - o).dot(d)
+        if f.normalAt(p).dot(radial) >= 0:
+            continue  # convex (boss, turned outer surface)
+        g = next((g for g in groups if _par(g["d"], d) and ((o - g["o"]).cross(g["d"])).Length < AXIS_TOL), None)
+        if g is None:
+            g = {"o": o, "d": d, "faces": [], "cyl": {}}
+            groups.append(g)
+        g["faces"].append(f)
+        if t == GeomAbs_Cylinder:
+            r = round(s.Cylinder().Radius(), 3)
+            g["cyl"][r] = g["cyl"].get(r, 0.0) + f.Area()
+    holes = []
+    for g in groups:
+        o, d = g["o"], g["d"]
+        # split the axis into contiguous stretches: two holes on one axis (both ends of a shaft) are separate
+        spans = []
+        for f in g["faces"]:
+            ts = [(cq.Vector(*v.toTuple()) - o).dot(d) for v in f.Vertices()]
+            spans.append((min(ts), max(ts), f))
+        spans.sort(key=lambda x: x[0])
+        clusters: list[list] = []
+        for sp in spans:
+            if clusters and sp[0] <= max(x[1] for x in clusters[-1]) + 0.5:
+                clusters[-1].append(sp)
+            else:
+                clusters.append([sp])
+        for cl in clusters:
+            faces = [f for _, _, f in cl]
+            t0, t1 = min(x[0] for x in cl), max(x[1] for x in cl)
+            cyl: dict[float, list] = {}
+            for f in faces:
+                s = BRepAdaptor_Surface(f.wrapped)
+                if s.GetType() == GeomAbs_Cylinder:
+                    cyl.setdefault(round(s.Cylinder().Radius(), 3), []).append(f)
+            # a cylinder that wraps most of the way round (rounded slot ends are half cylinders)
+            wraps = [r for r, fs in cyl.items()
+                     if (h := max(_extent(f, d) for f in fs)) > 0 and sum(f.Area() for f in fs) / (r * h) > 0.6 * 2 * math.pi]
+            if not wraps or t1 - t0 <= 0 or part.isInside(o + d * ((t0 + t1) / 2)):
+                continue
+            # one (t0, t1, r0, r1) segment per face: bore, counterbore, countersink cone, drill tip
+            segs = []
+            for f in faces:
+                tr = [((p := cq.Vector(*v.toTuple()) - o).dot(d), (p.cross(d)).Length) for v in f.Vertices()]
+                (ta, ra), (tb, rb) = min(tr), max(tr)
+                if BRepAdaptor_Surface(f.wrapped).GetType() == GeomAbs_Cylinder:
+                    ra = rb = BRepAdaptor_Surface(f.wrapped).Cylinder().Radius()
+                if tb - ta > 1e-6:
+                    segs.append((ta, tb, ra, rb))
+            holes.append({"o": o, "d": d, "bore": 2 * min(wraps), "segs": segs})
+    return holes
+
+
+def _hole_solid(h: dict, pad: float = 0.01) -> cq.Shape:
+    """The hole's own volume: a cylinder or cone frustum per face, fused."""
+    parts = []
+    for ta, tb, ra, rb in h["segs"]:
+        base = h["o"] + h["d"] * (ta - pad)
+        hgt = tb - ta + 2 * pad
+        parts.append(cq.Solid.makeCylinder(ra + pad, hgt, base, h["d"]) if abs(ra - rb) < 1e-6
+                     else cq.Solid.makeCone(ra + pad, rb + pad, hgt, base, h["d"]))
+    out = parts[0]
+    for p in parts[1:]:
+        out = out.fuse(p)
+    return out
+
+
+def _extent(region: cq.Solid, d: cq.Vector) -> float:
+    pts = [v.toTuple() for v in region.Vertices()] or [region.Center().toTuple()]
+    vals = [cq.Vector(*p).dot(d) for p in pts]
+    return max(vals) - min(vals)
+
+
+def _lateral_width(region: cq.Solid, primary: tuple) -> float:
+    """Narrowest bounding-box extent across the approach direction (axis-aligned)."""
+    bb = region.BoundingBox()
+    dims = [bb.xlen, bb.ylen, bb.zlen]
+    ax = max(range(3), key=lambda i: abs(primary[i])) if len(primary) == 3 else 2
+    return min(d for i, d in enumerate(dims) if i != ax)
+
+
+# ---------- pricing ----------
+
+def _step(process: str, feats: list[Feature], shop: dict, threads_mm: list[float]) -> Step:
+    dirs = sorted({f.primary for f in feats})
+    r = step_price(process, len(feats), len(dirs), sum(f.cut_min for f in feats), shop, threads_mm)
+    return Step(process, len(feats), len(dirs), dirs, r["cut_min"], r["time_min"], r["cost"], r["breakdown"])
+
+
+def estimate(part: cq.Shape | cq.Workplane, material: str, stock: cq.Shape | None = None,
+             shop: dict | None = None, threads_mm: list[float] | None = None) -> Estimate:
+    """part: the finished part. stock: raw stock (default: the part's bounding box).
+    threads_mm: nominal sizes of threaded holes (e.g. [10, 10] for two M10); others are plain."""
+    if isinstance(part, cq.Workplane):
+        part = cq.Compound.makeCompound(part.vals()) if len(part.vals()) > 1 else part.val()
+    shop = shop or load_shop()
+    mat = MATERIALS[material.lower()]
+    assumptions = []
+    if stock is None:
+        bb = part.BoundingBox()
+        stock = cq.Solid.makeBox(bb.xlen, bb.ylen, bb.zlen, cq.Vector(bb.xmin, bb.ymin, bb.zmin))
+        assumptions.append("stock = bounding box of the part")
+    if not threads_mm:
+        assumptions.append("no threaded holes (pass threads_mm); threads are not visible in the geometry")
+    sbb = stock.BoundingBox()
+
+    feats: list[Feature] = []
+    removed = stock.cut(part)
+    holes = _holes(part)
+    pieces = []  # (solid, hole or None); each bit of removed volume is claimed once
+    rest = removed
+    for h in holes:
+        tool = _hole_solid(h)
+        for sol in rest.intersect(tool).Solids():
+            if sol.Volume() >= MIN_REGION_MM3:
+                pieces.append((sol, h))
+        rest = rest.cut(tool)
+    pieces += [(sol, None) for sol in rest.Solids() if sol.Volume() >= MIN_REGION_MM3]
+
+    for region, h in pieces:
+        op = _openings(region, part)
+        if not op:
+            assumptions.append(f"region at {tuple(round(x, 1) for x in region.Center().toTuple())} has no opening; skipped")
+            continue
+        prim = max(op, key=op.get)
+        pv = cq.Vector(*prim)
+        kind = "hole" if h else "milling"
+        p = shop["drilling" if h else "milling"]
+        width = h["bore"] if h else _lateral_width(region, prim)
+        tool = tool_size(width, p["tools"], p.get("max_tool"))
+        if mat not in p["removal_rate"]:
+            raise ValueError(f"shop profile has no {'drilling' if h else 'milling'}.removal_rate for {mat}")
+        rate = removal_rate(p["removal_rate"][mat], tool)
+        feats.append(Feature(kind, round(region.Volume(), 1), _fmt(prim),
+                             [_fmt(d) for d in sorted(op, key=op.get, reverse=True)],
+                             round(width, 2), round(_extent(region, pv), 2), tool,
+                             round(region.Volume() / rate, 4),
+                             [round(x, 2) for x in region.Center().toTuple()]))
+
+    steps = []
+    for process, kind in (("milling", "milling"), ("drilling", "hole")):
+        fs = [f for f in feats if f.kind == kind]
+        if fs:
+            steps.append(_step(process, fs, shop, list(threads_mm or [])))
+    return Estimate(mat, [round(sbb.xlen, 2), round(sbb.ylen, 2), round(sbb.zlen, 2)],
+                    round(sum(f.volume_mm3 for f in feats), 1), steps,
+                    round(sum(s.time_min for s in steps), 2), shop["units"]["currency"], round(sum(s.cost for s in steps), 2),
+                    feats, assumptions)

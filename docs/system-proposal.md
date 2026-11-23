@@ -146,10 +146,10 @@ The designer sees the diff, before and after renders, the reasoning and the alte
 
 The goal is to price a part from predicted operation counts, so that a proposal can state its cost change. The analysis so far is in [`cost-model.md`](cost-model.md).
 
-1. Compute exactly from the B-rep: removed volume and machined area.
+1. Compute exactly from the B-rep: removed volume.
 2. Predict per subtractive step: clamps (setups), feature count, and thread and fit counts. Tool changes are dropped (constant in FabriCAD).
 3. Combine them with the step formulas in `cost-model.md`, with rates taken from the shop profile.
-4. Baseline: clamps = distinct approach directions from recognized features (`approach.py`, which uses ground-truth substeps today). Learned model: a B-rep encoder (UV-Net or similar) with Poisson count heads conditioned on material, trained on FabriCAD 1k-detailed once it arrives.
+4. Rule baseline (built: `cost-model/estimate.py`) and learned model (pipeline built: `cost-model/model.py`, a UV-Net-style B-rep encoder with per-face type and direction heads, a same-feature head and Poisson count heads, trained so far only on the 30 preview parts). Planned: train on FabriCAD 1k-detailed, then pretrain the count heads on 10k–100k (clamps recovered from step times), then fine-tune on machinist-verified parts.
 5. Evaluate on parts with machinist-verified setups and prices. FabriCAD labels follow its generator's rules, so they don't count as ground truth.
 
 ## Prior work and positioning
