@@ -1,8 +1,8 @@
 """Stub analyzer. Returns the issue-report JSON the UI is built against.
 
 It runs the real CadQuery geometry and finds the real faces, but the checks are
-simple rules over the sample parts' parameters. Victor's analyzer replaces
-`analyze()` later; the JSON shape stays the same.
+simple rules over the sample parts' parameters. The validator replaces the
+checks later; the JSON shape stays the same. Cost is real (backend/cost.py).
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import ast
 import math
 import re
 
+from . import cost
 from . import geometry as geo
 from .intent import conflicts_for
 from .shop import end_mills
@@ -96,7 +97,7 @@ def _faces(part, pred):
 
 
 def _issue(check, severity, title, faces, measured, limit, designer, machinist,
-           param=None, new_value=None, fix_text="", cost=0.0, lead=0, code=None, changes=None):
+           param=None, new_value=None, fix_text="", lead=0, code=None, changes=None):
     return {
         "check": check, "severity": severity, "title": title, "face_ids": faces,
         "changes_face_ids": sorted(changes) if changes is not None else faces,   # faces the fix would move or reshape
@@ -106,9 +107,9 @@ def _issue(check, severity, title, faces, measured, limit, designer, machinist,
         "suggested_fix": None if param is None else {
             "description": fix_text, "param": param, "new_value": new_value,
             "code_diff": None,           # filled in by analyze()
-            "cost_impact_usd": -cost,
+            "cost_impact_usd": None,     # filled in by analyze(): cost model on the fixed code minus now
         },
-        "_penalty": cost, "_lead": lead,
+        "_lead": lead,
     }
 
 
@@ -133,7 +134,7 @@ def _rules_sensor_bracket(p, part, shop, code):
             + (f"R{_fmt(r_fix)} lets the shop use the Ø{_fmt(t_fix['d'])} mm cutter, which also reaches the full depth." if r_fix else ""),
             f"R{_fmt(R)} < R{_fmt(small['d']/2)} ({small['id']}). No end mill in the library fits. "
             + (f"At R{_fmt(r_fix)}: {t_fix['id']} Ø{_fmt(t_fix['d'])}, reach {_fmt(t_fix['reach'])} ≥ depth {_fmt(D)}." if r_fix else "Would need EDM."),
-            "CORNER_R", r_fix, f"Round the inside corners to R{_fmt(r_fix)} mm", 18.0, 2, code))
+            "CORNER_R", r_fix, f"Round the inside corners to R{_fmt(r_fix)} mm", 2, code))
         tool = small
 
     if D > tool["reach"]:
@@ -144,7 +145,7 @@ def _rules_sensor_bracket(p, part, shop, code):
             f"The pocket is {_fmt(D)} mm deep, but the cutter that fits these corners only reaches {_fmt(tool['reach'])} mm. "
             "Either make the pocket shallower or round the corners more (the corner fix solves this too).",
             f"Depth {_fmt(D)} > reach {_fmt(tool['reach'])} of {tool['id']}. Long-reach tool needed, or chatter on the walls.",
-            "DEPTH", tool["reach"], f"Reduce pocket depth to {_fmt(tool['reach'])} mm", 9.0, 0, code, changes=pocket_faces))
+            "DEPTH", tool["reach"], f"Reduce pocket depth to {_fmt(tool['reach'])} mm", 0, code, changes=pocket_faces))
 
     if Wl < shop["min_wall_mm"]:
         new_w = shop["min_wall_mm"] + 1.0
@@ -156,8 +157,8 @@ def _rules_sensor_bracket(p, part, shop, code):
             f"One side of the pocket leaves only {_fmt(Wl)} mm of material. Walls that thin flex and vibrate while cutting, so they come out wavy or break. "
             f"Moving the pocket to leave {_fmt(new_w)} mm keeps the pocket the same size.",
             f"Wall {_fmt(Wl)} < min {_fmt(shop['min_wall_mm'])} ({shop['material']}). Needs light finishing passes and support; scrap risk.",
-            "WALL", new_w, f"Shift the pocket to leave a {_fmt(new_w)} mm wall", 12.0, 1, code, changes=pocket_faces))
-    return issues, 18, 1
+            "WALL", new_w, f"Shift the pocket to leave a {_fmt(new_w)} mm wall", 1, code, changes=pocket_faces))
+    return issues
 
 
 def _rules_motor_plate(p, part, shop, code):
@@ -179,7 +180,7 @@ def _rules_motor_plate(p, part, shop, code):
             + f"A spinning cutter always leaves a rounded corner at least as big as its radius. R{_fmt(r_fix)} matches the shop's Ø{_fmt(t_fix['d'])} mm cutter."
             + " If a square part must fit in the slot, ask the shop about dog-bone corners.",
             f"Sharp corners (R0) not millable; EDM or dog-bone relief needed. At R{_fmt(r_fix)}: {t_fix['id']}, reach {_fmt(t_fix['reach'])} ≥ {_fmt(T)}.",
-            "SLOT_CORNER_R", r_fix, f"Round the slot corners to R{_fmt(r_fix)} mm", 16.0, 2, code,
+            "SLOT_CORNER_R", r_fix, f"Round the slot corners to R{_fmt(r_fix)} mm", 2, code,
             changes=_faces(part, lambda f: in_slot(f) and (f.kind == "CYLINDER" or (f.normal and abs(f.normal[2]) < 0.01)))))
 
     d = p["PIN_D"]
@@ -193,11 +194,9 @@ def _rules_motor_plate(p, part, shop, code):
             f"The Ø{_fmt(d)} mm hole goes {_fmt(T)} mm deep. Drills that thin snap easily, and the shop's smallest is Ø{_fmt(shop['min_drill_mm'])} mm. "
             f"Ø{_fmt(new_d)} mm is the smallest size the shop can drill to this depth reliably.",
             f"Ø{_fmt(d)} < min drill Ø{_fmt(shop['min_drill_mm'])}; depth ratio {T/d:.1f}× > {shop['max_drill_depth_ratio']}×. Micro drill + peck cycle or reaming if the size is functional.",
-            "PIN_D", new_d, f"Enlarge the pin hole to Ø{_fmt(new_d)} mm", 7.0, 1, code))
+            "PIN_D", new_d, f"Enlarge the pin hole to Ø{_fmt(new_d)} mm", 1, code))
 
-    setups = 1
     if p.get("SIDE_HOLE") and shop["axes"] < 4:
-        setups = 2
         issues.append(_issue(
             "extra_setup", "medium", "Side hole needs the part flipped",
             _faces(part, lambda f: f.kind == "CYLINDER" and f.axis[0] > 0.99),
@@ -205,10 +204,10 @@ def _rules_motor_plate(p, part, shop, code):
             "Everything else can be cut from the top in one go. The hole on the side means the machinist has to unclamp, rotate and re-zero the part, "
             "which adds cost and a little alignment error. If it can move to the top face, or be added by hand, the part gets cheaper.",
             f"Hole axis ∥ X, not reachable on {shop['axes']}-axis from +Z. Second setup on side face, re-indicate. +1 fixture.",
-            "SIDE_HOLE", False, "Remove the side hole (or accept a second setup)", float(shop["setup_usd"]) * 0.6, 1, code,
+            "SIDE_HOLE", False, "Remove the side hole (or accept a second setup)", 1, code,
             changes=sorted(set(_faces(part, lambda f: f.kind == "CYLINDER" and f.axis[0] > 0.99))
                            | set(_faces(part, lambda f: f.center[0] > p["L"] / 2 - 10.5 and abs(f.center[1]) < 3 and abs(f.center[2]) < 3)))))
-    return issues, 14, setups
+    return issues
 
 
 RULES = {"sensor_bracket": _rules_sensor_bracket, "motor_plate": _rules_motor_plate}
@@ -220,9 +219,14 @@ def load_part(code: str) -> geo.Part:
 
 
 def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = None,
-            verdicts: dict | None = None, quantity: int = 10, intents: list[dict] | None = None) -> dict:
-    """Return the issue report (see the handoff doc for the JSON contract)."""
+            verdicts: dict | None = None, intents: list[dict] | None = None, material: str | None = None) -> dict:
+    """Return the issue report (see the handoff doc for the JSON contract).
+
+    Checks are stub rules; cost comes from the team cost model (backend/cost.py).
+    material: the designer's material; defaults to the shop's.
+    """
     locked, verdicts = locked or [], verdicts or {}
+    material = material or shop["material"]
     kind = sample_kind(code)
     base = {"part_id": part.part_id, "machine_profile": f"{shop['name']} · {shop['machine']}", "status": part.status}
     if part.status != "ok":
@@ -230,16 +234,19 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
 
     params = read_params(code)
     rules = RULES.get(kind)
-    notice = None
-    issues, minutes, setups = [], 12, 1
+    notices = []
+    issues = []
     if rules:
         try:
-            issues, minutes, setups = rules(params, part, shop, code)
+            issues = rules(params, part, shop, code)
         except KeyError as e:
-            notice = f"Missing parameter {e}; checks skipped."
+            notices.append(f"Missing parameter {e}; checks skipped.")
     else:
-        notice = "The stub analyzer only knows the sample parts. Geometry loaded; checks run once the real analyzer is connected."
+        notices.append("The stub analyzer only knows the sample parts. Geometry loaded; checks run once the real analyzer is connected.")
 
+    now = cost.unit_cost(part, material)
+    if not now["ok"]:
+        notices.append(now["message"])
     locked_params = set().union(*(LOCK_GROUPS[g] for g in locked if g in LOCK_GROUPS)) if locked else set()
     for i, iss in enumerate(issues, 1):
         iss["id"] = f"ISS-{i:03d}"
@@ -251,30 +258,38 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
             fx["conflicts"] = conflicts_for(iss, intents or [], old)
             fx["blocked_by_intent"] = any(c["effect"] == "blocks" for c in fx["conflicts"])
             fx["blocked_by_lock"] = fx["param"] in locked_params or fx["blocked_by_intent"]
+    if now["ok"]:   # build every fixed variant at once, then price them one by one
+        geo.prebuild([apply_fix(code, i) for i in issues if i["suggested_fix"]])
+        for iss in issues:
+            if iss["suggested_fix"]:
+                iss["suggested_fix"]["cost_impact_usd"] = _cost_impact(code, iss, material, now)
 
     open_issues = [i for i in issues if i["shop_verdict"] != "handle"]
-    run = shop["rate_usd_hr"] * minutes / 60 + 9.0 + sum(i["_penalty"] for i in issues)
-    unit = shop["setup_usd"] * setups / max(quantity, 1) + run
-    lead = 5 + max([i["_lead"] for i in issues] or [0])
-    tools_used = sorted({t["id"] for t in end_mills(shop)[:2]})
+    lead = 5 + max([i["_lead"] for i in issues] or [0])   # placeholder: the cost model has no lead time
     for i in issues:
-        i.pop("_penalty"), i.pop("_lead")
+        i.pop("_lead")
 
     return {
         **base,
-        "notice": notice,
+        "notice": " ".join(notices) or None,
         "bbox_mm": part.bbox,
         "summary": {
             "issue_count": len(open_issues),
             "high_count": sum(1 for i in open_issues if i["severity"] == "high"),
-            "est_cost_usd": round(unit, 2),
             "est_lead_days": lead,
-            "setups": setups,
-            "cycle_min": minutes,
-            "tools": tools_used,
+            **cost.summary_fields(now),
         },
         "issues": issues,
     }
+
+
+def _cost_impact(code: str, issue: dict, material: str, now: dict) -> float | None:
+    """Unit cost after the fix minus now, both from the cost model. None if either can't be priced."""
+    if issue["suggested_fix"].get("new_value") is None:
+        return None
+    fixed = load_part(apply_fix(code, issue))
+    after = cost.unit_cost(fixed, material) if fixed.status == "ok" else {"ok": False}
+    return round(after["total_cost_usd"] - now["total_cost_usd"], 2) if after["ok"] else None
 
 
 def apply_fix(code: str, issue: dict) -> str:

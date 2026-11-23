@@ -4,3 +4,5 @@ trimesh>=4.0
 numpy
 fastapi>=0.110
 uvicorn>=0.29
+jsonschema>=4.21     # cost model: shop profile (../shops/*.yaml)
+pyyaml>=6

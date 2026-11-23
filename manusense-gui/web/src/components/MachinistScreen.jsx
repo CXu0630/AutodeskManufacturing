@@ -91,7 +91,7 @@ export default function MachinistScreen({ s }) {
             <span><i style={{ background: '#D9480F' }} />High</span><span><i style={{ background: '#E8A317' }} />Medium</span>
             <span><i style={{ background: '#2F7D57' }} />You accepted</span><span><i style={{ background: '#A8BFE3' }} />Designer label</span>
           </div>
-          <Metrics report={rep} quantity={s.brief.quantity} role="machinist" />
+          <Metrics report={rep} role="machinist" />
         </div>
         <div className="panel">
           <Sec no="" title="Designer intent" aside={`${s.intents.length} label${s.intents.length === 1 ? '' : 's'}`} />

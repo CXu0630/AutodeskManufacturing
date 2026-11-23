@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import cadquery as cq
@@ -66,8 +67,8 @@ def _hash(text: str) -> str:
     return hashlib.sha1(text.encode()).hexdigest()[:12]
 
 
-def run_cadquery(code: str, timeout: int = 30) -> Part:
-    """Execute a CadQuery script in a subprocess and load the result."""
+def _build(code: str, timeout: int = 30) -> tuple[str, str, str | None]:
+    """Run the script in a subprocess unless its BREP is cached. Returns (part id, brep path, error)."""
     pid = _hash(code)
     brep = os.path.join(CACHE_DIR, f"{pid}.brep")
     if not os.path.exists(brep):
@@ -77,10 +78,26 @@ def run_cadquery(code: str, timeout: int = 30) -> Part:
                 input=code, capture_output=True, text=True, timeout=timeout,
             )
         except subprocess.TimeoutExpired:
-            return Part("error", pid, message=f"The script took longer than {timeout} s and was stopped.")
+            return pid, brep, f"The script took longer than {timeout} s and was stopped."
         if proc.returncode != 0 or not os.path.exists(brep):
             err = (proc.stderr or proc.stdout).strip().splitlines()
-            return Part("error", pid, message=err[-1] if err else "The script failed.")
+            return pid, brep, err[-1] if err else "The script failed."
+    return pid, brep, None
+
+
+def prebuild(codes: list[str]) -> None:
+    """Build several scripts in parallel subprocesses to fill the BREP cache (no OCC work in threads)."""
+    todo = list(dict.fromkeys(codes))
+    if len(todo) > 1:
+        with ThreadPoolExecutor(max_workers=min(4, len(todo))) as ex:
+            list(ex.map(_build, todo))
+
+
+def run_cadquery(code: str, timeout: int = 30) -> Part:
+    """Execute a CadQuery script in a subprocess and load the result."""
+    pid, brep, err = _build(code, timeout)
+    if err:
+        return Part("error", pid, message=err)
     shape = cq.Shape.importBrep(brep)
     bb = shape.BoundingBox()
     return Part("ok", pid, shape, describe_faces(shape), (round(bb.xlen, 2), round(bb.ylen, 2), round(bb.zlen, 2)))

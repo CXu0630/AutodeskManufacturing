@@ -8,7 +8,7 @@ A React app for the two users of the CNC manufacturability check, on top of a Py
 ```
 web/        React app (Vite + React + react-three-fiber)    ← the UI
 app/api.py  FastAPI: build, analyze, fix, fix_all, taxonomy  ← the only thing the UI talks to
-app/backend/  geometry, topology (picking + re-matching), intent rules, stub analyzer, shop, samples
+app/backend/  geometry, topology (picking + re-matching), intent rules, stub analyzer, cost (team cost model), shop, samples
 app/app.py  old Gradio prototype (kept as a fallback, see below)
 ```
 
@@ -55,7 +55,7 @@ Options marked *checked* are enforced: a fix that would change a locked face or 
 | --- | --- |
 | `GET /api/samples`, `/api/taxonomy`, `/api/shop/default` | Reference data |
 | `POST /api/build {code, intents}` | Run CadQuery; return faces, edges and points for picking, plus re-matched intent targets |
-| `POST /api/analyze {code, base_code, shop, intents, verdicts, quantity}` | Issue report (+ rev A report) |
+| `POST /api/analyze {code, base_code, shop, intents, verdicts, material}` | Issue report (+ rev A report) |
 | `POST /api/fix {..., issue_id}` / `POST /api/fix_all {...}` | New code with the fix(es) applied; respects locked intents |
 
 The API is stateless: the browser sends everything each time. To plug in the real pipeline (Victor's generator, Perrin's validator, Chloe's converter), replace the calls inside `backend/`. The UI and the endpoints stay the same.
@@ -69,7 +69,8 @@ The API is stateless: the browser sends everything each time. To plug in the rea
 | Locked labels block conflicting fixes; label re-matching after rebuild | Working (stub knows which faces each fix changes) |
 | Manufacturability checks | **Stub**: 5 rules over the 2 sample parts |
 | Fix proposals | **Rule-based** one-parameter change; LLM proposer planned |
-| Cost and lead time | **Placeholder** formula |
+| Cost | **Cost model** (`../cost-model`, rule estimator) with `../shops/fabricad.yaml` rates: per piece, aluminium and steel only. The Machinist screen's rate fields aren't used yet. Fix savings = cost model on the fixed code minus now |
+| Lead time | **Stub**: 5 days + the largest per-issue delay from the stub rules. The cost model has no lead time |
 | Point labels, envelope, priorities | Captured and passed along; not enforced by the stub |
 | Multi-user | One browser session; designer and machinist switch roles |
 

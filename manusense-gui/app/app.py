@@ -33,7 +33,7 @@ def new_state(sample: str = DEFAULT_SAMPLE) -> dict:
 
 def _run(code: str, S: dict):
     part = stub.load_part(code)
-    rep = stub.analyze(code, part, S["shop"], S["locked"], S["verdicts"], S["quantity"])
+    rep = stub.analyze(code, part, S["shop"], S["locked"], S["verdicts"])
     return part, rep
 
 

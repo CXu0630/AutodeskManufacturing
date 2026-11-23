@@ -74,7 +74,7 @@ export default function CheckScreen({ s, goIntent }) {
             <span><i style={{ background: '#D9480F' }} />High</span><span><i style={{ background: '#E8A317' }} />Medium</span>
             <span><i style={{ background: '#2F7D57' }} />Accepted by shop</span><span><i style={{ background: '#A8BFE3' }} />Your label</span>
           </div>
-          <Metrics report={rep} base={s.changed ? s.baseReport : null} quantity={s.brief.quantity} role="designer" />
+          <Metrics report={rep} base={s.changed ? s.baseReport : null} role="designer" />
           {rep?.notice && <div className="notice">{rep.notice}</div>}
         </div>
 

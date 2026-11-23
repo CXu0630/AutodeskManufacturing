@@ -75,8 +75,8 @@ export function useManuSense() {
 
   // ---------------------------------------------------------------- analyze
   const body = useMemo(() => ({
-    code: builtCode, base_code: originalCode, shop, intents, verdicts, quantity: brief.quantity,
-  }), [builtCode, originalCode, shop, intents, verdicts, brief.quantity])
+    code: builtCode, base_code: originalCode, shop, intents, verdicts, material: brief.material,
+  }), [builtCode, originalCode, shop, intents, verdicts, brief.material])
 
   useEffect(() => {
     if (!builtCode || !shop) return

@@ -40,7 +40,7 @@ def _mesh(code: str):
 def _analyze(body: dict, code: str | None = None) -> dict:
     code = code if code is not None else body.get("code", "")
     return stub.analyze(code, _part(code), body.get("shop") or new_shop(), None,
-                        body.get("verdicts") or {}, int(body.get("quantity") or 10), body.get("intents") or [])
+                        body.get("verdicts") or {}, body.get("intents") or [], body.get("material"))
 
 
 # ------------------------------------------------------------------ reference data

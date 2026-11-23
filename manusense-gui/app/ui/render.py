@@ -36,7 +36,16 @@ def start_foot() -> str:
 
 # ------------------------------------------------------------------ shared bits
 def _money(v):
-    return f"${v:,.2f}"
+    return "—" if v is None else f"${v:,.2f}"
+
+
+def _impact(v):
+    """A fix's change to the unit cost (cost model)."""
+    if v is None:
+        return ""
+    if abs(v) < 0.005:
+        return '<span class="save">no cost change</span>'
+    return f'<span class="save">saves {_money(-v)} / unit</span>' if v < 0 else f'<span class="lock">+{_money(v)} / unit</span>'
 
 
 def part_head(label: str, report: dict, role: str) -> str:
@@ -59,7 +68,7 @@ def legend(role: str) -> str:
 
 
 def _delta(now, was, unit="", money=False, lower_is_better=True):
-    if was is None or now == was:
+    if was is None or now is None or now == was:
         return '<div class="d">&nbsp;</div>'
     diff = now - was
     good = (diff < 0) == lower_is_better
@@ -74,17 +83,17 @@ def metrics(report: dict, base: dict | None, quantity: int, role: str) -> str:
     b = (base or {}).get("summary") or {}
     if role == "designer":
         cells = [
-            (f"Unit · qty {quantity}", f"{_money(s['est_cost_usd'])}", _delta(s["est_cost_usd"], b.get("est_cost_usd"), money=True)),
+            ("Unit cost", f"{_money(s['est_cost_usd'])}", _delta(s["est_cost_usd"], b.get("est_cost_usd"), money=True)),
             ("Lead time", f"{s['est_lead_days']}<small>days</small>", _delta(s["est_lead_days"], b.get("est_lead_days"), " d")),
             ("Open issues", f"{s['issue_count']}<small>{s['high_count']} high</small>", _delta(s["issue_count"], b.get("issue_count"))),
-            ("Setups", f"{s['setups']}", _delta(s["setups"], b.get("setups"))),
+            ("Clamps", f"{s['clamps'] if s['clamps'] is not None else '—'}", _delta(s["clamps"], b.get("clamps"))),
         ]
     else:
         cells = [
-            ("Setups", f"{s['setups']}", '<div class="d">&nbsp;</div>'),
-            ("Cycle time", f"{s['cycle_min']}<small>min</small>", '<div class="d">est.</div>'),
-            ("Tools", f'<span style="font-size:15px;font-family:var(--mono)">{" ".join(s["tools"]) or "—"}</span>', '<div class="d">from your library</div>'),
-            (f"Quote · qty {quantity}", _money(s["est_cost_usd"]), '<div class="d">placeholder model</div>'),
+            ("Clamps", f"{s['clamps'] if s['clamps'] is not None else '—'}", '<div class="d">&nbsp;</div>'),
+            ("Cycle time", f"{s['cycle_min'] if s['cycle_min'] is not None else '—'}<small>min</small>", '<div class="d">est.</div>'),
+            ("Tools", f'<span style="font-size:15px;font-family:var(--mono)">{" ".join(s["tools"]) or "—"}</span>', '<div class="d">tool Ø mm</div>'),
+            ("Unit cost", _money(s["est_cost_usd"]), '<div class="d">cost model</div>'),
         ]
     body = "".join(f'<div><div class="k">{k}</div><div class="v">{v}</div>{d}</div>' for k, v, d in cells)
     return f'<div class="metrics">{body}</div>'
@@ -136,7 +145,7 @@ def designer_issues(report: dict, thread: dict, selected: str | None) -> str:
             old, new = fx["code_diff"].split("\n")
             ov, nv = old.split("=", 1)[1].strip(), new.split("=", 1)[1].strip()
             right = (f'<span class="lock">Locked by you · ask the shop</span>' if fx.get("blocked_by_lock")
-                     else f'<span class="save">saves {_money(-fx["cost_impact_usd"])} / unit</span>')
+                     else _impact(fx["cost_impact_usd"]))
             fix = (f'<div class="fix"><span class="lbl">Fix</span><code>{e(fx["param"])} <span class="old">{e(ov)}</span>'
                    f'<span class="arr">→</span>{e(nv)}</code>{right}</div>')
         cards.append(
@@ -177,13 +186,17 @@ def machinist_issues(report: dict, thread: dict, selected: str | None) -> str:
 
 
 # ------------------------------------------------------------------ before / after
+def _diff(now, was):
+    return 0 if now is None or was is None else now - was
+
+
 def compare_table(base: dict, now: dict) -> str:
     b, n = base["summary"], now["summary"]
     rows = [
-        ("Unit cost", _money(b["est_cost_usd"]), _money(n["est_cost_usd"]), n["est_cost_usd"] - b["est_cost_usd"], True),
+        ("Unit cost", _money(b["est_cost_usd"]), _money(n["est_cost_usd"]), _diff(n["est_cost_usd"], b["est_cost_usd"]), True),
         ("Lead time (days)", b["est_lead_days"], n["est_lead_days"], n["est_lead_days"] - b["est_lead_days"], False),
         ("Open issues", b["issue_count"], n["issue_count"], n["issue_count"] - b["issue_count"], False),
-        ("Setups", b["setups"], n["setups"], n["setups"] - b["setups"], False),
+        ("Clamps", b["clamps"], n["clamps"], _diff(n["clamps"], b["clamps"]), False),
     ]
     tr = []
     for name, bv, nv, d, money in rows:

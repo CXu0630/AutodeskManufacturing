@@ -1,5 +1,5 @@
 // Small display helpers shared by the screens.
-export const money = (v) => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+export const money = (v) => v == null ? '—' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 export const num = (v) => (typeof v === 'number' ? +v.toFixed(3) + '' : String(v))
 
 const AX = ['X', 'Y', 'Z']

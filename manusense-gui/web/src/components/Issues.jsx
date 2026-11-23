@@ -56,7 +56,7 @@ export function DesignerIssue({ iss, thread, selected, onClick }) {
         <div className="fix">
           <span className="label">Fix</span>
           <code>{fx.param} <span className="old">{diff.o}</span><span className="arr">→</span>{diff.n}</code>
-          {!fx.blocked_by_intent && <span className="save">saves {money(-fx.cost_impact_usd)} / unit</span>}
+          {!fx.blocked_by_intent && <CostImpact v={fx.cost_impact_usd} />}
         </div>
       )}
       {fx?.conflicts?.map((c, i) => (
@@ -100,27 +100,35 @@ export function MachinistIssue({ iss, thread, selected, onClick }) {
   )
 }
 
+// A fix's change to the unit cost, from the cost model (negative = cheaper).
+function CostImpact({ v }) {
+  if (v == null) return null
+  if (Math.abs(v) < 0.005) return <span className="save" style={{ color: 'var(--ink3)' }}>no cost change</span>
+  return v < 0 ? <span className="save">saves {money(-v)} / unit</span>
+    : <span className="save" style={{ color: 'var(--high)' }}>+{money(v)} / unit</span>
+}
+
 function delta(now, was, { isMoney, unit = '' } = {}) {
-  if (was == null || now === was) return <div className="d">&nbsp;</div>
+  if (was == null || now == null || now === was) return <div className="d">&nbsp;</div>
   const d = now - was
   const txt = isMoney ? `${d < 0 ? '−' : '+'}${money(Math.abs(d))}` : `${d < 0 ? '−' : '+'}${Math.abs(d)}${unit}`
   return <div className={`d ${d < 0 ? 'good' : 'bad'}`}>{txt}</div>
 }
 
-export function Metrics({ report, base, quantity, role }) {
+export function Metrics({ report, base, role }) {
   const s = report?.summary
   if (!s) return null
   const b = base?.summary || {}
   const cells = role === 'designer' ? [
-    [`Unit · qty ${quantity}`, money(s.est_cost_usd), delta(s.est_cost_usd, b.est_cost_usd, { isMoney: true })],
+    ['Unit cost', money(s.est_cost_usd), delta(s.est_cost_usd, b.est_cost_usd, { isMoney: true })],
     ['Lead time', <>{s.est_lead_days}<small>days</small></>, delta(s.est_lead_days, b.est_lead_days, { unit: ' d' })],
     ['Open issues', <>{s.issue_count}<small>{s.high_count} high</small></>, delta(s.issue_count, b.issue_count)],
-    ['Setups', s.setups, delta(s.setups, b.setups)],
+    ['Clamps', s.clamps ?? '—', delta(s.clamps, b.clamps)],
   ] : [
-    ['Setups', s.setups, <div className="d">&nbsp;</div>],
-    ['Cycle time', <>{s.cycle_min}<small>min</small></>, <div className="d">est.</div>],
-    ['Tools', <span className="mono" style={{ fontSize: 15 }}>{s.tools.join(' ') || '—'}</span>, <div className="d">from your library</div>],
-    [`Quote · qty ${quantity}`, money(s.est_cost_usd), <div className="d">placeholder model</div>],
+    ['Clamps', s.clamps ?? '—', <div className="d">milling + drilling</div>],
+    ['Cycle time', <>{s.cycle_min ?? '—'}<small>min</small></>, <div className="d">incl. setup</div>],
+    ['Tools', <span className="mono" style={{ fontSize: 15 }}>{s.tools.join(' ') || '—'}</span>, <div className="d">tool Ø mm</div>],
+    ['Unit cost', money(s.est_cost_usd), <div className="d">cost model · per piece</div>],
   ]
   return (
     <div className="metrics">
@@ -129,13 +137,15 @@ export function Metrics({ report, base, quantity, role }) {
   )
 }
 
+const diff = (now, was) => (now == null || was == null ? 0 : now - was)
+
 export function CompareTable({ base, now }) {
   const b = base.summary, n = now.summary
   const rows = [
-    ['Unit cost', money(b.est_cost_usd), money(n.est_cost_usd), n.est_cost_usd - b.est_cost_usd, true],
+    ['Unit cost', money(b.est_cost_usd), money(n.est_cost_usd), diff(n.est_cost_usd, b.est_cost_usd), true],
     ['Lead time (days)', b.est_lead_days, n.est_lead_days, n.est_lead_days - b.est_lead_days],
     ['Open issues', b.issue_count, n.issue_count, n.issue_count - b.issue_count],
-    ['Setups', b.setups, n.setups, n.setups - b.setups],
+    ['Clamps', b.clamps ?? '—', n.clamps ?? '—', diff(n.clamps, b.clamps)],
   ]
   return (
     <table className="t">
