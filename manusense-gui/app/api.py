@@ -81,6 +81,13 @@ def analyze(body: dict = Body(...)):
     return out
 
 
+@app.post("/api/fix_costs")
+def fix_costs(body: dict = Body(...)):
+    """Each fix's change to the unit cost, {issue id: USD or null}. Slow; the UI calls it after /api/analyze."""
+    code = body.get("code", "")
+    return {"impacts": stub.fix_costs(code, _analyze(body), body.get("material") or (body.get("shop") or new_shop())["material"])}
+
+
 @app.post("/api/fix")
 def fix(body: dict = Body(...)):
     """Apply one suggested fix (by issue id) and return the new code."""

@@ -56,7 +56,7 @@ export function DesignerIssue({ iss, thread, selected, onClick }) {
         <div className="fix">
           <span className="label">Fix</span>
           <code>{fx.param} <span className="old">{diff.o}</span><span className="arr">→</span>{diff.n}</code>
-          {!fx.blocked_by_intent && <CostImpact v={fx.cost_impact_usd} />}
+          {!fx.blocked_by_intent && <CostImpact v={fx.cost_impact_usd} pending={fx.cost_pending} />}
         </div>
       )}
       {fx?.conflicts?.map((c, i) => (
@@ -101,7 +101,8 @@ export function MachinistIssue({ iss, thread, selected, onClick }) {
 }
 
 // A fix's change to the unit cost, from the cost model (negative = cheaper).
-function CostImpact({ v }) {
+function CostImpact({ v, pending }) {
+  if (pending) return <span className="save" style={{ color: 'var(--ink3)' }}>estimating…</span>
   if (v == null) return null
   if (Math.abs(v) < 0.005) return <span className="save" style={{ color: 'var(--ink3)' }}>no cost change</span>
   return v < 0 ? <span className="save">saves {money(-v)} / unit</span>

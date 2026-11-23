@@ -20,6 +20,7 @@ You need Python 3.10+ (3.12 recommended) and Node 18+ (`brew install node`).
 cd manusense-gui
 source .venv/bin/activate              # or: python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+pip install -e "../validator[dev]"     # validator (cnc_dfm); the cost model reads shop profiles with it
 
 cd web && npm install && npm run build # builds the React app into web/dist (once, or after UI changes)
 cd ../app && python api.py             # open http://127.0.0.1:8000
@@ -55,7 +56,8 @@ Options marked *checked* are enforced: a fix that would change a locked face or 
 | --- | --- |
 | `GET /api/samples`, `/api/taxonomy`, `/api/shop/default` | Reference data |
 | `POST /api/build {code, intents}` | Run CadQuery; return faces, edges and points for picking, plus re-matched intent targets |
-| `POST /api/analyze {code, base_code, shop, intents, verdicts, material}` | Issue report (+ rev A report) |
+| `POST /api/analyze {code, base_code, shop, intents, verdicts, material}` | Issue report (+ rev A report) with the part's cost; fixes marked `cost_pending` |
+| `POST /api/fix_costs {same body}` | `{impacts: {issue id: USD or null}}`: each fix's cost change. Slow (a rebuild and a cost-model run per fix), so the UI calls it after analyze and shows "estimating…" meanwhile |
 | `POST /api/fix {..., issue_id}` / `POST /api/fix_all {...}` | New code with the fix(es) applied; respects locked intents |
 
 The API is stateless: the browser sends everything each time. To plug in the real pipeline (Victor's generator, Perrin's validator, Chloe's converter), replace the calls inside `backend/`. The UI and the endpoints stay the same.
@@ -77,3 +79,8 @@ The API is stateless: the browser sends everything each time. To plug in the rea
 ## The old Gradio app
 
 `app/app.py` still runs (`python app.py`) and uses the same backend, but it has no design-intent screen. Keep it until the team is happy with the React app, then delete `app/app.py` and `app/ui/`.
+
+## Pitfalls
+
+- **CadQuery 2.5.2 segfaults on import if the `vtk` package is also installed.** The macOS `cadquery-ocp` 7.7.2 wheel ships its own VTK in `vtkmodules/`; a separate `vtk` (e.g. 9.6.2, left over from a CadQuery 2.8 venv) overwrites it. Fix: `pip uninstall vtk cadquery-ocp-proxy && pip install --force-reinstall --no-deps cadquery-ocp==7.7.2`.
+- **Fix savings from the rule cost model are not DFM effort.** It prices clamps, features and removed volume with the largest tool that fits, so a tighter corner or a thinner wall costs about the same. A fix can still change the price when it changes the feature or clamp count (in steel, the as-designed sensor bracket gets an extra 72 mm³ milling feature from −Z, and every fix removes it: −$2.24).

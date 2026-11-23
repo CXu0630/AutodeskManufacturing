@@ -1,5 +1,6 @@
 gradio>=6.0
-cadquery>=2.4
+cadquery==2.5.2       # same as validator, cost model and Modal images (conflicts C-22)
+cadquery-ocp==7.7.2   # bundles its own VTK in vtkmodules/: do not also install the `vtk` package
 trimesh>=4.0
 numpy
 fastapi>=0.110

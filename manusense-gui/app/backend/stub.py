@@ -107,7 +107,7 @@ def _issue(check, severity, title, faces, measured, limit, designer, machinist,
         "suggested_fix": None if param is None else {
             "description": fix_text, "param": param, "new_value": new_value,
             "code_diff": None,           # filled in by analyze()
-            "cost_impact_usd": None,     # filled in by analyze(): cost model on the fixed code minus now
+            "cost_impact_usd": None,     # filled in by fix_costs() / POST /api/fix_costs
         },
         "_lead": lead,
     }
@@ -258,11 +258,8 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
             fx["conflicts"] = conflicts_for(iss, intents or [], old)
             fx["blocked_by_intent"] = any(c["effect"] == "blocks" for c in fx["conflicts"])
             fx["blocked_by_lock"] = fx["param"] in locked_params or fx["blocked_by_intent"]
-    if now["ok"]:   # build every fixed variant at once, then price them one by one
-        geo.prebuild([apply_fix(code, i) for i in issues if i["suggested_fix"]])
-        for iss in issues:
-            if iss["suggested_fix"]:
-                iss["suggested_fix"]["cost_impact_usd"] = _cost_impact(code, iss, material, now)
+            # Priced separately by fix_costs() (slow: one build + cost model run per fix).
+            fx["cost_pending"] = now["ok"] and fx["new_value"] is not None
 
     open_issues = [i for i in issues if i["shop_verdict"] != "handle"]
     lead = 5 + max([i["_lead"] for i in issues] or [0])   # placeholder: the cost model has no lead time
@@ -283,13 +280,24 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
     }
 
 
-def _cost_impact(code: str, issue: dict, material: str, now: dict) -> float | None:
-    """Unit cost after the fix minus now, both from the cost model. None if either can't be priced."""
-    if issue["suggested_fix"].get("new_value") is None:
-        return None
-    fixed = load_part(apply_fix(code, issue))
-    after = cost.unit_cost(fixed, material) if fixed.status == "ok" else {"ok": False}
-    return round(after["total_cost_usd"] - now["total_cost_usd"], 2) if after["ok"] else None
+def fix_costs(code: str, report: dict, material: str) -> dict[str, float | None]:
+    """Each pending fix's change to the unit cost: cost model on the fixed code minus now.
+
+    Returns {issue id: USD or None (can't be priced)}. Builds every fixed variant in
+    parallel, then prices them one by one (the cost model's OCC work isn't thread-safe).
+    """
+    pending = [i for i in report.get("issues", []) if (i.get("suggested_fix") or {}).get("cost_pending")]
+    if not pending:
+        return {}
+    now = cost.unit_cost(load_part(code), material)
+    fixed_codes = {i["id"]: apply_fix(code, i) for i in pending}
+    geo.prebuild(list(fixed_codes.values()))
+    out = {}
+    for iid, fixed_code in fixed_codes.items():
+        fixed = load_part(fixed_code)
+        after = cost.unit_cost(fixed, material) if fixed.status == "ok" else {"ok": False}
+        out[iid] = round(after["total_cost_usd"] - now["total_cost_usd"], 2) if now["ok"] and after["ok"] else None
+    return out
 
 
 def apply_fix(code: str, issue: dict) -> str:

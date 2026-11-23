@@ -34,6 +34,8 @@ def new_state(sample: str = DEFAULT_SAMPLE) -> dict:
 def _run(code: str, S: dict):
     part = stub.load_part(code)
     rep = stub.analyze(code, part, S["shop"], S["locked"], S["verdicts"])
+    for iid, v in stub.fix_costs(code, rep, S["shop"]["material"]).items():
+        next(i for i in rep["issues"] if i["id"] == iid)["suggested_fix"]["cost_impact_usd"] = v
     return part, rep
 
 

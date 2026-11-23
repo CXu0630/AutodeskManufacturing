@@ -8,6 +8,14 @@ const DEFAULT_BRIEF = {
   envelope: null, priorities: ['Cost', 'Lead time', 'Strength', 'Weight', 'Appearance'],
 }
 
+// Merge /api/fix_costs results into a report; fixes without a result stop showing "estimating…".
+const withImpacts = (rep, impacts) => rep && {
+  ...rep,
+  issues: rep.issues.map((i) => (i.suggested_fix?.cost_pending ? {
+    ...i, suggested_fix: { ...i.suggested_fix, cost_pending: false, cost_impact_usd: impacts[i.id] ?? null },
+  } : i)),
+}
+
 let nextId = 1
 const newId = () => `I${String(nextId++).padStart(2, '0')}`
 
@@ -85,6 +93,11 @@ export function useManuSense() {
       api.analyze(body).then((r) => {
         if (!live) return
         setReport(r.report); setBaseReport(r.base_report || null)
+        // Fix savings are slow (one rebuild + cost model run per fix): fill them in afterwards.
+        if (!r.report.issues?.some((i) => i.suggested_fix?.cost_pending)) return
+        api.fixCosts(body).then(({ impacts }) => {
+          if (live) setReport((rep) => withImpacts(rep, impacts))
+        }).catch(() => { if (live) setReport((rep) => withImpacts(rep, {})) })
       }).catch(() => {})
     }, 150)
     return () => { live = false; clearTimeout(t) }
