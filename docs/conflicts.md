@@ -38,7 +38,7 @@ Status is **Resolved**, **Open**, or **Needs decision** (an owner has to choose)
 | C-12 | Open | **Setups vs. clamps.** Validator `machines[].setups` are allowed directions, and its rule A-02 counts the setups a part needs. The cost model's `clamps` are counted per process (milling and drilling separately) by FabriCAD's rule, which can give two features from the same side separate clamps. The GUI shows `summary.setups` | Different quantities under similar names. Label the UI field with whichever one it shows |
 | C-13 | Open | **Two hole recognisers.** `validator/src/cnc_dfm/geometry/holes.py` and `pockets.py`, and `estimate.py:_holes` plus the removed-volume split (cost model), find holes and pockets independently, so they can disagree on the same part | Candidate for sharing once both are stable |
 | C-14 | Open | **Feature vocabularies.** The validator uses the ruleset's 46 feature terms as `selectors`. The cost model uses FabriCAD's 17 types (`vocab.py`) | No mapping yet |
-| C-15 | Open | **Face references.** The GUI's issues carry `face_ids` (indices in `Shape.Faces()` order). The validator locates issues by feature IDs and locators. The cost model's trained route returns `face_ids` in the same order as the GUI | The GUI needs a mapping from validator locators to faces |
+| C-15 | Open | **Face references.** The GUI's issues carry `face_ids` (indices in `Shape.Faces()` order). The validator locates issues by feature IDs and locators. The cost model's trained route returns `face_ids` in the same order as the GUI | Validator locators carry `point_mm`, an optional `direction` and an optional `selector`, never face indices. The GUI's adapter maps each one to the nearest B-rep face by geometric fingerprint |
 | C-16 | Open | **Threads.** The validator reads threads from `critical_features[].thread` and the profile's `thread_series`. The cost model takes `--threads` (sizes). The GUI collects none | One source of thread sizes per part would serve both |
 
 ## Model input
@@ -52,7 +52,7 @@ Status is **Resolved**, **Open**, or **Needs decision** (an owner has to choose)
 
 | # | Status | Conflict | Now |
 | --- | --- | --- | --- |
-| C-19 | Open | **Issue JSON.** The GUI is built for an "issue report" (`check`, `severity` `high`/`medium`, `face_ids`, `suggested_fix.param` / `new_value` / `cost_impact_usd`). The validator writes `report.json` and `brief.json` with severities `blocking`/`major`/`minor`, rule IDs and locators | Needs an adapter, or the GUI moves to the validator's schemas |
+| C-19 | Open | **Issue JSON.** The GUI is built for an "issue report" (`check`, `severity` `high`/`medium`, `face_ids`, `suggested_fix.param` / `new_value` / `cost_impact_usd`). The validator writes `report.json` and `brief.json` with severities `blocking`/`major`/`minor`, rule IDs and locators | An adapter in the GUI's `app/api.py`; the validator's schemas are the source of truth |
 | C-20 | Open | **Quantity.** The GUI spreads setup cost over `quantity`. The validator has `production_volume`. The cost model prices one piece with setup included | See [`frontend-requests.md`](frontend-requests.md) §2 |
 | C-21 | Open | **Currency.** The GUI is USD-only. The cost model prices in the profile currency and adds USD at a hand-set `usd_rate` | The GUI should read `total_cost_usd` |
 
@@ -64,4 +64,4 @@ Status is **Resolved**, **Open**, or **Needs decision** (an owner has to choose)
 | C-23 | Open | **Packaging.** The validator is an installable package (`pip install -e "validator[dev]"`). The cost model is a script folder (`cost-model/`; the hyphen rules out importing it as a package) that now imports `cnc_dfm.contracts`, falling back to `validator/src/` on the path when the package isn't installed | Works. A `cost_model` package would be cleaner |
 | C-24 | Open | **Dependencies.** `jsonschema` and `pyyaml` are in `validator/pyproject.toml` but not in root `requirements.txt`. The cost model needs them now | Install with `pip install -e "validator[dev]"` (README setup) |
 | C-26 | Open | **Validator moved on this branch only.** `cxu-sable` has the validator in `validator/` (D-58); branch `validator` still has it at the root. Commits made there since the merge need merging with rename detection (`git merge` handles plain moves) | Tell the validator's owner before they continue on `validator` |
-| C-25 | Open | **Branches.** The GUI (`serena`) isn't merged with anything. The validator is merged into `cxu-sable`, but neither is on `main` | Merge order to decide |
+| C-25 | Open | **Branches.** The GUI (`serena`) isn't merged with anything. The validator is merged into `cxu-sable`, but neither is on `main` | The GUI's owner is integrating `cxu-sable` on a test branch, `serena-integration`. Merge order to decide |

@@ -4,23 +4,23 @@ What the GUI needs to integrate the two backend pieces that are built so far:
 - **Format conversion:** CAD or mesh → CadQuery ([`cadena-cadquery-conversion.md`](cadena-cadquery-conversion.md)).
 - **Cost prediction:** CadQuery → operations and price ([`cost-model.md`](cost-model.md)).
 
-These are requests to the frontend. Nothing here is built in the GUI yet.
+These are requests to the frontend. Nothing here is built in the GUI yet. Agreed with the GUI's owner: the validator's and cost model's schemas are the source of truth, and the GUI adapts their output in one adapter in `app/api.py`.
 
 ## Where the frontend is
 
-`manusense-gui/` on branch `serena`, not yet on `main`. It's a Gradio app with Designer and Machinist views.
+`manusense-gui/` on branch `serena` (278b395), not yet on `main`: a React app (`web/`) on a stateless FastAPI layer (`app/api.py`: `/api/build`, `/api/analyze`, `/api/fix`, `/api/fix_all`, `/api/shop/default`). The browser talks only to `api.py`, which calls `app/backend/`. Integration goes in `api.py` and `app/backend/`, never in the React app. The old Gradio app (`app/app.py`) is kept only as a fallback.
 - **Input:** CadQuery code only, edited in the app. `backend/geometry.py` runs it in a subprocess and reads the shape from `part` or `result`.
 - **Checks:** a stub (`backend/stub.py`) whose rules cover only the two sample parts.
 - **Cost:** a placeholder in `stub.analyze()`: `rate_usd_hr × minutes + penalties`, plus `setup_usd × setups / quantity`. It fills `summary.est_cost_usd`, `est_lead_days`, `setups`, `cycle_min` and `tools`. Each fix's `cost_impact_usd` is a hand-set penalty.
-- **Shop profile:** a Python dict (`backend/shop.py`) edited in the Machinist view: `axes`, `material`, `min_wall_mm`, `min_drill_mm`, `max_drill_depth_ratio`, `rate_usd_hr`, `setup_usd`, and `tools` as `[id, type, Ø mm, reach mm]`.
+- **Shop profile:** a Python dict (`backend/shop.py`), served by `/api/shop/default`, edited in the Machinist screen and sent back by the browser with every call: `axes`, `material`, `min_wall_mm`, `min_drill_mm`, `max_drill_depth_ratio`, `rate_usd_hr`, `setup_usd`, and `tools` as `[id, type, Ø mm, reach mm]`.
 
 ## 1. Format conversion: accept CAD and mesh files
 
 Today a designer has to bring CadQuery code. The conversion service turns a file into a CadQuery program.
 
-**Request:** add a file upload to the Designer's Part panel. On upload, send the file to the service, then put the returned program in the code editor and run it as usual.
+**Request:** add a file upload to the Designer's Part & intent screen. On upload, send the file to the service, then put the returned program in the code editor and run it as usual.
 
-- **Call it from the server side,** with `cadena-cadquery-conversion/cadena_client.py` (standard library only; `--help` documents its Python API) or the HTTP API:
+- **Call it from `api.py`** (e.g. a new upload endpoint that starts a job, and one the browser polls), with `cadena-cadquery-conversion/cadena_client.py` (standard library only; `--help` documents its Python API) or the HTTP API:
   1. `POST /jobs` with multipart field `file`;
   2. poll `GET /jobs/{id}` until `status` is `done` or `failed`;
   3. read `result.cadquery_mm_py`.
@@ -35,7 +35,7 @@ Today a designer has to bring CadQuery code. The conversion service turns a file
 
 ## 2. Cost prediction: replace the placeholder
 
-**Request:** replace the cost part of `stub.analyze()` with `predict()` from `cost-model/predict.py`. The issue checks stay with the analyzer; only the cost moves.
+**Request:** replace the cost part of `backend/stub.analyze()` (the `rate_usd_hr × minutes` and `setup_usd × setups / quantity` lines), which `api.py` calls for every analyze and fix, with `predict()` from `cost-model/predict.py`. The issue checks stay with the analyzer; only the cost moves.
 
 ```python
 import sys; sys.path.insert(0, "<repo>/cost-model")   # directory name has a hyphen, so not a package
@@ -51,7 +51,7 @@ Or on the command line, as JSON: `python cost-model/predict.py part.py --materia
 - **Model:** `model="rule"` is the default and the one to use for now. It needs no torch, takes about 0.4 s and is validated on FabriCAD. A checkpoint path such as `runs/<run>/best.pt` switches to the trained model (needs torch 2.5.1, about 1.4 s). Make the model a server setting, not something the designer picks. The current checkpoint is trained only on the 30 preview parts.
 - **Threads:** sizes aren't in the geometry. If the UI collects them (e.g. "M5 × 4"), pass `threads_mm=[5, 5, 5, 5]`. Otherwise holes are priced as plain, which is slightly low.
 - **Stock:** optional `cq.Shape`; the default is the part's bounding box.
-- **Run it off the UI thread,** and cache it by code hash as `geometry.py` already does for parts.
+- **Cache it by code,** as `api.py` already does for parts (`lru_cache` on `_part`). `/api/fix_all` re-analyzes up to six times per call.
 
 **Output → current UI fields**
 
@@ -71,7 +71,7 @@ Or on the command line, as JSON: `python cost-model/predict.py part.py --materia
 
 The validator and the cost model share one YAML format, `shop_profile/1` ([`shop-profile.md`](shop-profile.md); files in `shops/`, default `shops/fabricad.yaml`). The GUI's machinist form edits its own dict with different keys.
 
-**Request:** have the Machinist view load and save `shops/<shop>.yaml`, validated with `cnc_dfm.contracts.load_validated(path, "shop_profile")`. The schema rejects unknown keys. Any GUI-only key it really needs goes into the schema, following "Adding a consumer" in `shop-profile.md`. Shop limits such as minimum wall are thresholds, so they belong in the shop's rule override files, not the profile (D-33; [`conflicts.md`](conflicts.md) C-02).
+**Request:** serve `shops/<shop>.yaml` from `/api/shop/default` (as JSON) and have the Machinist screen edit that. Because the API is stateless and the browser sends the shop with each call, validate what it sends on the server before using it, with `jsonschema` against the same schema, or by writing it out and loading it with `cnc_dfm.contracts.load_validated(path, "shop_profile")`. The schema rejects unknown keys. Any GUI-only key it really needs goes into the schema, following "Adding a consumer" in `shop-profile.md`. Shop limits such as minimum wall are thresholds, so they belong in the shop's rule override files, not the profile (D-33; [`conflicts.md`](conflicts.md) C-02).
 
 Where the GUI's current keys go:
 
@@ -89,7 +89,7 @@ The form should also expose `costing.clamp_min` (minutes per clamp). It drives m
 
 ## 4. Environment
 
-- **CadQuery:** the cost model is tested with `cadquery==2.5.2`, the version pinned in `requirements.txt`. The GUI's `requirements.txt` says `cadquery>=2.4`; pin it to match.
+- **CadQuery:** the cost model is tested with `cadquery==2.5.2`, the version pinned in `requirements.txt`. The GUI's `manusense-gui/requirements.txt` says `cadquery>=2.4`; pin it to match. The GUI's venv (`manusense-gui/.venv`) also needs the cost model's packages: `jsonschema`, `pyyaml` (via `validator[dev]`).
 - **Torch:** `torch==2.5.1` (`cost-model/requirements-train.txt`), only if a learned model is configured.
 - **Packages:** `pip install -e "validator[dev]"` from the repo root installs `cnc_dfm` with `jsonschema` and `pyyaml`. The cost model uses it to read shop profiles.
 - **Merge:** `manusense-gui` is on `serena`; the cost model and the validator are on `cxu-sable`. Integration needs them on one branch.
