@@ -60,7 +60,8 @@ plate = plate.cut(slot)
 
 plate = plate.faces(">Z").workplane().pushPoints([(28, 0)]).hole(PIN_D)
 if SIDE_HOLE:
-    plate = plate.faces(">X").workplane().hole(SIDE_HOLE_D, 10)
+    # centred on the side face; a plain workplane() keeps the top face's origin height (z=6), cutting a notch
+    plate = plate.faces(">X").workplane(centerOption="CenterOfBoundBox").hole(SIDE_HOLE_D, 10)
 
 part = plate
 '''
