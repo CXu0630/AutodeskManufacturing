@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnc-dfm.local/schemas/rule_results.schema.json",
+  "title": "RuleResults (results.json)",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "rule_results/1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "iteration": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ruleset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "overrides": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "overrides"
+      ]
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "https://cnc-dfm.local/schemas/rule_results.schema.json#/$defs/rule_result"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "iteration",
+    "ruleset",
+    "results"
+  ],
+  "$defs": {
+    "rule_result": {
+      "type": "object",
+      "properties": {
+        "rule_id": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_id"
+        },
+        "rule_group": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_group"
+        },
+        "feature_id": {
+          "anyOf": [
+            {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/status"
+        },
+        "measured": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+        },
+        "required": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "margin": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "uncertainty": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "missing_inputs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/confidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "override_applied": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "rule_group",
+        "feature_id",
+        "status",
+        "measured",
+        "required",
+        "margin",
+        "uncertainty",
+        "reason",
+        "missing_inputs",
+        "confidence"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "review",
+                  "not_evaluated",
+                  "fail"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "missing_inputs": {
+                "minItems": 1
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_evaluated",
+                  "review",
+                  "not_applicable"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

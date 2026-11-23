@@ -4,7 +4,7 @@ Nov 15, 2026 · Chloe Xu
 
 We are building a prototype agent that takes a designer's CadQuery part and stated preferences, gathers manufacturing feedback for one specific shop, and proposes a modification to the part that resolves the feedback while respecting what the designer cares about. Deterministic tools measure and verify; the LLM interprets and proposes.
 
-**Status:** plan. Built so far: step 0, the mesh/B-rep → CadQuery conversion service ([`cadena-cadquery-conversion.md`](cadena-cadquery-conversion.md)). Steps 1–7 are not implemented.
+**Status:** plan. Built so far: step 0, the mesh/B-rep → CadQuery conversion service ([`cadena-cadquery-conversion.md`](cadena-cadquery-conversion.md)), and the DFM validator ([`validator.md`](validator.md)), which implements steps 2 and 3 against the full CNC milling ruleset and the re-check of step 6. The cost model's rule estimator and training pipeline are built ([`cost-model.md`](cost-model.md); see "Cost estimate" below). Steps 1, 4 (machinist notes and quirks), 5 and 7 are not implemented.
 
 ## Goal
 
@@ -140,7 +140,17 @@ The designer sees the diff, before and after renders, the reasoning and the alte
 
 **Later:** full tool access; multi-shop comparison; automated quirk write-back; a Fusion add-in.
 
-**Out of scope:** toolpath generation, cost quoting (cost is only a preference used to rank alternatives), additive processes.
+**Out of scope:** toolpath generation, additive processes.
+
+## Cost estimate (plan, not built)
+
+The goal is to price a part from predicted operation counts, so that a proposal can state its cost change. The analysis so far is in [`cost-model.md`](cost-model.md).
+
+1. Compute exactly from the B-rep: removed volume.
+2. Predict per subtractive step: clamps (setups), feature count, and thread and fit counts. Tool changes are dropped (constant in FabriCAD).
+3. Combine them with the step formulas in `cost-model.md`, with rates taken from the shop profile.
+4. Rule baseline (built: `cost-model/estimate.py`) and learned model (pipeline built: `cost-model/model.py`, a UV-Net-style B-rep encoder with per-face type and direction heads, a same-feature head and Poisson count heads, trained so far only on the 30 preview parts). Planned: train on FabriCAD 1k-detailed, then pretrain the count heads on 10k–100k (clamps recovered from step times), then fine-tune on machinist-verified parts.
+5. Evaluate on parts with machinist-verified setups and prices. FabriCAD labels follow its generator's rules, so they don't count as ground truth.
 
 ## Prior work and positioning
 

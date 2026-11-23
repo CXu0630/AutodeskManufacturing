@@ -1,0 +1,2 @@
+# Training (cost-model/train.py, model.py) on top of ../requirements.txt
+torch==2.5.1

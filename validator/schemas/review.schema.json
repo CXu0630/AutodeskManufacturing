@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnc-dfm.local/schemas/review.schema.json",
+  "title": "Review record (review.json, written by the agent)",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "review/1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "iteration": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_id"
+          },
+          "feature_id": {
+            "anyOf": [
+              {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "enum": [
+              "pass",
+              "fail",
+              "needs_user"
+            ]
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/evidence"
+            },
+            "minItems": 1
+          },
+          "user_question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "feature_id",
+          "decision",
+          "rationale",
+          "evidence"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "decision": {
+                  "const": "needs_user"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "user_question"
+              ],
+              "properties": {
+                "user_question": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "overrides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_id"
+          },
+          "feature_id": {
+            "anyOf": [
+              {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "enum": [
+              "pass",
+              "fail"
+            ]
+          },
+          "to": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/status"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/evidence"
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "feature_id",
+          "from",
+          "to",
+          "reason",
+          "evidence"
+        ]
+      }
+    },
+    "cross_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "feature_id": {
+            "anyOf": [
+              {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "script_value": {
+            "type": "number"
+          },
+          "independent_value": {
+            "type": "number"
+          },
+          "tolerance": {
+            "type": "number",
+            "minimum": 0
+          },
+          "method": {
+            "enum": [
+              "bounding_box",
+              "ocp_distance",
+              "model_parameters",
+              "other"
+            ]
+          },
+          "method_detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "agree": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "quantity",
+          "feature_id",
+          "script_value",
+          "independent_value",
+          "tolerance",
+          "method",
+          "method_detail",
+          "agree"
+        ]
+      },
+      "minItems": 2
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "iteration",
+    "decisions",
+    "overrides",
+    "cross_checks"
+  ]
+}

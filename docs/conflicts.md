@@ -1,0 +1,67 @@
+# Conflicts between components
+
+Places where the components disagree on a format, a name, a definition or a dependency. Resolve each one here: update its status, and record the fix in the docs it touches.
+
+**Components:**
+- **conversion:** `cadena-cadquery-conversion/`, on `main`.
+- **validator:** `validator/` (code, schemas, ruleset, tests); branch `validator`, merged into `cxu-sable` and moved into its own folder (D-58).
+- **cost model:** `cost-model/`, branch `cxu-sable`.
+- **GUI:** `manusense-gui/`, branch `serena`, not merged.
+
+Status is **Resolved**, **Open**, or **Needs decision** (an owner has to choose).
+
+## Shop profile
+
+| # | Status | Conflict | Now |
+| --- | --- | --- | --- |
+| C-01 | Resolved | **Three profile formats.** The validator has `shop_profile/1` (YAML, schema). The cost model had its own JSON with a `units` block. The GUI has a Python dict. | The cost model now uses `shop_profile/1`. Its keys were added to the schema as an optional `costing` block, and it reuses `tools` and `materials`. The default is `shops/fabricad.yaml`. The GUI is still separate (C-02) |
+| C-02 | Open | **The GUI's shop dict** (`backend/shop.py`) has keys found in neither the schema nor the cost model: `machine`, `axes`, `material` (one per shop), `min_wall_mm`, `min_drill_mm`, `max_drill_depth_ratio`, `rate_usd_hr`, `setup_usd`, and `tools` as `[id, type, Ø, reach]` rows. Limits like `min_wall_mm` are thresholds, which D-33 keeps out of profiles (they belong in override files) | Mapping in [`frontend-requests.md`](frontend-requests.md) §3 |
+| C-03 | Resolved | **Units convention.** The validator puts units in key names (`diameter_mm`). The cost model had unsuffixed keys plus a `units` block | Suffixes everywhere (`setup_min`, `machine_rate_per_h`). The `units` block is gone |
+| C-04 | Resolved | **Location.** `docs/validator.md` names `shops/*.yaml`, but only `validator/fixtures/examples/shop_profile.shop_a.yaml` existed. The cost model had `shop-profiles/` | `shops/` at the repo root |
+| C-05 | Open | **Schema strictness.** `additionalProperties: false` means any new consumer must edit `validator/schemas/shop_profile.schema.json`, which the validator owns | Accepted for now: one schema, owners coordinate edits. `costing` is recorded as D-57 in [`decisions.md`](decisions.md) |
+| C-06 | Open | **Hourly rate.** The GUI has one `rate_usd_hr` plus a fixed `setup_usd`. The cost model has labour and machine rates per process, and setup as minutes | Mapping in [`frontend-requests.md`](frontend-requests.md) §3 |
+| C-07 | Needs decision | **Machines vs. processes.** Validator machines are mills (`3-axis`, `3+2-axis`, `5-axis`). FabriCAD and the cost model price drilling as a separate step on its own machine, with its own clamps. The schema has no drill press, so `shops/fabricad.yaml` lists only a stand-in mill | Decide whether `machines[]` gets a process or type (drill press, lathe), or whether drilling stays a costing-only notion |
+
+## Materials
+
+| # | Status | Conflict | Now |
+| --- | --- | --- | --- |
+| C-08 | Resolved | **Material identity.** The validator matches materials by profile `name` and `tags`. The cost model used fixed classes (`steel`, `aluminium`). FabriCAD uses German names. The GUI uses free text (`Aluminum 6061`) | The cost model takes a profile material name, or an alias matched by tag (`steel` → `mild_steel`, `aluminium` → `aluminum`) |
+| C-09 | Open | **Spelling.** Validator tags use `aluminum`; the cost model and FabriCAD say `aluminium`. Both are accepted as aliases, but tags must be `aluminum` | Keep tags in the validator's spelling |
+| C-10 | Open | **The trained model knows two materials** (FabriCAD's steel and aluminium). Any other profile material can be priced by the rule estimator, if it has removal rates, but not by the trained model | Needs training data in other materials |
+
+## Geometry and features
+
+| # | Status | Conflict | Now |
+| --- | --- | --- | --- |
+| C-11 | Open | **Direction strings.** The validator and schema use `+X`…`-Z` (upper case). The cost model outputs `+x`…`-z` (`vocab.DIRECTIONS`, `estimate.py`), plus `other` | Unchanged. Normalise before comparing |
+| C-12 | Open | **Setups vs. clamps.** Validator `machines[].setups` are allowed directions, and its rule A-02 counts the setups a part needs. The cost model's `clamps` are counted per process (milling and drilling separately) by FabriCAD's rule, which can give two features from the same side separate clamps. The GUI shows `summary.setups` | Different quantities under similar names. Label the UI field with whichever one it shows |
+| C-13 | Open | **Two hole recognisers.** `validator/src/cnc_dfm/geometry/holes.py` and `pockets.py`, and `estimate.py:_holes` plus the removed-volume split (cost model), find holes and pockets independently, so they can disagree on the same part | Candidate for sharing once both are stable |
+| C-14 | Open | **Feature vocabularies.** The validator uses the ruleset's 46 feature terms as `selectors`. The cost model uses FabriCAD's 17 types (`vocab.py`) | No mapping yet |
+| C-15 | Open | **Face references.** The GUI's issues carry `face_ids` (indices in `Shape.Faces()` order). The validator locates issues by feature IDs and locators. The cost model's trained route returns `face_ids` in the same order as the GUI | Validator locators carry `point_mm`, an optional `direction` and an optional `selector`, never face indices. The GUI's adapter maps each one to the nearest B-rep face by geometric fingerprint |
+| C-16 | Open | **Threads.** The validator reads threads from `critical_features[].thread` and the profile's `thread_series`. The cost model takes `--threads` (sizes). The GUI collects none | One source of thread sizes per part would serve both |
+
+## Model input
+
+| # | Status | Conflict | Now |
+| --- | --- | --- | --- |
+| C-17 | Resolved | **Script variable.** The GUI reads `part` or `result`; conversion output assigns `result`; the cost model read only `result` | The cost model reads `result`, then `part` |
+| C-18 | Open | **The validator needs `model.entrypoint`** in its request, naming the variable or function explicitly. GUI and cost-model scripts have no entrypoint field | Pass `entrypoint: result` (or `part`) when the GUI builds a validation request |
+
+## Outputs and the GUI
+
+| # | Status | Conflict | Now |
+| --- | --- | --- | --- |
+| C-19 | Open | **Issue JSON.** The GUI is built for an "issue report" (`check`, `severity` `high`/`medium`, `face_ids`, `suggested_fix.param` / `new_value` / `cost_impact_usd`). The validator writes `report.json` and `brief.json` with severities `blocking`/`major`/`minor`, rule IDs and locators | An adapter in the GUI's `app/api.py`; the validator's schemas are the source of truth |
+| C-20 | Open | **Quantity.** The GUI spreads setup cost over `quantity`. The validator has `production_volume`. The cost model prices one piece with setup included | See [`frontend-requests.md`](frontend-requests.md) §2 |
+| C-21 | Open | **Currency.** The GUI is USD-only. The cost model prices in the profile currency and adds USD at a hand-set `usd_rate` | The GUI should read `total_cost_usd` |
+
+## Environment and layout
+
+| # | Status | Conflict | Now |
+| --- | --- | --- | --- |
+| C-22 | Open | **CadQuery pin.** Root `requirements.txt`, `validator/pyproject.toml` and the cost model's Modal images pin `cadquery==2.5.2`. The GUI's `requirements.txt` says `cadquery>=2.4` | Pin the GUI to 2.5.2 |
+| C-23 | Open | **Packaging.** The validator is an installable package (`pip install -e "validator[dev]"`). The cost model is a script folder (`cost-model/`; the hyphen rules out importing it as a package) that now imports `cnc_dfm.contracts`, falling back to `validator/src/` on the path when the package isn't installed | Works. A `cost_model` package would be cleaner |
+| C-24 | Open | **Dependencies.** `jsonschema` and `pyyaml` are in `validator/pyproject.toml` but not in root `requirements.txt`. The cost model needs them now | Install with `pip install -e "validator[dev]"` (README setup) |
+| C-26 | Open | **Validator moved on this branch only.** `cxu-sable` has the validator in `validator/` (D-58); branch `validator` still has it at the root. Commits made there since the merge need merging with rename detection (`git merge` handles plain moves) | Tell the validator's owner before they continue on `validator` |
+| C-25 | Open | **Branches.** The GUI (`serena`) isn't merged with anything. The validator is merged into `cxu-sable`, but neither is on `main` | The GUI's owner is integrating `cxu-sable` on a test branch, `serena-integration`. Merge order to decide |

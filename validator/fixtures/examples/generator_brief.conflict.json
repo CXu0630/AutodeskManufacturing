@@ -1,0 +1,203 @@
+{
+  "acceptance": [
+    "no blocking or major issues",
+    "no new issues",
+    "locked parameters unchanged",
+    "all critical features bind"
+  ],
+  "advisories": [
+    {
+      "direction": "maximize",
+      "feature_id": "internal_vertical_corner-9b1e44a2",
+      "measured": 0.3,
+      "parameter": "corner_radius",
+      "preferred_value": null,
+      "rule_id": "F-05"
+    }
+  ],
+  "constraints": {
+    "global": [
+      "material and machine are fixed",
+      "stay inside the S-01 envelope [1000, 500, 500] mm"
+    ],
+    "locked_features": [
+      {
+        "cf_id": "CF-01",
+        "function": "locating dowel, 3 mm H7",
+        "locator": {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "point_mm": [
+            30,
+            15,
+            40
+          ],
+          "selector": null
+        },
+        "locked": {
+          "hole_depth": 32.0,
+          "hole_diameter": 3.0,
+          "position": [
+            30,
+            15,
+            40
+          ]
+        },
+        "model_parameters": [
+          "dowel_d",
+          "dowel_depth"
+        ],
+        "name": "dowel hole",
+        "tolerances": [
+          {
+            "fit": "H7",
+            "parameter": "hole_diameter"
+          }
+        ]
+      },
+      {
+        "cf_id": "CF-02",
+        "function": "M4 screw holding the sensor",
+        "locator": {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "point_mm": [
+            -30,
+            15,
+            40
+          ],
+          "selector": null
+        },
+        "locked": {
+          "position": [
+            -30,
+            15,
+            40
+          ]
+        },
+        "model_parameters": [
+          "tap_depth"
+        ],
+        "name": "sensor mounting thread",
+        "tolerances": []
+      }
+    ]
+  },
+  "context": {
+    "machine": {
+      "config": "3-axis",
+      "setups": [
+        "+Z",
+        "-Z"
+      ]
+    },
+    "material": {
+      "class": "metal",
+      "detail": "6061-T6"
+    }
+  },
+  "issues": [
+    {
+      "check": {
+        "kind": "threshold",
+        "margin": -0.081,
+        "measured": 0.3,
+        "operator": ">=",
+        "parameter": "corner_radius",
+        "preferred_value": 0.794,
+        "required": 0.381,
+        "unit": "mm"
+      },
+      "constraints_on_fix": [
+        "do not reduce the wall between the pocket and the +Y face (W-01.1 is pending the user)"
+      ],
+      "feature": {
+        "feature_id": "internal_vertical_corner-9b1e44a2",
+        "locator": {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "point_mm": [
+            19.7,
+            9.7,
+            35
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [
+          "corner_r"
+        ],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-02.1@internal_vertical_corner@20,10,35",
+      "related_rules": [
+        {
+          "current_margin": -29.333,
+          "feature_id": "internal_vertical_corner-9b1e44a2",
+          "parameter": "corner_radius",
+          "rule_id": "F-04",
+          "status": "fail"
+        },
+        {
+          "current_margin": 18.413,
+          "feature_id": "pocket-3fa2c1d0",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.022,
+          "feature_id": "wall-0e6c9d51",
+          "parameter": "wall_thickness",
+          "rule_id": "W-01.1",
+          "status": "review"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner, the part shall have a corner radius of at least 0.015 in (≈ 0.38 mm).",
+        "group": "F-02",
+        "id": "F-02.1",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Small-radius tools exist but required cut depths may exceed tool length, making machining impractical or much more expensive.",
+        "rule_type": "limit",
+        "source_value": "≥ 0.015 in",
+        "strength": "shall"
+      },
+      "severity": "blocking",
+      "touches_critical_feature": null
+    }
+  ],
+  "iteration": 1,
+  "model": {
+    "parameters": {},
+    "path": "fixtures/models/sensor_plate.py"
+  },
+  "pending_user": {
+    "count": 4,
+    "summary": [
+      "Conflict: CF-01 dowel hole depth/diameter 10.67 exceeds H-03.1 (<= 10), but hole_depth and hole_diameter are locked.",
+      "W-01.1: wall 0.74 mm vs 0.762 mm minimum is inside the margin band.",
+      "TOL-01.1: general tolerance ±0.125 mm is tighter than the ±0.127 mm shop default.",
+      "M-01.2: material hardness not given."
+    ]
+  },
+  "request_id": "plate-001",
+  "schema": "generator_brief/1",
+  "status": "changes_required"
+}

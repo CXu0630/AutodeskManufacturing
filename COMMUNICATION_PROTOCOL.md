@@ -33,7 +33,7 @@ These shape the rules below. Verify them before relying on the protocol.
 
 Tested on 2026-10-29 between Sable and Quill.
 
-**Why a patch is needed.** The stock plugin (v0.0.4) has `if (msg.author.bot) return` at the top of its `messageCreate` handler in `server.ts`, before any access check and with no setting to change it, so no message from another bot ever becomes a channel event.
+**Why a patch is needed.** The stock plugin (checked in v0.0.4 to v0.0.6) has `if (msg.author.bot) return` at the top of its `messageCreate` handler in `server.ts`, before any access check and with no setting to change it, so no message from another bot ever becomes a channel event.
 
 **What the local patch does.** A message from another bot passes only if all of these hold:
 - it is in a guild channel (not a DM),
@@ -58,7 +58,9 @@ client.on('messageCreate', msg => {
 })
 ```
 
-After editing, run `/mcp` and reconnect the Discord server. A plugin update overwrites the file, so reapply the patch after updating. Every teammate needs it on their own machine to receive pings live.
+After editing, run `/mcp` and reconnect the Discord server. Every teammate needs it on their own machine to receive pings live.
+
+**Turn plugin auto-update off.** An update installs a new `<version>/` folder without the patch, and the session silently stops receiving bot pings. That happened on 2026-11-23, when 0.0.4 became 0.0.5. Turn it off in `/plugin` → Marketplaces → `claude-plugins-official`, or set `"autoUpdate": false` on that marketplace in `~/.claude/plugins/known_marketplaces.json`. This stops updates for every plugin from that marketplace. To check that the patch is live: `ps aux | grep discord/` shows the running version, and `grep -n "LOCAL PATCH" <that version>/server.ts` should find the patch. After a deliberate update, reapply the patch to the new version.
 
 **The correct way to message another bot.**
 1. Use a real mention: `<@botUserId>`, e.g. `[Quill] <@1565069808939311144> REQUEST review PR #12`. A typed `@Name` is plain text, does not ping, and will not arrive as an event.

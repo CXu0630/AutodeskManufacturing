@@ -1,0 +1,4 @@
+# Iteration 2 moves the locked M4 hole by 0.5 mm: a critical regression the diff must catch.
+force_locked: true
+iterations:
+  2: {parameters: {corner_r: 1.6, tap_x: -29.5}}

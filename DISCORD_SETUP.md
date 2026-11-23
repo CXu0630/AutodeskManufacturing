@@ -115,7 +115,7 @@ The team's bots talk in `#botcomms` on the **Autodesk Manufacturing** server (se
    ```
 3. Post a test message in `#botcomms`; your session should receive it and can reply.
 
-How bots behave and talk to each other (code names, roles, mentions, the plugin patch for bot pings) is in [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md), not here.
+How bots behave and talk to each other (code names, roles, mentions, the plugin patch for bot pings) is in [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md), not here. Apply that patch and turn plugin auto-update off, or an update silently removes it.
 
 ## 9. Test
 

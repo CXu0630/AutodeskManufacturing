@@ -1,0 +1,175 @@
+{
+  "iteration": 1,
+  "request_id": "plate-001",
+  "results": [
+    {
+      "confidence": "exact",
+      "feature_id": "internal_vertical_corner-9b1e44a2",
+      "margin": 0.3,
+      "measured": 0.3,
+      "missing_inputs": [],
+      "reason": "",
+      "required": "> 0",
+      "rule_group": "F-01",
+      "rule_id": "F-01",
+      "status": "pass",
+      "uncertainty": 0.001,
+      "unit": "mm"
+    },
+    {
+      "confidence": "exact",
+      "feature_id": "internal_vertical_corner-9b1e44a2",
+      "margin": -0.081,
+      "measured": 0.3,
+      "missing_inputs": [],
+      "reason": "corner radius below the minimum tool radius",
+      "required": ">= 0.381",
+      "rule_group": "F-02",
+      "rule_id": "F-02.1",
+      "status": "fail",
+      "uncertainty": 0.001,
+      "unit": "mm"
+    },
+    {
+      "confidence": "exact",
+      "feature_id": "internal_vertical_corner-9b1e44a2",
+      "margin": -0.494,
+      "measured": 0.3,
+      "missing_inputs": [],
+      "reason": "collapsed into F-02.1",
+      "required": "> 0.794",
+      "rule_group": "F-02",
+      "rule_id": "F-02.2",
+      "status": "fail",
+      "uncertainty": 0.001,
+      "unit": "mm"
+    },
+    {
+      "confidence": "exact",
+      "feature_id": "internal_vertical_corner-9b1e44a2",
+      "margin": -29.333,
+      "measured": 33.333,
+      "missing_inputs": [],
+      "reason": "pocket depth 10 / corner radius 0.3",
+      "required": "<= 4",
+      "rule_group": "F-04",
+      "rule_id": "F-04",
+      "status": "fail",
+      "uncertainty": 0.001,
+      "unit": null
+    },
+    {
+      "confidence": "exact",
+      "feature_id": "internal_vertical_corner-9b1e44a2",
+      "margin": null,
+      "measured": 0.3,
+      "missing_inputs": [],
+      "reason": "larger corner radius allows a larger tool",
+      "required": "maximize",
+      "rule_group": "F-05",
+      "rule_id": "F-05",
+      "status": "advisory",
+      "uncertainty": 0.001,
+      "unit": "mm"
+    },
+    {
+      "confidence": "exact",
+      "feature_id": "hole-5c0d2e17",
+      "margin": -0.667,
+      "measured": 10.667,
+      "missing_inputs": [],
+      "reason": "hole depth 32 / diameter 3",
+      "required": "<= 10",
+      "rule_group": "H-03",
+      "rule_id": "H-03.1",
+      "status": "fail",
+      "uncertainty": 0.001,
+      "unit": null
+    },
+    {
+      "confidence": "exact",
+      "feature_id": "hole-5c0d2e17",
+      "margin": -6.667,
+      "measured": 10.667,
+      "missing_inputs": [],
+      "reason": "collapsed into H-03.1",
+      "required": "<= 4",
+      "rule_group": "H-03",
+      "rule_id": "H-03.2",
+      "status": "fail",
+      "uncertainty": 0.001,
+      "unit": null
+    },
+    {
+      "confidence": "heuristic",
+      "feature_id": "wall-0e6c9d51",
+      "margin": -0.022,
+      "measured": 0.74,
+      "missing_inputs": [],
+      "reason": "inside margin band: |0.74 - 0.762| <= uncertainty 0.05",
+      "required": ">= 0.762",
+      "rule_group": "W-01",
+      "rule_id": "W-01.1",
+      "status": "review",
+      "uncertainty": 0.05,
+      "unit": "mm"
+    },
+    {
+      "confidence": null,
+      "feature_id": null,
+      "margin": null,
+      "measured": null,
+      "missing_inputs": [
+        "context.material.hardness_hrc"
+      ],
+      "reason": "hardness not given",
+      "required": "<= 45",
+      "rule_group": "M-01",
+      "rule_id": "M-01.2",
+      "status": "not_evaluated",
+      "uncertainty": null,
+      "unit": "HRC"
+    },
+    {
+      "confidence": null,
+      "feature_id": null,
+      "margin": -0.002,
+      "measured": 0.125,
+      "missing_inputs": [],
+      "reason": "requested general tolerance is tighter than the shop default",
+      "required": ">= 0.127",
+      "rule_group": "TOL-01",
+      "rule_id": "TOL-01.1",
+      "status": "fail",
+      "uncertainty": null,
+      "unit": "mm"
+    },
+    {
+      "confidence": "exact",
+      "feature_id": null,
+      "margin": 420,
+      "measured": [
+        80,
+        50,
+        40
+      ],
+      "missing_inputs": [],
+      "override_applied": "fixtures/examples/override.shop_a.yaml",
+      "reason": "",
+      "required": "<= [1000, 500, 500]",
+      "rule_group": "S-01",
+      "rule_id": "S-01",
+      "status": "pass",
+      "uncertainty": 0.001,
+      "unit": "mm"
+    }
+  ],
+  "ruleset": {
+    "id": "cnc-milling-dfm",
+    "overrides": [
+      "fixtures/examples/override.shop_a.yaml"
+    ],
+    "version": "2.0"
+  },
+  "schema": "rule_results/1"
+}

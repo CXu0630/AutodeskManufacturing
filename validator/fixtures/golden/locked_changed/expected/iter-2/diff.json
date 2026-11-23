@@ -1,0 +1,50 @@
+{
+  "ambiguities": [],
+  "critical_regressions": [
+    {
+      "cf_id": "CF-02",
+      "current": [
+        -29.5,
+        15.0,
+        40.0
+      ],
+      "kind": "locked_parameter_changed",
+      "parameter": "position",
+      "previous": [
+        -30.0,
+        15.0,
+        40.0
+      ],
+      "tolerance": 0.01
+    }
+  ],
+  "current_iteration": 2,
+  "new": [
+    "F-07@pocket@0,0,30"
+  ],
+  "no_progress": false,
+  "persisting": [
+    "F-03@internal_vertical_corner@-20,-24,35",
+    "F-03@internal_vertical_corner@-20,24,35",
+    "F-03@internal_vertical_corner@20,-24,35",
+    "F-03@internal_vertical_corner@20,24,35",
+    "F-04@internal_vertical_corner@-20,-24,35",
+    "F-04@internal_vertical_corner@-20,24,35",
+    "F-04@internal_vertical_corner@20,-24,35",
+    "F-04@internal_vertical_corner@20,24,35",
+    "H-06.1@pocket@0,0,30",
+    "H-11@CF-01",
+    "H-11@CF-02",
+    "W-01.1@wall@0,-25,35",
+    "W-01.1@wall@0,25,35"
+  ],
+  "previous_iteration": 1,
+  "request_id": "golden-locked_changed",
+  "resolved": [
+    "F-02.1@internal_vertical_corner@-20,-24,35",
+    "F-02.1@internal_vertical_corner@-20,24,35",
+    "F-02.1@internal_vertical_corner@20,-24,35",
+    "F-02.1@internal_vertical_corner@20,24,35"
+  ],
+  "schema": "diff/1"
+}

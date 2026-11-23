@@ -1,0 +1,14 @@
+schema: validation_request/1
+request_id: plate-001
+iteration: 2
+previous_report: runs/plate-001/iter-1/report.json
+model:
+  path: fixtures/models/sensor_plate.py
+  entrypoint: build
+  parameters: {corner_r: 1.0}
+  units: mm
+context:
+  material: {class: metal, detail: 6061-T6}
+  machine: {config: 3-axis, setups: ["+Z", "-Z"]}
+  general_tolerance_mm: 0.125
+critical_features: []

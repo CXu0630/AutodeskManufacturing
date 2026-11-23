@@ -1,0 +1,1852 @@
+{
+  "acceptance": [
+    "no blocking or major issues",
+    "no new issues",
+    "locked parameters unchanged",
+    "all critical features bind"
+  ],
+  "advisories": [
+    {
+      "direction": "maximize",
+      "feature_id": "internal_vertical_corner-0f328e8e",
+      "measured": 0.3,
+      "parameter": "corner_radius",
+      "preferred_value": null,
+      "rule_id": "F-05"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": "internal_vertical_corner-5a8dbeba",
+      "measured": 0.3,
+      "parameter": "corner_radius",
+      "preferred_value": null,
+      "rule_id": "F-05"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": "internal_vertical_corner-95bab67c",
+      "measured": 0.3,
+      "parameter": "corner_radius",
+      "preferred_value": null,
+      "rule_id": "F-05"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": "internal_vertical_corner-9cd810bb",
+      "measured": 0.3,
+      "parameter": "corner_radius",
+      "preferred_value": null,
+      "rule_id": "F-05"
+    },
+    {
+      "direction": "minimize",
+      "feature_id": null,
+      "measured": 1,
+      "parameter": "distinct_corner_radius_count",
+      "preferred_value": 1,
+      "rule_id": "F-06"
+    },
+    {
+      "direction": "minimize",
+      "feature_id": null,
+      "measured": 2,
+      "parameter": "distinct_hole_diameter_count",
+      "preferred_value": null,
+      "rule_id": "H-02"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": "pocket-a578c20f",
+      "measured": 40.0,
+      "parameter": "min_gap_between_features",
+      "preferred_value": null,
+      "rule_id": "P-07.1"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": null,
+      "measured": 0.3,
+      "parameter": "min_concave_radius_or_gap",
+      "preferred_value": null,
+      "rule_id": "P-08"
+    },
+    {
+      "direction": "minimize",
+      "feature_id": "hole-e0e84b8d",
+      "measured": 8,
+      "parameter": "thread_length",
+      "preferred_value": null,
+      "rule_id": "T-01.2"
+    },
+    {
+      "direction": "maximize",
+      "feature_id": "hole-e0e84b8d",
+      "measured": "M4x0.7",
+      "parameter": "thread_size",
+      "preferred_value": null,
+      "rule_id": "T-02.2"
+    },
+    {
+      "direction": "minimize",
+      "feature_id": null,
+      "measured": 1,
+      "parameter": "distinct_thread_size_count",
+      "preferred_value": null,
+      "rule_id": "T-05"
+    },
+    {
+      "direction": "minimize",
+      "feature_id": null,
+      "measured": 2,
+      "parameter": "setup_count",
+      "preferred_value": 1,
+      "rule_id": "A-02"
+    }
+  ],
+  "constraints": {
+    "global": [
+      "material and machine are fixed",
+      "stay inside the machine envelope [1016, 508, 635] mm"
+    ],
+    "locked_features": [
+      {
+        "cf_id": "CF-01",
+        "function": "locating dowel, 3 mm H7",
+        "locator": {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "point_mm": [
+            30,
+            15,
+            40
+          ],
+          "selector": null
+        },
+        "locked": {
+          "hole_depth": 32.0,
+          "hole_diameter": 3.0,
+          "position": [
+            30.0,
+            15.0,
+            40.0
+          ]
+        },
+        "model_parameters": [
+          "dowel_d",
+          "dowel_depth"
+        ],
+        "name": "dowel hole",
+        "tolerances": [
+          {
+            "fit": "H7",
+            "parameter": "hole_diameter"
+          }
+        ]
+      },
+      {
+        "cf_id": "CF-02",
+        "function": "M4 screw holding the sensor",
+        "locator": {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "point_mm": [
+            -30,
+            15,
+            40
+          ],
+          "selector": null
+        },
+        "locked": {
+          "position": [
+            -30.0,
+            15.0,
+            40.0
+          ]
+        },
+        "model_parameters": [
+          "tap_depth",
+          "tap_x"
+        ],
+        "name": "sensor mounting thread",
+        "tolerances": []
+      }
+    ]
+  },
+  "context": {
+    "machine": {
+      "config": "3-axis",
+      "envelope_mm": [
+        1016,
+        508,
+        635
+      ],
+      "kinematics": null,
+      "name": "vf4",
+      "setups": [
+        "+Z",
+        "-Z"
+      ]
+    },
+    "material": {
+      "class": "metal",
+      "detail": "6061-T6",
+      "hardness_hrc": null,
+      "tags": [
+        "aluminum"
+      ]
+    }
+  },
+  "issues": [
+    {
+      "check": {
+        "kind": "threshold",
+        "margin": -0.081,
+        "measured": 0.3,
+        "operator": ">=",
+        "parameter": "corner_radius",
+        "preferred_value": 0.794,
+        "required": 0.381,
+        "unit": "mm"
+      },
+      "constraints_on_fix": [],
+      "feature": {
+        "feature_id": "internal_vertical_corner-0f328e8e",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            -20.0,
+            -24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-02.1@internal_vertical_corner@-20,-24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -1.1,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-03",
+          "status": "fail"
+        },
+        {
+          "current_margin": -29.333,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "pocket_depth",
+          "rule_id": "F-04",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner, the part shall have a corner radius of at least 0.015 in (≈ 0.38 mm).",
+        "group": "F-02",
+        "id": "F-02.1",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Source gives this as the smallest tool radius available; cut depths may exceed tool length, making machining impractical or much more expensive.",
+        "rule_type": "limit",
+        "source_value": "≥ 0.015 in (≈ 0.38 mm)",
+        "strength": "shall"
+      },
+      "severity": "blocking",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "threshold",
+        "margin": -0.081,
+        "measured": 0.3,
+        "operator": ">=",
+        "parameter": "corner_radius",
+        "preferred_value": 0.794,
+        "required": 0.381,
+        "unit": "mm"
+      },
+      "constraints_on_fix": [],
+      "feature": {
+        "feature_id": "internal_vertical_corner-95bab67c",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            -20.0,
+            24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-02.1@internal_vertical_corner@-20,24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -1.1,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-03",
+          "status": "fail"
+        },
+        {
+          "current_margin": -29.333,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "pocket_depth",
+          "rule_id": "F-04",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner, the part shall have a corner radius of at least 0.015 in (≈ 0.38 mm).",
+        "group": "F-02",
+        "id": "F-02.1",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Source gives this as the smallest tool radius available; cut depths may exceed tool length, making machining impractical or much more expensive.",
+        "rule_type": "limit",
+        "source_value": "≥ 0.015 in (≈ 0.38 mm)",
+        "strength": "shall"
+      },
+      "severity": "blocking",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "threshold",
+        "margin": -0.081,
+        "measured": 0.3,
+        "operator": ">=",
+        "parameter": "corner_radius",
+        "preferred_value": 0.794,
+        "required": 0.381,
+        "unit": "mm"
+      },
+      "constraints_on_fix": [],
+      "feature": {
+        "feature_id": "internal_vertical_corner-9cd810bb",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            20.0,
+            -24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-02.1@internal_vertical_corner@20,-24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -1.1,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-03",
+          "status": "fail"
+        },
+        {
+          "current_margin": -29.333,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "pocket_depth",
+          "rule_id": "F-04",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner, the part shall have a corner radius of at least 0.015 in (≈ 0.38 mm).",
+        "group": "F-02",
+        "id": "F-02.1",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Source gives this as the smallest tool radius available; cut depths may exceed tool length, making machining impractical or much more expensive.",
+        "rule_type": "limit",
+        "source_value": "≥ 0.015 in (≈ 0.38 mm)",
+        "strength": "shall"
+      },
+      "severity": "blocking",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "threshold",
+        "margin": -0.081,
+        "measured": 0.3,
+        "operator": ">=",
+        "parameter": "corner_radius",
+        "preferred_value": 0.794,
+        "required": 0.381,
+        "unit": "mm"
+      },
+      "constraints_on_fix": [],
+      "feature": {
+        "feature_id": "internal_vertical_corner-5a8dbeba",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            20.0,
+            24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-02.1@internal_vertical_corner@20,24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -1.1,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-03",
+          "status": "fail"
+        },
+        {
+          "current_margin": -29.333,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "pocket_depth",
+          "rule_id": "F-04",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner, the part shall have a corner radius of at least 0.015 in (≈ 0.38 mm).",
+        "group": "F-02",
+        "id": "F-02.1",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Source gives this as the smallest tool radius available; cut depths may exceed tool length, making machining impractical or much more expensive.",
+        "rule_type": "limit",
+        "source_value": "≥ 0.015 in (≈ 0.38 mm)",
+        "strength": "shall"
+      },
+      "severity": "blocking",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "threshold",
+        "margin": -0.022,
+        "measured": 0.74,
+        "operator": ">=",
+        "parameter": "material_to_wall",
+        "preferred_value": null,
+        "required": 0.762,
+        "unit": "mm"
+      },
+      "constraints_on_fix": [],
+      "feature": {
+        "feature_id": "pocket-a578c20f",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            0.0,
+            0.0,
+            30.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "cavity_depth": 10.0,
+          "cavity_width": 40.0,
+          "feature_depth": 10.0,
+          "gap": 40.0,
+          "material_to_wall": 0.74,
+          "min_concave_radius_or_gap": 0.3,
+          "min_gap_between_features": 40.0,
+          "plane_normal_alignment": "principal_axis",
+          "pocket_depth": 10.0,
+          "width_profile": "straight"
+        },
+        "model_parameters_hint": [],
+        "type": "pocket"
+      },
+      "issue_id": "H-06.1@pocket@0,0,30",
+      "related_rules": [
+        {
+          "current_margin": -0.022,
+          "feature_id": "wall-470186c6",
+          "parameter": "wall_thickness",
+          "rule_id": "W-01.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": -0.022,
+          "feature_id": "wall-a54b18fa",
+          "parameter": "wall_thickness",
+          "rule_id": "W-01.1",
+          "status": "fail"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part is metal and has a hole or pocket next to a wall, the part shall have at least 1/32 in (0.030 in, ≈ 0.76 mm) of material between them.",
+        "group": "H-06",
+        "id": "H-06.1",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Avoids defects.",
+        "rule_type": "limit",
+        "source_value": "≥ 0.030 in (≈ 0.76 mm)",
+        "strength": "shall"
+      },
+      "severity": "blocking",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "threshold",
+        "margin": -0.022,
+        "measured": 0.74,
+        "operator": ">=",
+        "parameter": "wall_thickness",
+        "preferred_value": null,
+        "required": 0.762,
+        "unit": "mm"
+      },
+      "constraints_on_fix": [
+        "do not change wall_height on unsupported_wall-b16c917a: W-02 is pending the user"
+      ],
+      "feature": {
+        "feature_id": "wall-a54b18fa",
+        "locator": {
+          "direction": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "point_mm": [
+            0.0,
+            -24.63,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "wall_height": 10.0,
+          "wall_thickness": 0.74
+        },
+        "model_parameters_hint": [],
+        "type": "wall"
+      },
+      "issue_id": "W-01.1@wall@0,-25,35",
+      "related_rules": [
+        {
+          "current_margin": -0.022,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "material_to_wall",
+          "rule_id": "H-06.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.022,
+          "feature_id": "wall-a54b18fa",
+          "parameter": "wall_thickness",
+          "rule_id": "W-01.3",
+          "status": "fail"
+        },
+        {
+          "current_margin": -3.514,
+          "feature_id": "unsupported_wall-b16c917a",
+          "parameter": "wall_height",
+          "rule_id": "W-02",
+          "status": "review"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part is metal, the part shall have a wall thickness of at least 0.030 in (0.762 mm).",
+        "group": "W-01",
+        "id": "W-01.1",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Thin walls warp, break through, chatter, and are hard to hold to accuracy.",
+        "rule_type": "limit",
+        "source_value": "≥ 0.030 in (0.762 mm)",
+        "strength": "shall"
+      },
+      "severity": "blocking",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "threshold",
+        "margin": -0.022,
+        "measured": 0.74,
+        "operator": ">=",
+        "parameter": "wall_thickness",
+        "preferred_value": null,
+        "required": 0.762,
+        "unit": "mm"
+      },
+      "constraints_on_fix": [
+        "do not change wall_height on unsupported_wall-65047bc7: W-02 is pending the user"
+      ],
+      "feature": {
+        "feature_id": "wall-470186c6",
+        "locator": {
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "point_mm": [
+            0.0,
+            24.63,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "wall_height": 10.0,
+          "wall_thickness": 0.74
+        },
+        "model_parameters_hint": [],
+        "type": "wall"
+      },
+      "issue_id": "W-01.1@wall@0,25,35",
+      "related_rules": [
+        {
+          "current_margin": -0.022,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "material_to_wall",
+          "rule_id": "H-06.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.022,
+          "feature_id": "wall-470186c6",
+          "parameter": "wall_thickness",
+          "rule_id": "W-01.3",
+          "status": "fail"
+        },
+        {
+          "current_margin": -3.514,
+          "feature_id": "unsupported_wall-65047bc7",
+          "parameter": "wall_height",
+          "rule_id": "W-02",
+          "status": "review"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part is metal, the part shall have a wall thickness of at least 0.030 in (0.762 mm).",
+        "group": "W-01",
+        "id": "W-01.1",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Thin walls warp, break through, chatter, and are hard to hold to accuracy.",
+        "rule_type": "limit",
+        "source_value": "≥ 0.030 in (0.762 mm)",
+        "strength": "shall"
+      },
+      "severity": "blocking",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "enum_value",
+        "margin": null,
+        "measured": "flat",
+        "operator": null,
+        "parameter": "bottom_geometry",
+        "preferred_value": null,
+        "required": "conical_standard_drill_point",
+        "unit": null
+      },
+      "constraints_on_fix": [
+        "keep hole_depth, hole_diameter, position of CF-01 dowel hole unchanged"
+      ],
+      "feature": {
+        "feature_id": "hole-376e0815",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            30.0,
+            15.0,
+            40.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "axis_to_entry_exit_normal_angle": 0.0,
+          "bottom_geometry": "flat",
+          "entry_face_type": "planar",
+          "hole_depth": 32.0,
+          "hole_diameter": 3.0,
+          "hole_type": "blind",
+          "material_to_wall": 8.5,
+          "plane_normal_alignment": "principal_axis"
+        },
+        "model_parameters_hint": [
+          "dowel_d",
+          "dowel_depth"
+        ],
+        "type": "hole"
+      },
+      "issue_id": "H-11@CF-01",
+      "related_rules": [],
+      "rule": {
+        "ears_text": "Where the part has a blind drilled hole, the part should have a conical bottom at a standard drill-point angle.",
+        "group": "H-11",
+        "id": "H-11",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Standard tools can be used; flat bottoms cause problems in later operations such as reaming.",
+        "rule_type": "cost",
+        "source_value": "Conical, standard drill angle",
+        "strength": "should"
+      },
+      "severity": "major",
+      "touches_critical_feature": "CF-01"
+    },
+    {
+      "check": {
+        "kind": "enum_value",
+        "margin": null,
+        "measured": "flat",
+        "operator": null,
+        "parameter": "bottom_geometry",
+        "preferred_value": null,
+        "required": "conical_standard_drill_point",
+        "unit": null
+      },
+      "constraints_on_fix": [
+        "keep position of CF-02 sensor mounting thread unchanged"
+      ],
+      "feature": {
+        "feature_id": "hole-e0e84b8d",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            -30.0,
+            15.0,
+            40.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "axis_to_entry_exit_normal_angle": 0.0,
+          "bottom_geometry": "flat",
+          "entry_face_type": "planar",
+          "hole_depth": 12.0,
+          "hole_diameter": 3.3,
+          "hole_type": "blind",
+          "material_to_wall": 8.35,
+          "plane_normal_alignment": "principal_axis"
+        },
+        "model_parameters_hint": [
+          "tap_depth",
+          "tap_x"
+        ],
+        "type": "hole"
+      },
+      "issue_id": "H-11@CF-02",
+      "related_rules": [],
+      "rule": {
+        "ears_text": "Where the part has a blind drilled hole, the part should have a conical bottom at a standard drill-point angle.",
+        "group": "H-11",
+        "id": "H-11",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Standard tools can be used; flat bottoms cause problems in later operations such as reaming.",
+        "rule_type": "cost",
+        "source_value": "Conical, standard drill angle",
+        "strength": "should"
+      },
+      "severity": "major",
+      "touches_critical_feature": "CF-02"
+    },
+    {
+      "check": {
+        "kind": "ratio",
+        "margin": -1.1,
+        "measured": 0.2,
+        "operator": "==",
+        "parameter": "corner_radius / nearest_standard_tool_radius",
+        "preferred_value": null,
+        "required": 1.3,
+        "unit": null
+      },
+      "constraints_on_fix": [],
+      "feature": {
+        "feature_id": "internal_vertical_corner-0f328e8e",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            -20.0,
+            -24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-03@internal_vertical_corner@-20,-24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.081,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -29.333,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "pocket_depth",
+          "rule_id": "F-04",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner, the part should have a corner radius of 1.3 × the radius of the closest standard tool.",
+        "group": "F-03",
+        "id": "F-03",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "When tool and corner radii match, the tool lacks clearance, forcing abrupt stops and pivots that reduce efficiency and cause chatter.",
+        "rule_type": "cost",
+        "source_value": "= 1.3; not equal to a standard tool radius",
+        "strength": "should"
+      },
+      "severity": "minor",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "ratio",
+        "margin": -1.1,
+        "measured": 0.2,
+        "operator": "==",
+        "parameter": "corner_radius / nearest_standard_tool_radius",
+        "preferred_value": null,
+        "required": 1.3,
+        "unit": null
+      },
+      "constraints_on_fix": [],
+      "feature": {
+        "feature_id": "internal_vertical_corner-95bab67c",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            -20.0,
+            24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-03@internal_vertical_corner@-20,24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.081,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -29.333,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "pocket_depth",
+          "rule_id": "F-04",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner, the part should have a corner radius of 1.3 × the radius of the closest standard tool.",
+        "group": "F-03",
+        "id": "F-03",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "When tool and corner radii match, the tool lacks clearance, forcing abrupt stops and pivots that reduce efficiency and cause chatter.",
+        "rule_type": "cost",
+        "source_value": "= 1.3; not equal to a standard tool radius",
+        "strength": "should"
+      },
+      "severity": "minor",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "ratio",
+        "margin": -1.1,
+        "measured": 0.2,
+        "operator": "==",
+        "parameter": "corner_radius / nearest_standard_tool_radius",
+        "preferred_value": null,
+        "required": 1.3,
+        "unit": null
+      },
+      "constraints_on_fix": [],
+      "feature": {
+        "feature_id": "internal_vertical_corner-9cd810bb",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            20.0,
+            -24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-03@internal_vertical_corner@20,-24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.081,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -29.333,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "pocket_depth",
+          "rule_id": "F-04",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner, the part should have a corner radius of 1.3 × the radius of the closest standard tool.",
+        "group": "F-03",
+        "id": "F-03",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "When tool and corner radii match, the tool lacks clearance, forcing abrupt stops and pivots that reduce efficiency and cause chatter.",
+        "rule_type": "cost",
+        "source_value": "= 1.3; not equal to a standard tool radius",
+        "strength": "should"
+      },
+      "severity": "minor",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "ratio",
+        "margin": -1.1,
+        "measured": 0.2,
+        "operator": "==",
+        "parameter": "corner_radius / nearest_standard_tool_radius",
+        "preferred_value": null,
+        "required": 1.3,
+        "unit": null
+      },
+      "constraints_on_fix": [],
+      "feature": {
+        "feature_id": "internal_vertical_corner-5a8dbeba",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            20.0,
+            24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-03@internal_vertical_corner@20,24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.081,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -29.333,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "pocket_depth",
+          "rule_id": "F-04",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner, the part should have a corner radius of 1.3 × the radius of the closest standard tool.",
+        "group": "F-03",
+        "id": "F-03",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "When tool and corner radii match, the tool lacks clearance, forcing abrupt stops and pivots that reduce efficiency and cause chatter.",
+        "rule_type": "cost",
+        "source_value": "= 1.3; not equal to a standard tool radius",
+        "strength": "should"
+      },
+      "severity": "minor",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "ratio",
+        "margin": -29.333,
+        "measured": 33.333,
+        "operator": "<=",
+        "parameter": "pocket_depth / corner_radius",
+        "preferred_value": null,
+        "required": 4,
+        "unit": null
+      },
+      "constraints_on_fix": [
+        "do not change wall_height on unsupported_wall-b16c917a: W-02 is pending the user"
+      ],
+      "feature": {
+        "feature_id": "internal_vertical_corner-0f328e8e",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            -20.0,
+            -24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-04@internal_vertical_corner@-20,-24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.081,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -1.1,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-03",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-0f328e8e",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 5.75,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "cavity_depth",
+          "rule_id": "P-01.1",
+          "status": "pass"
+        },
+        {
+          "current_margin": 3.75,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "cavity_depth",
+          "rule_id": "P-01.2",
+          "status": "pass"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        },
+        {
+          "current_margin": -3.514,
+          "feature_id": "unsupported_wall-b16c917a",
+          "parameter": "wall_height",
+          "rule_id": "W-02",
+          "status": "review"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner in a pocket, the part should have a pocket depth no greater than 4 × that corner radius.",
+        "group": "F-04",
+        "id": "F-04",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Larger radii allow bigger tools that remove more material per cut.",
+        "rule_type": "cost",
+        "source_value": "≤ 4",
+        "strength": "should"
+      },
+      "severity": "minor",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "ratio",
+        "margin": -29.333,
+        "measured": 33.333,
+        "operator": "<=",
+        "parameter": "pocket_depth / corner_radius",
+        "preferred_value": null,
+        "required": 4,
+        "unit": null
+      },
+      "constraints_on_fix": [
+        "do not change wall_height on unsupported_wall-65047bc7: W-02 is pending the user"
+      ],
+      "feature": {
+        "feature_id": "internal_vertical_corner-95bab67c",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            -20.0,
+            24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-04@internal_vertical_corner@-20,24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.081,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -1.1,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-03",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-95bab67c",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 5.75,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "cavity_depth",
+          "rule_id": "P-01.1",
+          "status": "pass"
+        },
+        {
+          "current_margin": 3.75,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "cavity_depth",
+          "rule_id": "P-01.2",
+          "status": "pass"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        },
+        {
+          "current_margin": -3.514,
+          "feature_id": "unsupported_wall-65047bc7",
+          "parameter": "wall_height",
+          "rule_id": "W-02",
+          "status": "review"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner in a pocket, the part should have a pocket depth no greater than 4 × that corner radius.",
+        "group": "F-04",
+        "id": "F-04",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Larger radii allow bigger tools that remove more material per cut.",
+        "rule_type": "cost",
+        "source_value": "≤ 4",
+        "strength": "should"
+      },
+      "severity": "minor",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "ratio",
+        "margin": -29.333,
+        "measured": 33.333,
+        "operator": "<=",
+        "parameter": "pocket_depth / corner_radius",
+        "preferred_value": null,
+        "required": 4,
+        "unit": null
+      },
+      "constraints_on_fix": [
+        "do not change wall_height on unsupported_wall-b16c917a: W-02 is pending the user"
+      ],
+      "feature": {
+        "feature_id": "internal_vertical_corner-9cd810bb",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            20.0,
+            -24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-04@internal_vertical_corner@20,-24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.081,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -1.1,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-03",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-9cd810bb",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 5.75,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "cavity_depth",
+          "rule_id": "P-01.1",
+          "status": "pass"
+        },
+        {
+          "current_margin": 3.75,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "cavity_depth",
+          "rule_id": "P-01.2",
+          "status": "pass"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        },
+        {
+          "current_margin": -3.514,
+          "feature_id": "unsupported_wall-b16c917a",
+          "parameter": "wall_height",
+          "rule_id": "W-02",
+          "status": "review"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner in a pocket, the part should have a pocket depth no greater than 4 × that corner radius.",
+        "group": "F-04",
+        "id": "F-04",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Larger radii allow bigger tools that remove more material per cut.",
+        "rule_type": "cost",
+        "source_value": "≤ 4",
+        "strength": "should"
+      },
+      "severity": "minor",
+      "touches_critical_feature": null
+    },
+    {
+      "check": {
+        "kind": "ratio",
+        "margin": -29.333,
+        "measured": 33.333,
+        "operator": "<=",
+        "parameter": "pocket_depth / corner_radius",
+        "preferred_value": null,
+        "required": 4,
+        "unit": null
+      },
+      "constraints_on_fix": [
+        "do not change wall_height on unsupported_wall-65047bc7: W-02 is pending the user"
+      ],
+      "feature": {
+        "feature_id": "internal_vertical_corner-5a8dbeba",
+        "locator": {
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "point_mm": [
+            20.0,
+            24.26,
+            35.0
+          ],
+          "selector": null
+        },
+        "measured_parameters": {
+          "corner_radius": 0.3,
+          "pocket_depth": 10.0
+        },
+        "model_parameters_hint": [],
+        "type": "internal_vertical_corner"
+      },
+      "issue_id": "F-04@internal_vertical_corner@20,24,35",
+      "related_rules": [
+        {
+          "current_margin": 0.3,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-01",
+          "status": "pass"
+        },
+        {
+          "current_margin": -0.081,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.1",
+          "status": "fail"
+        },
+        {
+          "current_margin": -0.494,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-02.2",
+          "status": "fail"
+        },
+        {
+          "current_margin": -1.1,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-03",
+          "status": "fail"
+        },
+        {
+          "current_margin": null,
+          "feature_id": "internal_vertical_corner-5a8dbeba",
+          "parameter": "corner_radius",
+          "rule_id": "F-05",
+          "status": "advisory"
+        },
+        {
+          "current_margin": 5.75,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "cavity_depth",
+          "rule_id": "P-01.1",
+          "status": "pass"
+        },
+        {
+          "current_margin": 3.75,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "cavity_depth",
+          "rule_id": "P-01.2",
+          "status": "pass"
+        },
+        {
+          "current_margin": 38.413,
+          "feature_id": "pocket-a578c20f",
+          "parameter": "gap",
+          "rule_id": "P-07.3",
+          "status": "pass"
+        },
+        {
+          "current_margin": -3.514,
+          "feature_id": "unsupported_wall-65047bc7",
+          "parameter": "wall_height",
+          "rule_id": "W-02",
+          "status": "review"
+        }
+      ],
+      "rule": {
+        "ears_text": "Where the part has an internal vertical corner in a pocket, the part should have a pocket depth no greater than 4 × that corner radius.",
+        "group": "F-04",
+        "id": "F-04",
+        "provenance": {
+          "assumption": false,
+          "override": null,
+          "tier": 1
+        },
+        "rationale": "Larger radii allow bigger tools that remove more material per cut.",
+        "rule_type": "cost",
+        "source_value": "≤ 4",
+        "strength": "should"
+      },
+      "severity": "minor",
+      "touches_critical_feature": null
+    }
+  ],
+  "iteration": 1,
+  "model": {
+    "parameters": {},
+    "path": "fixtures/models/sensor_plate.py"
+  },
+  "pending_user": {
+    "count": 16,
+    "summary": [
+      "Review: E-02: review-only (which edges must stay sharp is design intent); no data field for callout sharp_edge_callout",
+      "Review: E-03: review-only (every fillet is tangent; whether a tangent blend is required is intent); presence of tangent_blend_to_milled_face is unknown (no recognizer)",
+      "Review: E-04: review-only (no measurable definition of burr relief space); presence of burr_relief is unknown (no recognizer)",
+      "Conflict: CF-01 dowel hole: H-03.1 fails (hole_depth / hole_diameter 10.667 is not <= 10), but hole_depth, hole_diameter are locked.",
+      "Missing input: H-08: can this blind hole be through? (set context.inputs.through_hole_allowed)",
+      "Missing input: H-09: functional depth not given (set critical_features[].required_depth_mm)",
+      "Review: P-03: no recognizer for cavity_for_square_mating_part; review-only (corner-relief (dog-bone) recognition is unreliable)",
+      "Review: W-02: low-confidence geometry; script says fail. wall_height / wall_thickness 13.514 is not <= 10",
+      "Review: W-02: low-confidence geometry; script says fail. wall_height / wall_thickness 13.514 is not <= 10",
+      "Review: W-03: review-only (manual: rigidity under clamping and cutting forces); Assess rigidity under clamping and cutting forces (thin walls, thin webs, deep pockets, deep holes).",
+      "Review: T-07.2: review-only (an extra solid may or may not be a modelled insert); script says pass.",
+      "Review: A-07: review-only ('large' mounting surface is undefined); script says pass.",
+      "Missing input: A-10: production volume not given (set context.production_volume)",
+      "Drawing: TOL-01.1: general tolerance ±0.125 mm is tighter than the ±0.127 mm default",
+      "Drawing: TOL-04: tolerance_plus_minus 0.125 is not >= 0.127",
+      "Review: M-01.1: review-only (manual: material machinability); Select a material with high machinability unless hardened or difficult-to-machine properties are essential."
+    ]
+  },
+  "request_id": "golden-locked_changed",
+  "schema": "generator_brief/1",
+  "status": "changes_required"
+}

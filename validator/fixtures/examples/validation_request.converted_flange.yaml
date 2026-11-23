@@ -1,0 +1,13 @@
+schema: validation_request/1
+request_id: flange-cadena
+iteration: 1
+previous_report: null
+model:
+  path: cadena-cadquery-conversion/examples/04_flange/cadquery_mm.py
+  entrypoint: result
+  conversion_report: cadena-cadquery-conversion/examples/04_flange/report.json
+  units: mm
+context:
+  material: {class: metal}
+  machine: {config: 5-axis, kinematics: {tilt_deg: [-110, 110]}}
+critical_features: []

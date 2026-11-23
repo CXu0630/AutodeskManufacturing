@@ -1,0 +1,3 @@
+# Iteration 2 widens the pocket corners: fixes F-02.1 but lets F-07 apply, and it fails (a fix that creates a new issue).
+iterations:
+  2: {parameters: {corner_r: 1.6}}
