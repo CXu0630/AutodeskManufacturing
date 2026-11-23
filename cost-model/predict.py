@@ -27,6 +27,7 @@ from pathlib import Path
 
 import cadquery as cq
 
+from approach import bbox
 from estimate import estimate
 from pricing import DEFAULT_SHOP, load_shop, model_material, resolve_material, step_price
 
@@ -59,7 +60,7 @@ def load_part(path: Path, timeout: int = 60) -> cq.Shape:
 def box_stock(part: cq.Shape, spec: str) -> cq.Shape:
     """'LxWxH' in mm, centred on the part's bounding box."""
     l, w, h = (float(x) for x in spec.split("x"))
-    c = part.BoundingBox().center
+    c = bbox(part).center
     return cq.Solid.makeBox(l, w, h, cq.Vector(c.x - l / 2, c.y - w / 2, c.z - h / 2))
 
 

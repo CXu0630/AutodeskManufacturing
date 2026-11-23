@@ -14,13 +14,23 @@ import sys
 from functools import lru_cache
 
 import cadquery as cq
+from OCP.Bnd import Bnd_Box
 from OCP.BRep import BRep_Tool
+from OCP.BRepBndLib import BRepBndLib
 from OCP.GeomAPI import GeomAPI_ProjectPointOnSurf
 
 from fabricad import SUBTRACTIVE, Sample, load_all
 
 TOUCH_TOL = 1e-3   # mm, face point counts as on the current part
 AXIS_TOL = 0.02    # snap a normal to an axis when dot > 1 - tol (within ~11 deg)
+
+
+def bbox(shape: cq.Shape) -> cq.BoundBox:
+    """Exact bounding box from the geometry. cq's BoundingBox() uses any triangulation on the
+    shape, so it grows once the shape has been tessellated (e.g. by a previous estimate)."""
+    b = Bnd_Box()
+    BRepBndLib.AddOptimal_s(shape.wrapped, b, False, False)
+    return cq.BoundBox(b)
 
 
 def stock_shape(s: Sample) -> cq.Shape:
