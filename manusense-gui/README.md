@@ -1,56 +1,78 @@
-# Manu-Sense GUI (Check-in 1 prototype)
+# Manu-Sense GUI
 
-One Gradio app, two roles: **Designer** and **Machinist**. Both look at the same part and the same flagged faces, and talk to each other per issue.
+A React app for the two users of the CNC manufacturability check, on top of a Python API:
 
-## Run
+- **Designer.** Step 1, *Part & intent*: paste CadQuery code, see the part in 3D, click faces, edges or points and say what must not change and why. Also describe the whole part: purpose, mating parts, material, maximum size, priorities. Step 2, *Check & fix*: see what the shop will flag, apply fixes that respect the labels, and compare with rev A.
+- **Machinist.** Edit the shop profile that drives the checks, read the designer's intent, and confirm or override each flag with a note.
 
-```bash
-pip install -r requirements.txt
-cd app
-python app.py          # http://localhost:7860
+```
+web/        React app (Vite + React + react-three-fiber)    ← the UI
+app/api.py  FastAPI: build, analyze, fix, fix_all, taxonomy  ← the only thing the UI talks to
+app/backend/  geometry, topology (picking + re-matching), intent rules, stub analyzer, shop, samples
+app/app.py  old Gradio prototype (kept as a fallback, see below)
 ```
 
-## What's in it
+## Run it
 
-**Start screen.** Pick a role. A Designer / Machinist toggle stays in the top bar, so you can switch at any time and keep the same part, notes and shop profile.
+You need Python 3.10+ (3.12 recommended) and Node 18+ (`brew install node`).
 
-**Designer view**
-- 01 Part: sample part, CadQuery code (editable), quantity, "keep fixed" design-intent locks.
-- 02 Model: 3D view with problem faces colored by severity; unit cost, lead time, open issues and setups.
-- 03 Issues: each flag in plain language, the shop limit it breaks, the code line, and a one-click fix with its cost impact. Focus an issue to see only its faces. Send a note to the machinist.
-- 04 Before / after: rev A next to the current code, with the cost and lead-time change.
+```bash
+cd manusense-gui
+source .venv/bin/activate              # or: python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 
-**Machinist view**
-- 01 Your shop: axes, material, minimum wall, minimum drill, drill depth ratio, rate, tool library. Saving re-checks the designer's part against these limits.
-- 02 Incoming part: same model, with setups, cycle time, tools and quote.
-- 03 Flags to review: technical detail per flag (rule, faces, proposed change). Reply with Confirm / We can handle it / Needs discussion and a note. "We can handle it" turns the flag green for the designer, and "Apply all fixes" then leaves it alone.
+cd web && npm install && npm run build # builds the React app into web/dist (once, or after UI changes)
+cd ../app && python api.py             # open http://127.0.0.1:8000
+```
+
+**While working on the UI**, use two Terminal tabs so changes appear live:
+```bash
+cd manusense-gui/app && uvicorn api:app --reload --port 8000     # tab 1: API
+cd manusense-gui/web && npm run dev                              # tab 2: open http://localhost:5173
+```
+
+## Design intent: what a designer can say
+
+Each label is **selection × what must hold × how strict**, plus a free-text **why**. The vocabulary lives in one place, `app/backend/intent.py`, and is served to the UI at `/api/taxonomy`. Edit it there and the dropdowns update.
+
+| Selected | What must hold |
+| --- | --- |
+| Flat face | Position fixed · Size fixed · Keep clear · Functional surface (sealing, sliding, cosmetic, bearing) |
+| Round face (hole, boss, fillet) | Diameter fixed (+ fit) · Position fixed · Depth can change · Functional surface |
+| Edge | Length fixed · Must stay sharp · May be rounded up to R… · Position fixed |
+| Point | Position fixed |
+| Whole part | Purpose · mates with · quantity · material (+ locked) · max size · ranked priorities |
+
+How strict: **Locked** (fix is blocked) · **± Tolerance** (blocked if the change exceeds it) · **Prefer** (allowed, shown as a trade-off) · **Free**.
+
+Options marked *checked* are enforced: a fix that would change a locked face or edge is blocked, and the designer and machinist both see why. Options marked *note* are passed to the machinist and the agent but not measured. Rule for adding options: only make one *checked* if the validator can measure it after a change.
+
+**Labels survive rebuilds.** Face and edge numbers change when code is edited, so each label stores a geometric fingerprint (surface type, direction, center, area or length, radius). `backend/topology.py` re-finds it after every rebuild and shows *re-attached (moved / reshaped)* or *lost*.
+
+## API
+
+| Endpoint | Does |
+| --- | --- |
+| `GET /api/samples`, `/api/taxonomy`, `/api/shop/default` | Reference data |
+| `POST /api/build {code, intents}` | Run CadQuery; return faces, edges and points for picking, plus re-matched intent targets |
+| `POST /api/analyze {code, base_code, shop, intents, verdicts, quantity}` | Issue report (+ rev A report) |
+| `POST /api/fix {..., issue_id}` / `POST /api/fix_all {...}` | New code with the fix(es) applied; respects locked intents |
+
+The API is stateless: the browser sends everything each time. To plug in the real pipeline (Victor's generator, Perrin's validator, Chloe's converter), replace the calls inside `backend/`. The UI and the endpoints stay the same.
 
 ## Working vs placeholder
 
 | Part | Status |
 | --- | --- |
-| Role screen, toggle, both views, notes thread, verdicts | Working |
-| CadQuery runs in a subprocess (30 s timeout), real B-rep faces, colored GLB | Working |
-| Face highlighting tied to each issue | Working |
-| Apply fix rewrites the parameter in the code and re-checks | Working |
-| Shop profile drives the checks (try 5-axis on the motor plate) | Working |
-| Checks themselves | **Stub**: rules over the two sample parts' parameters (`backend/stub.py`). Replace `analyze()` with Victor's analyzer; the JSON shape stays the same. |
-| Cost and lead time | **Placeholder model** (rate × minutes + penalties). To be replaced with real quotes / machinist data. |
-| Custom code | Geometry loads and renders; no checks until the real analyzer is connected. |
-| Multi-user | State is per browser session; designer and machinist share it by switching roles, not across two computers yet. |
+| Role screen, designer two-step flow, machinist view, notes and verdicts | Working |
+| Face / edge / point picking, labels, part brief, labels shown to the machinist | Working |
+| Locked labels block conflicting fixes; label re-matching after rebuild | Working (stub knows which faces each fix changes) |
+| Manufacturability checks | **Stub**: 5 rules over the 2 sample parts |
+| Fix proposals | **Rule-based** one-parameter change; LLM proposer planned |
+| Cost and lead time | **Placeholder** formula |
+| Point labels, envelope, priorities | Captured and passed along; not enforced by the stub |
+| Multi-user | One browser session; designer and machinist switch roles |
 
-## Files
+## The old Gradio app
 
-```
-app/app.py            layout + event wiring
-app/ui/theme.py       colors, type, CSS
-app/ui/render.py      HTML for cards, metrics, compare table
-app/backend/geometry.py  run CadQuery safely, faces, GLB export
-app/backend/stub.py   stub analyzer (issue-report JSON), apply_fix
-app/backend/shop.py   default shop profile
-app/backend/samples.py   two sample parts with known CNC problems
-```
-
-## Contract additions (tell Victor)
-
-On top of the agreed issue JSON, the UI also reads: `title`, `explanation_machinist`, `shop_verdict`, `suggested_fix.param`, `suggested_fix.new_value`, `suggested_fix.blocked_by_lock`, and `summary.high_count / setups / cycle_min / tools`.
+`app/app.py` still runs (`python app.py`) and uses the same backend, but it has no design-intent screen. Keep it until the team is happy with the React app, then delete `app/app.py` and `app/ui/`.

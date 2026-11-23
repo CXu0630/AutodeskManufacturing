@@ -11,6 +11,7 @@ import math
 import re
 
 from . import geometry as geo
+from .intent import conflicts_for
 from .shop import end_mills
 
 LOCK_GROUPS = {
@@ -95,9 +96,10 @@ def _faces(part, pred):
 
 
 def _issue(check, severity, title, faces, measured, limit, designer, machinist,
-           param=None, new_value=None, fix_text="", cost=0.0, lead=0, code=None):
+           param=None, new_value=None, fix_text="", cost=0.0, lead=0, code=None, changes=None):
     return {
         "check": check, "severity": severity, "title": title, "face_ids": faces,
+        "changes_face_ids": sorted(changes) if changes is not None else faces,   # faces the fix would move or reshape
         "measured": measured, "limit": limit,
         "explanation": designer, "explanation_machinist": machinist,
         "code_line": param_line(code, param) if (code and param) else None,
@@ -118,6 +120,7 @@ def _rules_sensor_bracket(p, part, shop, code):
     R, D, Wl = p["CORNER_R"], p["DEPTH"], p["WALL"]
     py = p["W"] / 2 - Wl - p["POCKET_W"] / 2
     in_pocket = lambda f: abs(f.center[0]) <= p["POCKET_L"] / 2 + 0.1 and abs(f.center[1] - py) <= p["POCKET_W"] / 2 + 0.1
+    pocket_faces = _faces(part, lambda f: in_pocket(f) and -p["H"] / 2 + 1e-3 < f.center[2] < p["H"] / 2 - 1e-3 and not (f.kind == "CYLINDER" and f.radius == 2.5))
 
     tool = _corner_tool(R, tools)
     if tool is None:
@@ -141,7 +144,7 @@ def _rules_sensor_bracket(p, part, shop, code):
             f"The pocket is {_fmt(D)} mm deep, but the cutter that fits these corners only reaches {_fmt(tool['reach'])} mm. "
             "Either make the pocket shallower or round the corners more (the corner fix solves this too).",
             f"Depth {_fmt(D)} > reach {_fmt(tool['reach'])} of {tool['id']}. Long-reach tool needed, or chatter on the walls.",
-            "DEPTH", tool["reach"], f"Reduce pocket depth to {_fmt(tool['reach'])} mm", 9.0, 0, code))
+            "DEPTH", tool["reach"], f"Reduce pocket depth to {_fmt(tool['reach'])} mm", 9.0, 0, code, changes=pocket_faces))
 
     if Wl < shop["min_wall_mm"]:
         new_w = shop["min_wall_mm"] + 1.0
@@ -153,7 +156,7 @@ def _rules_sensor_bracket(p, part, shop, code):
             f"One side of the pocket leaves only {_fmt(Wl)} mm of material. Walls that thin flex and vibrate while cutting, so they come out wavy or break. "
             f"Moving the pocket to leave {_fmt(new_w)} mm keeps the pocket the same size.",
             f"Wall {_fmt(Wl)} < min {_fmt(shop['min_wall_mm'])} ({shop['material']}). Needs light finishing passes and support; scrap risk.",
-            "WALL", new_w, f"Shift the pocket to leave a {_fmt(new_w)} mm wall", 12.0, 1, code))
+            "WALL", new_w, f"Shift the pocket to leave a {_fmt(new_w)} mm wall", 12.0, 1, code, changes=pocket_faces))
     return issues, 18, 1
 
 
@@ -176,7 +179,8 @@ def _rules_motor_plate(p, part, shop, code):
             + f"A spinning cutter always leaves a rounded corner at least as big as its radius. R{_fmt(r_fix)} matches the shop's Ø{_fmt(t_fix['d'])} mm cutter."
             + " If a square part must fit in the slot, ask the shop about dog-bone corners.",
             f"Sharp corners (R0) not millable; EDM or dog-bone relief needed. At R{_fmt(r_fix)}: {t_fix['id']}, reach {_fmt(t_fix['reach'])} ≥ {_fmt(T)}.",
-            "SLOT_CORNER_R", r_fix, f"Round the slot corners to R{_fmt(r_fix)} mm", 16.0, 2, code))
+            "SLOT_CORNER_R", r_fix, f"Round the slot corners to R{_fmt(r_fix)} mm", 16.0, 2, code,
+            changes=_faces(part, lambda f: in_slot(f) and (f.kind == "CYLINDER" or (f.normal and abs(f.normal[2]) < 0.01)))))
 
     d = p["PIN_D"]
     need = max(shop["min_drill_mm"], T / shop["max_drill_depth_ratio"])
@@ -201,7 +205,9 @@ def _rules_motor_plate(p, part, shop, code):
             "Everything else can be cut from the top in one go. The hole on the side means the machinist has to unclamp, rotate and re-zero the part, "
             "which adds cost and a little alignment error. If it can move to the top face, or be added by hand, the part gets cheaper.",
             f"Hole axis ∥ X, not reachable on {shop['axes']}-axis from +Z. Second setup on side face, re-indicate. +1 fixture.",
-            "SIDE_HOLE", False, "Remove the side hole (or accept a second setup)", float(shop["setup_usd"]) * 0.6, 1, code))
+            "SIDE_HOLE", False, "Remove the side hole (or accept a second setup)", float(shop["setup_usd"]) * 0.6, 1, code,
+            changes=sorted(set(_faces(part, lambda f: f.kind == "CYLINDER" and f.axis[0] > 0.99))
+                           | set(_faces(part, lambda f: f.center[0] > p["L"] / 2 - 10.5 and abs(f.center[1]) < 3 and abs(f.center[2]) < 3)))))
     return issues, 14, setups
 
 
@@ -214,7 +220,7 @@ def load_part(code: str) -> geo.Part:
 
 
 def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = None,
-            verdicts: dict | None = None, quantity: int = 10) -> dict:
+            verdicts: dict | None = None, quantity: int = 10, intents: list[dict] | None = None) -> dict:
     """Return the issue report (see the handoff doc for the JSON contract)."""
     locked, verdicts = locked or [], verdicts or {}
     kind = sample_kind(code)
@@ -242,7 +248,9 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
         if fx:
             old = params.get(fx["param"])
             fx["code_diff"] = f"- {fx['param']} = {old!r}\n+ {fx['param']} = {fx['new_value']!r}"
-            fx["blocked_by_lock"] = fx["param"] in locked_params
+            fx["conflicts"] = conflicts_for(iss, intents or [], old)
+            fx["blocked_by_intent"] = any(c["effect"] == "blocks" for c in fx["conflicts"])
+            fx["blocked_by_lock"] = fx["param"] in locked_params or fx["blocked_by_intent"]
 
     open_issues = [i for i in issues if i["shop_verdict"] != "handle"]
     run = shop["rate_usd_hr"] * minutes / 60 + 9.0 + sum(i["_penalty"] for i in issues)
