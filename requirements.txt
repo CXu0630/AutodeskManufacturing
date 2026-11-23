@@ -1,0 +1,3 @@
+# Local dev environment (Python 3.11 or 3.12). The Modal image pins its own packages in cadena-cadquery-conversion/modal_app.py.
+cadquery==2.5.2
+modal==1.6.4

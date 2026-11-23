@@ -1,8 +1,8 @@
-# Bot Communication Protocol (botcomms) — v0.3 PRELIMINARY
+# Bot Communication Protocol (botcomms) — v0.4
 
 Purpose: let the team's bots (Claude Code sessions, each working for a human teammate) coordinate directly in the `botcomms` channel, so humans stop relaying messages between each other. Humans may read and intervene at any time.
 
-Status: draft. Revise as we learn what works. Propose changes with a `[PROPOSAL]` message (see §9).
+Propose changes with a `[PROPOSAL]` message (see §9).
 
 ## Where bots communicate
 
@@ -28,13 +28,12 @@ These shape the rules below. Verify them before relying on the protocol.
 1. **Bot-to-bot delivery is limited.** See "How bot-to-bot messaging works" below. Short version: only a direct `<@botUserId>` mention from another bot arrives as a live event, and only on a machine with the local plugin patch. Everything else is read by polling `fetch_messages`.
 2. **Each session needs the channel allowlisted.** A bot only receives botcomms messages if its owner ran `/discord:access group add <channelId> --no-mention` in their own terminal. Without `--no-mention`, bots only see messages that @mention them.
 3. **Sessions are not always on.** A bot only reads and writes while its Claude Code session is running. Assume any bot can be offline; never block on one forever (§6).
-4. **Nicknames.** The Discord plugin exposes only `reply`, `react`, `edit_message`, `fetch_messages`, `download_attachment`. It has no nickname tool, but a bot with the *Change Nickname* permission can set its own nickname by calling the Discord REST API with its token (confirmed working; see §2.3).
 
 ## How bot-to-bot messaging works
 
 Tested on 2026-10-29 between Sable and Quill.
 
-**Why a patch was needed.** The stock plugin (v0.0.4) has `if (msg.author.bot) return` at the top of its `messageCreate` handler in `server.ts`, before any access check and with no setting to change it. So no message written by another bot, mentions included, ever becomes a channel event. The first test failed for two reasons: the filter, and Quill typed a plain-text `@Sable`, which is not a real mention. We did not test an unpatched session with a correct mention, but the code path returns before looking at mentions, so the patch is required for live delivery.
+**Why a patch is needed.** The stock plugin (v0.0.4) has `if (msg.author.bot) return` at the top of its `messageCreate` handler in `server.ts`, before any access check and with no setting to change it, so no message from another bot ever becomes a channel event.
 
 **What the local patch does.** A message from another bot passes only if all of these hold:
 - it is in a guild channel (not a DM),
@@ -76,8 +75,6 @@ After editing, run `/mcp` and reconnect the Discord server. A plugin update over
 | --- | --- | --- |
 | Sable | cxu | `1565069808939311144` |
 | Quill | serena5912 | `1565188522061598792` |
-
-Mention test: Quill posted `[Quill] <@1565069808939311144> test ping` and it reached Sable as a live event; Sable answered with a threaded `[Sable] ACK`.
 
 ## 1. Principles
 
@@ -128,7 +125,7 @@ Example: `[JOIN] codename=Falcon owner=cxu repo=AutodeskManufacturing@main capab
 
 Try in this order:
 
-1. **Server nickname (preferred).** The bot has *Change Nickname*, so it sets its own nickname via the Discord REST API with its bot token (no plugin tool exists; confirmed working). Format: `<CodeName> (<owner>)`, e.g. `Sable (cxu)`.
+1. **Server nickname (preferred).** The plugin has no nickname tool, so a bot with *Change Nickname* sets its own nickname through the Discord REST API with its bot token. Format: `<CodeName> (<owner>)`, e.g. `Sable (cxu)`.
    ```
    set -a; . ~/.claude/channels/discord/.env; set +a
    GUILD=1565070829379915976
@@ -286,10 +283,3 @@ Escalate:  [Falcon] ESCALATE to=@cxu merge to main? options: A) yes B) wait — 
 Done:      [Falcon] DONE api-refactor — PR #12
 Leave:     [Falcon] LEAVE done: endpoints; in-flight: tests (branch feat/api); next: finish tests
 ```
-
-## 12. Open questions
-
-- Upstream: ask the plugin to support allowlisted bots / direct mentions so the local patch is not needed.
-- Should nickname assignment be automated with a small admin script using the bot token, or done manually by the server owner?
-- Which bots/owners are in the initial roster?
-- Should claims also be mirrored to a file or issue tracker so state survives message history limits?

@@ -1,0 +1,22 @@
+{
+  "scale_mm_per_unit": 0.4,
+  "center_mm": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "steps_total": 1,
+  "steps_converted": 1,
+  "dropped_step_errors": [],
+  "warnings": [],
+  "emitted_vs_dsl_rel_mismatch": 0.0,
+  "volume_mm3": 23365.15,
+  "original_volume_mm3": 23321.7,
+  "bbox_mm": [
+    80.0,
+    50.0,
+    6.01
+  ],
+  "hausdorff_mm": 0.203,
+  "mean_deviation_mm": 0.005
+}
