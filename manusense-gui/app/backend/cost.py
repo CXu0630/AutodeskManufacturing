@@ -40,8 +40,8 @@ def unit_cost(part, material: str) -> dict:
                                            "cost is shown for aluminium and steel only."}
         else:
             try:
-                # A copy: predict() leaves the shape's bounding box 0.018 mm larger, and a second call on
-                # the same shape then prices that slab as an extra feature + clamp (+$2.24 on the bracket).
+                # A copy, so pricing never changes the cached part: predict() meshes the shape, and a mesh
+                # makes cq's BoundingBox() inexact (the cost model uses exact bboxes since 2cb6111).
                 res = {"ok": True, **add_usd(predict(part.shape.copy(), alias, model="rule", shop=SHOP),
                                              SHOP["costing"]["usd_rate"])}
             except Exception as e:   # geometry the estimator can't handle: show the part without a price
