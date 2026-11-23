@@ -6,3 +6,4 @@ dist/
 *.egg-info/
 cost-model/data/
 cost-model/runs/
+CLAUDE.local.md
