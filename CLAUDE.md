@@ -26,6 +26,7 @@ Slim guidelines. Details live in the docs below; read the relevant one before wo
 | [`docs/ruleset_issues.md`](docs/ruleset_issues.md) | Suspected ruleset errors and the v1 workbook vs YAML differences |
 | [`.claude/skills/`](.claude/skills/) | Six portable validator skills (validate, geometry probe, rules, review, report, generator-side fix brief); `/dfm-validate` and the `dfm-validator` subagent wire them into Claude Code |
 | [`validator/rules/README.md`](validator/rules/README.md) | EARS CNC milling ruleset v2.0 (canonical, read-only): fields, check kinds. Sources in `validator/references/` |
+| [`docs/designer.md`](docs/designer.md) | Designer agent: an LLM (OpenAI or Claude) redesigns the part from the validator's brief using CadQuery tools (2D projections, sections, measurements, candidate validation), and submits a guarded parameter change or code edit as the next request. Tools, contract, run, pitfalls |
 | [`docs/cost-model.md`](docs/cost-model.md) | CadQuery part → operations and price: rule estimator, trained B-rep model (dataset, model, training on Modal), validation on FabriCAD, pitfalls |
 | [`docs/frontend-requests.md`](docs/frontend-requests.md) | What the GUI (`manusense-gui`, branch `serena`) needs to integrate format conversion and cost prediction: calls, field mapping, shop profile, environment |
 | [`docs/shop-profile.md`](docs/shop-profile.md) | Shop profiles (`shops/*.yaml`, schema `shop_profile/1`) shared by validator and cost model: format, how to add a consumer, what the cost model requires |

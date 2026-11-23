@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dfm-designer"
+version = "0.1.0"
+description = "Designer agent: turns a CNC DFM generator brief into a verified part modification (see docs/designer.md)"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "cnc-dfm",  # the validator, installed from ../validator (pip install -e "validator[dev]")
+    "openai>=3.57",
+    "anthropic>=2.12",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+dfm-designer = "dfm_designer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
