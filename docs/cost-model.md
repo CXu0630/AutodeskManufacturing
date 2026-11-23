@@ -173,6 +173,7 @@ These were recovered from the preview data and match it to rounding unless a tol
 - Drilling: `op = Σ feature time + thread time + fit time + 10 s`, exact.
 - Setup and clamping dominate: they take about 88% of a milling or drilling step's time and 83–99% of its cost. **The clamp count is the number that matters.** Each clamp is a fixed 3 minutes.
 - Welding, grinding and inspection follow other rules and are not modelled; for CadQuery parts only the subtractive steps are relevant.
+- **DFM effort is not priced.** Corner radius, wall thickness and tool reach don't enter the formula: a feature's tool is the largest that fits its width, and its time is its volume over the removal rate. A DFM fix changes the price only when it changes the clamp or feature count (dollars), or the removed volume (cents).
 
 ## Clamps vs. approach directions
 
