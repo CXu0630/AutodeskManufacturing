@@ -40,7 +40,7 @@ from OCP.TopExp import TopExp
 from OCP.TopoDS import TopoDS
 from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape, TopTools_IndexedMapOfShape
 
-from approach import TOUCH_TOL, _point_on, openings, primary, segments
+from approach import TOUCH_TOL, _point_on, bbox, openings, primary, segments
 from estimate import estimate
 from fabricad import DEFAULT_ROOT, load_sample
 from vocab import FEATURE_TYPES, direction_index, feature_type, thread_size
@@ -108,7 +108,7 @@ def brep_graph(shape: cq.Shape) -> tuple[dict, list[cq.Face]]:
         attr[k, _SURF.get(BRepAdaptor_Surface(f).GetType(), 5)] = 1
         attr[k, 6] = math.log1p(cf.Area())
 
-    bb = shape.BoundingBox()
+    bb = bbox(shape)
     center = np.array([bb.center.x, bb.center.y, bb.center.z], np.float32)
     scale = float(max(bb.xlen, bb.ylen, bb.zlen)) / 2 or 1.0
     fgrid[:, 0:3] = (fgrid[:, 0:3] - center[:, None, None]) / scale

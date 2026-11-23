@@ -173,6 +173,7 @@ These were recovered from the preview data and match it to rounding unless a tol
 - Drilling: `op = Σ feature time + thread time + fit time + 10 s`, exact.
 - Setup and clamping dominate: they take about 88% of a milling or drilling step's time and 83–99% of its cost. **The clamp count is the number that matters.** Each clamp is a fixed 3 minutes.
 - Welding, grinding and inspection follow other rules and are not modelled; for CadQuery parts only the subtractive steps are relevant.
+- **DFM effort is not priced.** Corner radius, wall thickness and tool reach don't enter the formula: a feature's tool is the largest that fits its width, and its time is its volume over the removal rate. A DFM fix changes the price only when it changes the clamp or feature count (dollars), or the removed volume (cents).
 
 ## Clamps vs. approach directions
 
@@ -189,6 +190,7 @@ The primary direction of a feature is the opening with the largest area (for a t
 
 ## Pitfalls
 
+- **Don't use `Shape.BoundingBox()`.** CadQuery's box uses the shape's triangulation once it has one, and estimating tessellates the part. A second `predict()` on the same shape got a stock 0.018 mm taller, a 72 mm³ slab from −Z, and an extra milling feature and clamp (+$2). Use `approach.bbox()`, which is exact.
 - **MPS has no `scatter_reduce` amax.** Per-part max pooling loops over the graphs in a batch instead.
 - **Keep CadQuery out of the training image.** `model.py`, `train.py`, `pricing.py` and `vocab.py` import only torch and numpy. The feature vocabulary lives in `vocab.py`, not `dataset.py`.
 - **Welded segments can give empty removed volumes,** and `distance()` on an empty shape raises. `dataset.py` skips them; those segments are flagged `welded`.

@@ -21,7 +21,7 @@ import cadquery as cq
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder
 
-from approach import TOUCH_TOL, _fmt, _point_on, _snap
+from approach import TOUCH_TOL, _fmt, _point_on, _snap, bbox
 from pricing import load_shop, removal_rate, removal_table, resolve_material, step_price, tool_size, tools
 
 ANG_TOL = 1e-3   # |cross| of unit vectors for "parallel"
@@ -173,7 +173,7 @@ def _extent(region: cq.Solid, d: cq.Vector) -> float:
 
 def _lateral_width(region: cq.Solid, primary: tuple) -> float:
     """Narrowest bounding-box extent across the approach direction (axis-aligned)."""
-    bb = region.BoundingBox()
+    bb = bbox(region)
     dims = [bb.xlen, bb.ylen, bb.zlen]
     ax = max(range(3), key=lambda i: abs(primary[i])) if len(primary) == 3 else 2
     return min(d for i, d in enumerate(dims) if i != ax)
@@ -197,12 +197,12 @@ def estimate(part: cq.Shape | cq.Workplane, material: str, stock: cq.Shape | Non
     mat = resolve_material(shop, material)["name"]
     assumptions = []
     if stock is None:
-        bb = part.BoundingBox()
+        bb = bbox(part)
         stock = cq.Solid.makeBox(bb.xlen, bb.ylen, bb.zlen, cq.Vector(bb.xmin, bb.ymin, bb.zmin))
         assumptions.append("stock = bounding box of the part")
     if not threads_mm:
         assumptions.append("no threaded holes (pass threads_mm); threads are not visible in the geometry")
-    sbb = stock.BoundingBox()
+    sbb = bbox(stock)
 
     feats: list[Feature] = []
     removed = stock.cut(part)
