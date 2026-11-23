@@ -1,6 +1,6 @@
 """Test-only stand-in for the CAD generator: applies scripted parameter changes and writes the next request.
 
-  python tools/generator_stub.py --request R --script S --out R_NEXT
+  python tools/generator_stub.py [-C validator] --request R --script S --out R_NEXT
 
 S (YAML): {iterations: {2: {parameters: {corner_r: 1.6}}, 3: {...}}, force_locked: false}
 Reads runs/<id>/iter-<n>/brief.json. Refuses to change a parameter of a locked critical feature
@@ -10,6 +10,7 @@ to simulate a generator that breaks a lock. Never reads pending_user.
 
 import argparse
 import copy
+import os
 import sys
 from pathlib import Path
 
@@ -41,7 +42,10 @@ def main(argv=None):
     p.add_argument("--request", required=True)
     p.add_argument("--script", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("-C", dest="chdir", metavar="DIR", help="run as if started in DIR, like git -C")
     args = p.parse_args(argv)
+    if args.chdir:
+        os.chdir(args.chdir)
     req = contracts.load_validated(args.request, "validation_request")
     brief = contracts.load_validated(
         Path("runs") / req["request_id"] / f"iter-{req['iteration']}" / "brief.json", "generator_brief"

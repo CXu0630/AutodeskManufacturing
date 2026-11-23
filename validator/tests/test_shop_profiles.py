@@ -7,9 +7,9 @@ import pytest
 
 from cnc_dfm import contracts
 
-ROOT = Path(__file__).resolve().parents[1]
-SHOPS = sorted((ROOT / "shops").glob("*.yaml"))
-sys.path.insert(0, str(ROOT / "cost-model"))
+REPO = Path(__file__).resolve().parents[2]
+SHOPS = sorted((REPO / "shops").glob("*.yaml"))
+sys.path.insert(0, str(REPO / "cost-model"))
 
 
 @pytest.mark.parametrize("path", SHOPS, ids=lambda p: p.name)

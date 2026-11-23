@@ -13,8 +13,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 try:
     from cnc_dfm import contracts
-except ImportError:  # not pip-installed (e.g. the Modal images): use the repo's src/
-    sys.path.insert(0, str(REPO / "src"))
+except ImportError:  # not pip-installed (e.g. the Modal images): use the repo's validator/src/
+    sys.path.insert(0, str(REPO / "validator" / "src"))
     from cnc_dfm import contracts
 
 DEFAULT_SHOP = REPO / "shops" / "fabricad.yaml"  # project-wide default

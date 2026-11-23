@@ -29,4 +29,4 @@ filterwarnings = ["ignore::DeprecationWarning:cadquery.*", "ignore::DeprecationW
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-extend-exclude = ["cadena-cadquery-conversion", "rules", "references"]  # separate service; read-only ruleset
+extend-exclude = ["rules", "references"]  # read-only ruleset and sources

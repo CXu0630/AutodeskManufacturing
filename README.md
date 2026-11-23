@@ -31,7 +31,7 @@ Deterministic tools measure and verify; the LLM interprets preferences and feedb
 ```
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
-uv pip install --python .venv/bin/python -e ".[dev]"          # the validator: cnc-dfm command, tests
+uv pip install --python .venv/bin/python -e "validator[dev]"  # the validator: cnc-dfm command, tests; also used by the cost model
 ```
 
-This installs CadQuery 2.5.2 (the same version as the Modal image), the Modal client and the `cnc-dfm` validator. Check it with `.venv/bin/python -m pytest` and `.venv/bin/python tools/golden.py`; `python tools/export_skills.py` builds the portable skills bundle in `dist/`. To run Claude Code with Discord, use `./claude-discord.sh` (see [`DISCORD_SETUP.md`](DISCORD_SETUP.md)).
+This installs CadQuery 2.5.2 (the same version as the Modal image), the Modal client and the `cnc-dfm` validator. Check it with `cd validator && ../.venv/bin/python -m pytest` and `../.venv/bin/python tools/golden.py`; `python tools/export_skills.py` (in `validator/`) builds the portable skills bundle in `validator/dist/`. To run Claude Code with Discord, use `./claude-discord.sh` (see [`DISCORD_SETUP.md`](DISCORD_SETUP.md)).

@@ -1,7 +1,8 @@
-"""PreToolUse hook for the dfm-validator subagent: read-only on models, writes only under runs/.
+"""PreToolUse hook for the dfm-validator subagent: read-only on models, writes only under validator/runs/.
 
 Reads the hook JSON on stdin; exit 2 blocks the call (the reason on stderr goes back to the agent).
-Allowed: Write/Edit under runs/; Bash running `cnc-dfm …`, or Python on a script inside a cnc-dfm skill's
+Relative paths resolve against the working directory (the repo root in Claude Code).
+Allowed: Write/Edit under validator/runs/; Bash running `cnc-dfm …`, or Python on a script inside a cnc-dfm skill's
 scripts/ folder, with no shell chaining or redirection. Standard library only.
 """
 
@@ -11,7 +12,8 @@ import shlex
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+VALIDATOR = Path(__file__).resolve().parents[2]
+REPO = VALIDATOR.parent
 CHAINING = re.compile(r"[;&|<>`$]|\n")
 
 
@@ -21,11 +23,11 @@ def blocked(reason):
 
 
 def check_write(path):
-    target = (ROOT / path).resolve() if not Path(path).is_absolute() else Path(path).resolve()
+    target = Path(path).resolve()  # relative to the working directory
     try:
-        target.relative_to(ROOT / "runs")
+        target.relative_to(VALIDATOR / "runs")
     except ValueError:
-        blocked(f"writes are allowed only under runs/, not {path}")
+        blocked(f"writes are allowed only under validator/runs/, not {path}")
 
 
 def check_bash(command):
@@ -42,8 +44,8 @@ def check_bash(command):
         return
     if exe.startswith("python") and len(argv) >= 2:
         script = Path(argv[2] if argv[1] == "-I" and len(argv) > 2 else argv[1])
-        script = (script if script.is_absolute() else ROOT / script).resolve()
-        skills = (ROOT / ".claude" / "skills").resolve()
+        script = script.resolve()
+        skills = (REPO / ".claude" / "skills").resolve()
         if script.suffix == ".py" and script.parent.name == "scripts" and skills in script.parents:
             return
     blocked(f"only `cnc-dfm …` and the validator skills' scripts may run, not: {command}")

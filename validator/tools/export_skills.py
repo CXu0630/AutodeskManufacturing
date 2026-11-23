@@ -88,7 +88,7 @@ def export(out: Path) -> Path:
     ):
         shutil.copy(ROOT / "rules" / name, rules / name)
     for name in SKILLS:
-        shutil.copytree(ROOT / ".claude" / "skills" / name, out / "skills" / name, ignore=IGNORE)
+        shutil.copytree(ROOT.parent / ".claude" / "skills" / name, out / "skills" / name, ignore=IGNORE)
     for rel in EXAMPLE_FILES:
         src, dst = ROOT / rel, out / "examples" / rel
         if src.is_dir():

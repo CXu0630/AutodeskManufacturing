@@ -13,6 +13,10 @@ Division of responsibility:
 - The **generator decides how to fix**. The validator tells it what is wrong, the rule data and parameters behind each issue, how much headroom it has on related rules, and what it must not change.
 - **Decisions that belong to a human** (conflicts with locked critical features, missing inputs, assumption-based thresholds, ambiguous geometry) go to the user and never to the generator as work.
 
+## Layout
+
+The validator lives in [`validator/`](../validator/). Run `cnc-dfm` from there, or from anywhere with `cnc-dfm -C validator …`: request paths and `runs/` are relative to the working directory. **Paths in this doc, [`decisions.md`](decisions.md), [`coverage_plan.md`](coverage_plan.md) and [`ruleset_issues.md`](ruleset_issues.md) are relative to `validator/`**, except `docs/`, `.claude/` and `shops/`, which are at the repo root (from `validator/`, a request names a shared profile as `../shops/<shop>.yaml`). `.claude/` stays at the root because Claude Code only finds skills, agents and commands there.
+
 ## Sources of truth
 
 | Path | Role | Editable? |
@@ -20,7 +24,7 @@ Division of responsibility:
 | `rules/cnc_milling_rules.yaml` | EARS ruleset v2.0 (canonical) | **No.** Log suspected errors in `docs/ruleset_issues.md` and tell the user. |
 | `rules/cnc_milling_rules.schema.json` | Ruleset schema. Validate on every load and fail loudly if invalid. | No |
 | `rules/overrides/*.yaml` | Per-shop threshold overrides, keyed by statement `id` (`schemas/override.schema.json`) | Yes. This is the only place thresholds change. |
-| `shops/*.yaml` | Shop profiles (`schemas/shop_profile.schema.json`): machines, tools, thread series, stock sizes, materials, the shop's override files | Yes. Never holds thresholds itself. |
+| `shops/*.yaml` (repo root) | Shop profiles (`schemas/shop_profile.schema.json`; [`shop-profile.md`](shop-profile.md)): machines, tools, thread series, stock sizes, materials, the shop's override files | Yes. Never holds thresholds itself. |
 | `schemas/*.schema.json` | Data contracts below | Change only with user sign-off after Checkpoint 1 |
 | `docs/decisions.md` | Every non-obvious design choice, with its reason | Append-only log |
 | `references/` | Source PDFs and `CNC_Milling_DFM_Rule_Matrix.xlsx` (human-readable matrix, not canonical; the YAML wins) | No |
@@ -36,7 +40,7 @@ Once `schemas/` exists, the schemas override the contract prose in this file. If
 ## Architecture
 
 ```
-.claude/
+.claude/                     # repo root
   skills/                    # canonical, PORTABLE skills (Agent Skills format)
     cnc-dfm-validate/        # entry point: orchestration procedure + exit criteria
     cadquery-geometry-probe/ # feature recognition, measurement, critical-feature binding
@@ -49,19 +53,22 @@ Once `schemas/` exists, the schemas override the contract prose in this file. If
     cad-generator-stub.md    # test-only stand-in for the real generator
   commands/
     dfm-validate.md          # /dfm-validate <request.yaml>
-src/cnc_dfm/                 # all deterministic logic; never calls an LLM
-  ruleset.py                 # load, schema-validate, filter by material/machine, apply overrides
-  request.py                 # load + validate ValidationRequest; resolve context (request, then shop profile)
-  contracts.py               # schema validation, byte-stable JSON writing
-  plan.py                    # planned status of every statement (implement / review-only / by design)
-  recognizers.py             # data-only registry of what each recognizer produces (read by coverage)
-  coverage.py                # `cnc-dfm coverage` → docs/coverage.md
-  geometry/                  # model loading, recognizers, measurement, access, binding
-  evaluate/                  # one evaluator per check.kind, registered in kinds.py (D-38)
-  triage.py                  # status -> severity, critical escalation, conflicts, group collapse
-  report/                    # report.md, report.json, brief.json, diff
-  cli.py                     # `cnc-dfm` entry point
-rules/  shops/  schemas/  fixtures/  tests/  tools/  docs/  runs/ (gitignored)
+validator/
+  pyproject.toml             # `pip install -e "validator[dev]"`
+  src/cnc_dfm/               # all deterministic logic; never calls an LLM
+    ruleset.py                 # load, schema-validate, filter by material/machine, apply overrides
+    request.py                 # load + validate ValidationRequest; resolve context (request, then shop profile)
+    contracts.py               # schema validation, byte-stable JSON writing
+    plan.py                    # planned status of every statement (implement / review-only / by design)
+    recognizers.py             # data-only registry of what each recognizer produces (read by coverage)
+    coverage.py                # `cnc-dfm coverage` → docs/coverage.md
+    geometry/                  # model loading, recognizers, measurement, access, binding
+    evaluate/                  # one evaluator per check.kind, registered in kinds.py (D-38)
+    triage.py                  # status -> severity, critical escalation, conflicts, group collapse
+    report/                    # report.md, report.json, brief.json, diff
+    cli.py                     # `cnc-dfm` entry point
+  rules/  schemas/  fixtures/  tests/  tools/  references/  runs/ (gitignored)
+shops/  docs/                # repo root
 ```
 
 **Layering:** skills call the `cnc-dfm` CLI, the CLI calls the package, and the package is pure and deterministic. All agent judgment lives in `cnc-dfm-review`, and its output is a JSON file that the report step reads.

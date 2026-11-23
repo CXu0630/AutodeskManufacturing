@@ -13,7 +13,7 @@ from cnc_dfm.geometry import loader
 from cnc_dfm.geometry.probe import RECOGNIZED, inventory
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "cadena-cadquery-conversion"))
+sys.path.insert(0, str(ROOT.parent / "cadena-cadquery-conversion"))
 from test_parts import _parts
 
 PARTS = {name: build for name, build, _ in _parts(cq)}
@@ -319,7 +319,7 @@ def test_loader_timeout_and_errors(tmp_path):
 
 
 def test_converted_program_and_step_input():
-    conv = ROOT / "cadena-cadquery-conversion/examples/04_flange"
+    conv = ROOT.parent / "cadena-cadquery-conversion/examples/04_flange"
     shape, _, _ = loader.load({"path": str(conv / "cadquery_mm.py"), "entrypoint": "result"})
     inv = probe(shape)
     bolt = [h for h in of(inv, "hole") if h["parameters"]["hole_diameter"] == 7.0]

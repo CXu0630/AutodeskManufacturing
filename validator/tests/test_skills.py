@@ -10,8 +10,9 @@ import pytest
 
 from cnc_dfm import cli
 
-ROOT = Path(__file__).resolve().parents[1]
-SKILLS = sorted((ROOT / ".claude" / "skills").iterdir())
+ROOT = Path(__file__).resolve().parents[1]  # validator/
+REPO = ROOT.parent
+SKILLS = sorted((REPO / ".claude" / "skills").iterdir())
 CC_ONLY = re.compile(
     r"\b(subagent|slash command|Bash tool|Read tool|Write tool|Task tool|Agent tool)\b|\.claude/|/dfm-validate"
 )
@@ -57,7 +58,7 @@ def test_six_skills():
 def _guard(tool, **tool_input):
     event = json.dumps({"tool_name": tool, "tool_input": tool_input})
     return subprocess.run([sys.executable, str(ROOT / "tools/hooks/validator_guard.py")], input=event, text=True,
-                          capture_output=True, cwd=ROOT, check=False).returncode  # fmt: skip
+                          capture_output=True, cwd=REPO, check=False).returncode  # fmt: skip
 
 
 @pytest.mark.parametrize("command,code", [
@@ -74,15 +75,16 @@ def test_guard_bash(command, code):
     assert _guard("Bash", command=command) == code
 
 
-@pytest.mark.parametrize("path,code", [("runs/x/iter-1/review.json", 0), ("fixtures/models/sensor_plate.py", 2),
-                                       ("../outside.txt", 2), ("rules/cnc_milling_rules.yaml", 2)])  # fmt: skip
+@pytest.mark.parametrize("path,code", [("validator/runs/x/iter-1/review.json", 0),
+                                       ("validator/fixtures/models/sensor_plate.py", 2), ("runs/x.json", 2),
+                                       ("../outside.txt", 2), ("validator/rules/cnc_milling_rules.yaml", 2)])  # fmt: skip
 def test_guard_writes(path, code):
     assert _guard("Write", file_path=path) == code
     assert _guard("Edit", file_path=path) == code
 
 
 def test_agent_and_command_wiring():
-    agent = (ROOT / ".claude/agents/dfm-validator.md").read_text()
+    agent = (REPO / ".claude/agents/dfm-validator.md").read_text()
     for skill in (
         "cnc-dfm-validate",
         "cadquery-geometry-probe",
@@ -92,8 +94,8 @@ def test_agent_and_command_wiring():
     ):
         assert f"- {skill}" in agent
     assert "validator_guard.py" in agent and "PreToolUse" in agent
-    assert "cnc-dfm-fix-brief" in (ROOT / ".claude/agents/cad-generator-stub.md").read_text()
-    cmd = (ROOT / ".claude/commands/dfm-validate.md").read_text()
+    assert "cnc-dfm-fix-brief" in (REPO / ".claude/agents/cad-generator-stub.md").read_text()
+    cmd = (REPO / ".claude/commands/dfm-validate.md").read_text()
     for stop in (
         "pass_with_advisories",
         "blocked_on_user",

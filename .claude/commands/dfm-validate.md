@@ -12,7 +12,7 @@ Loop, starting with the request above:
 
 1. Delegate one iteration to the **dfm-validator** subagent: "Validate one iteration of `<request>`." Do not run the
    validator's steps yourself, and do not pass it any generator reasoning.
-2. Read `runs/<request_id>/iter-<n>/report.json` and, from iteration 2, `diff.json`.
+2. Read `validator/runs/<request_id>/iter-<n>/report.json` and, from iteration 2, `diff.json`.
 3. **Stop** if any of these holds, and say which:
    - `verdict` is `pass` or `pass_with_advisories`;
    - `verdict` is `blocked_on_user` (only user items remain);

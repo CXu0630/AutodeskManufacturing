@@ -29,12 +29,13 @@ vol = modal.Volume.from_name("cost-model-data", create_if_missing=True)
 def _with_code(image: modal.Image) -> modal.Image:
     for f in CODE:
         image = image.add_local_file(SRC / f, f"/opt/cost/{f}")
-    # pricing finds the shop profile at ../shops/ and the validator's contracts at ../src/ (schemas at ../schemas/)
+    # pricing finds the shop profile at ../shops/ and the validator's contracts at ../validator/src/
+    # (contracts then finds the schemas at ../validator/schemas/), mirroring the repo layout
     repo = SRC.parent
     image = image.add_local_file(repo / "shops" / "fabricad.yaml", "/opt/shops/fabricad.yaml")
     for f in ("__init__.py", "contracts.py"):
-        image = image.add_local_file(repo / "src" / "cnc_dfm" / f, f"/opt/src/cnc_dfm/{f}")
-    return image.add_local_dir(repo / "schemas", "/opt/schemas")
+        image = image.add_local_file(repo / "validator" / "src" / "cnc_dfm" / f, f"/opt/validator/src/cnc_dfm/{f}")
+    return image.add_local_dir(repo / "validator" / "schemas", "/opt/validator/schemas")
 
 
 cad_image = _with_code(

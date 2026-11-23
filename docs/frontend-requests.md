@@ -91,6 +91,6 @@ The form should also expose `costing.clamp_min` (minutes per clamp). It drives m
 
 - **CadQuery:** the cost model is tested with `cadquery==2.5.2`, the version pinned in `requirements.txt`. The GUI's `requirements.txt` says `cadquery>=2.4`; pin it to match.
 - **Torch:** `torch==2.5.1` (`cost-model/requirements-train.txt`), only if a learned model is configured.
-- **Packages:** `pip install -e .` from the repo root installs `cnc_dfm` with `jsonschema` and `pyyaml`. The cost model uses it to read shop profiles.
+- **Packages:** `pip install -e "validator[dev]"` from the repo root installs `cnc_dfm` with `jsonschema` and `pyyaml`. The cost model uses it to read shop profiles.
 - **Merge:** `manusense-gui` is on `serena`; the cost model and the validator are on `cxu-sable`. Integration needs them on one branch.
 - **Inconsistencies** between the GUI and the other components (issue JSON, severities, setups, face references, quantity) are tracked in [`conflicts.md`](conflicts.md).

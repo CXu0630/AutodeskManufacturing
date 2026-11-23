@@ -66,7 +66,7 @@ Example (`bracket.py`, steel, two M10): milling has 2 features from +z and +x, s
 
 ## Shop profile
 
-Rates, times, tools and removal rates come from a YAML shop profile (`--shop`; default `shops/fabricad.yaml`). It is the validator's `shop_profile/1` format with a `costing` block added. What the cost model requires of it is in [`shop-profile.md`](shop-profile.md#cost-model). `pricing.py` validates it with `cnc_dfm.contracts`, so run `pip install -e .` from the repo root once, or have `src/` on the path.
+Rates, times, tools and removal rates come from a YAML shop profile (`--shop`; default `shops/fabricad.yaml`). It is the validator's `shop_profile/1` format with a `costing` block added. What the cost model requires of it is in [`shop-profile.md`](shop-profile.md#cost-model). `pricing.py` validates it with `cnc_dfm.contracts`, so run `pip install -e "validator[dev]"` from the repo root once, or have `validator/src/` on the path.
 
 ## How the estimate works
 

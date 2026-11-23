@@ -1,6 +1,7 @@
 """`cnc-dfm` command line. Deterministic steps only; agent judgment lives in the review skill."""
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -87,6 +88,8 @@ def cmd_coverage(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="cnc-dfm", description="CadQuery CNC milling DFM validator")
+    p.add_argument("-C", dest="chdir", metavar="DIR",
+                   help="run as if started in DIR (request paths and runs/ are relative to it), like git -C")
     sub = p.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("evaluate", help="features.json + request → results.json")
     e.add_argument("--request", required=True)
@@ -113,14 +116,16 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--schema", required=True, help="e.g. review, validation_request, generator_brief")
     k.add_argument("file")
     k.set_defaults(fn=cmd_check)
-    c = sub.add_parser("coverage", help="write docs/coverage.md; exit 1 if any statement is unaccounted for")
-    c.add_argument("--out", default="docs/coverage.md")
+    c = sub.add_parser("coverage", help="write ../docs/coverage.md; exit 1 if any statement is unaccounted for")
+    c.add_argument("--out", default="../docs/coverage.md", help="default: the repo's docs/, run from validator/")
     c.set_defaults(fn=cmd_coverage)
     return p
 
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    if args.chdir:
+        os.chdir(args.chdir)
     try:
         return args.fn(args)
     except contracts.ContractError as err:

@@ -2,8 +2,8 @@
 
 A shop profile is one YAML file per shop, in `shops/`. It describes the shop's machines, tools, materials, catalogs and rates. Every part of the pipeline that depends on the shop reads the same file. Each such part, a **consumer**, lists below what it requires.
 
-- **Format:** `shop_profile/1`, defined by [`schemas/shop_profile.schema.json`](../schemas/shop_profile.schema.json). The validator introduced it (decision D-33 in [`decisions.md`](decisions.md)).
-- **Project-wide default:** `shops/fabricad.yaml`, with FabriCAD's rates. To describe a real shop, copy it to `shops/<shop>.yaml` and replace the values. `fixtures/examples/shop_profile.shop_a.yaml` is the validator's example.
+- **Format:** `shop_profile/1`, defined by [`validator/schemas/shop_profile.schema.json`](../validator/schemas/shop_profile.schema.json). The validator introduced it (decision D-33 in [`decisions.md`](decisions.md)).
+- **Project-wide default:** `shops/fabricad.yaml`, with FabriCAD's rates. To describe a real shop, copy it to `shops/<shop>.yaml` and replace the values. `validator/fixtures/examples/shop_profile.shop_a.yaml` is the validator's example. Validation requests run from `validator/`, so they name a shared profile as `../shops/<shop>.yaml`.
 - **Conflicts:** differences between the consumers' conventions are listed in [`conflicts.md`](conflicts.md).
 
 ## Format
@@ -25,10 +25,10 @@ The validator's use of each key is in [`validator.md`](validator.md) and [`cover
 
 ## Adding a consumer
 
-- Add your keys to `schemas/shop_profile.schema.json`, optional unless every shop must have them. Keep them in one block if they're only yours, as `costing` is.
+- Add your keys to `validator/schemas/shop_profile.schema.json`, optional unless every shop must have them. Keep them in one block if they're only yours, as `costing` is.
 - Reuse existing sections (tools, materials, machines) instead of copying their data into your block.
 - Fill them in for `shops/fabricad.yaml`, or say here that the default doesn't cover them.
-- Add a section below for what you require. `tests/test_schemas.py` and `tests/test_shop_profiles.py` check the examples and every file in `shops/` against the schema.
+- Add a section below for what you require. `validator/tests/test_schemas.py` and `validator/tests/test_shop_profiles.py` check the examples and every file in `shops/` against the schema.
 
 ## Cost model
 
