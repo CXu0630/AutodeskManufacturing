@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cnc-dfm"
+version = "0.1.0"
+description = "CadQuery CNC milling DFM validator (see docs/validator.md)"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "cadquery==2.5.2",
+    "jsonschema>=4.21",
+    "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+cnc-dfm = "cnc_dfm.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:cadquery.*", "ignore::DeprecationWarning:pyparsing.*"]  # third-party, inside CadQuery
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["cadena-cadquery-conversion", "rules", "references"]  # separate service; read-only ruleset

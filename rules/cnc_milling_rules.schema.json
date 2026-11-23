@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cnc_milling_rules.schema.json",
+  "title": "CNC milling DFM ruleset",
+  "type": "object",
+  "required": ["schema_version", "ruleset", "rules", "sources", "open_items"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "ruleset": {
+      "type": "object",
+      "required": ["id", "title", "version", "date", "format", "units", "enums"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "version": {"type": "string"},
+        "date": {"type": "string", "format": "date"},
+        "format": {"type": "string"},
+        "units": {"type": "object"},
+        "enums": {"type": "object"}
+      }
+    },
+    "rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "short_name", "role", "reference", "url"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "short_name": {"type": "string"},
+          "role": {"enum": ["format", "provided", "fallback_1", "fallback_2"]},
+          "reference": {"type": "string"},
+          "url": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "open_items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "rules", "detail"],
+        "additionalProperties": false,
+        "properties": {
+          "type": {"type": "string"},
+          "rules": {"type": "string"},
+          "detail": {"type": "string"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "operator": {"enum": ["<", "<=", "==", "!=", ">=", ">"]},
+    "citation": {
+      "type": "object",
+      "required": ["source", "locator"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {"type": "string", "description": "id from the sources array"},
+        "locator": {"type": ["string", "null"], "description": "section, page, item, figure or table"}
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {"enum": ["threshold", "ratio", "comparison", "maximize", "minimize", "absence", "presence",
+                          "standard_size", "enum_value", "accessibility", "collision", "envelope", "annotation",
+                          "default_tolerance", "tolerance_table", "compound", "manual"]},
+        "approx": {"type": "boolean", "description": "true when the source gives an approximate value"},
+        "exception": {"type": "string"}
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "threshold"}}},
+         "then": {"required": ["parameter", "operator", "value", "unit"],
+                  "properties": {"operator": {"$ref": "#/$defs/operator"}, "value": {"type": "number"}}}},
+        {"if": {"properties": {"kind": {"const": "ratio"}}},
+         "then": {"required": ["numerator", "denominator", "operator", "value"],
+                  "properties": {"operator": {"$ref": "#/$defs/operator"}, "value": {"type": "number"}}}},
+        {"if": {"properties": {"kind": {"const": "comparison"}}},
+         "then": {"required": ["left", "operator", "right"], "properties": {"operator": {"$ref": "#/$defs/operator"}}}},
+        {"if": {"properties": {"kind": {"enum": ["maximize", "minimize"]}}}, "then": {"required": ["parameter"]}},
+        {"if": {"properties": {"kind": {"enum": ["absence", "presence"]}}}, "then": {"required": ["item"]}},
+        {"if": {"properties": {"kind": {"const": "standard_size"}}}, "then": {"required": ["parameter", "catalog"]}},
+        {"if": {"properties": {"kind": {"const": "enum_value"}}}, "then": {"required": ["parameter", "value"]}},
+        {"if": {"properties": {"kind": {"const": "accessibility"}}}, "then": {"required": ["min_access_directions"]}},
+        {"if": {"properties": {"kind": {"const": "collision"}}}, "then": {"required": ["bodies", "allowed_collisions"]}},
+        {"if": {"properties": {"kind": {"const": "envelope"}}},
+         "then": {"required": ["parameter", "operator", "value", "unit"],
+                  "properties": {"value": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}}}},
+        {"if": {"properties": {"kind": {"const": "annotation"}}},
+         "then": {"required": ["required"], "properties": {"required": {"type": "array", "items": {"type": "string"}}}}},
+        {"if": {"properties": {"kind": {"const": "default_tolerance"}}}, "then": {"required": ["plus_minus", "unit"]}},
+        {"if": {"properties": {"kind": {"const": "tolerance_table"}}},
+         "then": {"required": ["parameter", "lookup_key", "unit", "rows"], "properties": {"rows": {"type": "array", "minItems": 1}}}},
+        {"if": {"properties": {"kind": {"const": "compound"}}},
+         "then": {"required": ["checks"], "properties": {"checks": {"type": "array", "items": {"$ref": "#/$defs/check"}, "minItems": 2}}}},
+        {"if": {"properties": {"kind": {"const": "manual"}}}, "then": {"required": ["description"]}}
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "required": ["id", "rule_group", "category", "feature", "feature_label", "ears", "applies_to", "check",
+                   "source_value", "evaluation", "inputs_required", "rule_type", "rationale", "provenance", "notes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Z]+-\\d{2}(\\.\\d+)?$"},
+        "rule_group": {"type": "string", "pattern": "^[A-Z]+-\\d{2}$"},
+        "category": {"type": "string"},
+        "feature": {"type": "string", "pattern": "^[a-z_]+$", "description": "feature selector the rule applies to"},
+        "feature_label": {"type": "string"},
+        "ears": {
+          "type": "object",
+          "required": ["pattern", "strength", "subject", "text"],
+          "additionalProperties": false,
+          "properties": {
+            "pattern": {"enum": ["ubiquitous", "event_driven", "state_driven", "optional_feature", "unwanted_behaviour", "complex"]},
+            "strength": {"enum": ["shall", "should"]},
+            "subject": {"enum": ["part", "drawing", "part_model"]},
+            "text": {"type": "string"}
+          }
+        },
+        "applies_to": {
+          "type": "object",
+          "required": ["materials", "machines"],
+          "additionalProperties": false,
+          "properties": {
+            "materials": {"type": "array", "items": {"enum": ["metal", "plastic"]}, "minItems": 1, "uniqueItems": true},
+            "machines": {"type": "array", "items": {"enum": ["3-axis", "3+2-axis", "5-axis"]}, "minItems": 1, "uniqueItems": true},
+            "material_detail": {"type": "string"}
+          }
+        },
+        "check": {"$ref": "#/$defs/check"},
+        "source_value": {"type": "string", "description": "threshold as stated in the source, original units"},
+        "evaluation": {"enum": ["geometry", "geometry_with_inputs", "annotation", "material_data", "manual"]},
+        "inputs_required": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "rule_type": {"enum": ["feasibility", "limit", "cost", "best_practice", "documentation"]},
+        "rationale": {"type": "string"},
+        "provenance": {
+          "type": "object",
+          "required": ["tier", "assumption", "primary", "supporting"],
+          "additionalProperties": false,
+          "properties": {
+            "tier": {"enum": [1, 2, 3, 4]},
+            "assumption": {"type": "boolean"},
+            "primary": {"type": "array", "items": {"$ref": "#/$defs/citation"}},
+            "supporting": {"type": "array", "items": {"$ref": "#/$defs/citation"}}
+          }
+        },
+        "notes": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

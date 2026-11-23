@@ -2,7 +2,7 @@
 
     python predict.py part.py --material steel [--model rule|untrained|runs/x/best.pt]
                       [--counts decoded|head] [--stock 130x90x35] [--threads 10,10]
-                      [--shop ../shop-profiles/fabricad.json] [--usd-rate 1.16] [--out result.json]
+                      [--shop ../shops/fabricad.yaml] [--usd-rate 1.16] [--out result.json]
 
 `part.py` is a CadQuery script that assigns the part to `result` or `part` (a .step file also works).
 Models:
@@ -10,7 +10,7 @@ Models:
   untrained   OpsModel with random weights: checks the pipeline, numbers are meaningless
   PATH.pt     a checkpoint saved by train.py (best.pt / last.pt)
 Prices are in the shop profile's currency (`cost`, `total_cost`) with USD alongside, at the
-profile's `usd_rate` (USD per unit, set by hand) unless --usd-rate is given.
+profile's `costing.usd_rate` (USD per unit, set by hand) unless --usd-rate is given.
 Learned models predict features and clamps; cutting time per process comes from the
 rule estimator's geometry (volume / removal rate), as in training evaluation.
 """
@@ -27,8 +27,8 @@ from pathlib import Path
 
 import cadquery as cq
 
-from estimate import MATERIALS, estimate
-from pricing import DEFAULT_SHOP, load_shop, step_price
+from estimate import estimate
+from pricing import DEFAULT_SHOP, load_shop, model_material, resolve_material, step_price
 
 PROCS = ("milling", "drilling")
 
@@ -94,7 +94,7 @@ def predict(part: cq.Shape, material: str, model: str = "rule", stock: cq.Shape 
     from model import collate, decode
     net, info = load_model(model)
     graph, _ = brep_graph(part)
-    b = collate([{**graph, "material": int(est.material == "aluminium")}])
+    b = collate([{**graph, "material": model_material(resolve_material(shop, material))}])
     with torch.no_grad():
         dec = decode(net(b), b)[0]
 
@@ -148,14 +148,15 @@ def add_usd(res: dict, usd_rate: float) -> dict:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("part", type=Path, help="CadQuery script that assigns `result` or `part`, or a STEP file")
-    ap.add_argument("--material", required=True, choices=sorted(MATERIALS))
+    ap.add_argument("--material", required=True,
+                    help="a shop profile material name, or an alias: steel, aluminium (matched by tag)")
     ap.add_argument("--model", default="rule", help="rule | untrained | path to a train.py checkpoint")
     ap.add_argument("--counts", choices=("decoded", "head"), default="decoded",
                     help="learned models: counts from decoded face predictions or from the count head")
     ap.add_argument("--stock", help="box stock LxWxH in mm, centred on the part (default: bounding box)")
     ap.add_argument("--threads", default="", help="nominal sizes of threaded holes, e.g. 10,10,8")
     ap.add_argument("--shop", type=Path, default=DEFAULT_SHOP)
-    ap.add_argument("--usd-rate", type=float, help="USD per unit of the shop's currency (default: the profile's usd_rate)")
+    ap.add_argument("--usd-rate", type=float, help="USD per unit of the shop's currency (default: the profile's costing.usd_rate)")
     ap.add_argument("--out", type=Path, help="write the JSON here as well as to stdout")
     a = ap.parse_args(argv)
     if a.model not in ("rule", "untrained") and not Path(a.model).is_file():
@@ -163,7 +164,7 @@ def main(argv=None):
     part, shop = load_part(a.part), load_shop(a.shop)
     res = predict(part, a.material, a.model, box_stock(part, a.stock) if a.stock else None,
                   shop, [float(x) for x in a.threads.split(",") if x], a.counts)
-    res = add_usd(res, a.usd_rate or shop["usd_rate"])
+    res = add_usd(res, a.usd_rate or shop["costing"]["usd_rate"])
     res = {"input": str(a.part), **res}
     text = json.dumps(res, indent=2, ensure_ascii=False)
     if a.out:

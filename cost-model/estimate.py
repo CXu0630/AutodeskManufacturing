@@ -2,6 +2,8 @@
 
     estimate(part_shape, material="steel", stock=None, shop=None, threads_mm=None)
 
+material: a shop profile material name, or an alias such as steel / aluminium (pricing.MATERIAL_TAGS).
+
 Command line (CadQuery script -> JSON): predict.py --model rule.
 
 Pipeline: stock (bounding box unless given) - part = removed volume, split into connected
@@ -20,10 +22,8 @@ from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder
 
 from approach import TOUCH_TOL, _fmt, _point_on, _snap
-from pricing import load_shop, removal_rate, step_price, tool_size
+from pricing import load_shop, removal_rate, removal_table, resolve_material, step_price, tool_size, tools
 
-MATERIALS = {"steel": "steel", "baustahl": "steel", "aluminium": "aluminium", "aluminum": "aluminium",
-             "aluminiumlegierungen": "aluminium"}
 ANG_TOL = 1e-3   # |cross| of unit vectors for "parallel"
 AXIS_TOL = 0.05  # mm, coaxial / on-axis
 MIN_REGION_MM3 = 1.0  # boolean slivers below this are ignored
@@ -194,7 +194,7 @@ def estimate(part: cq.Shape | cq.Workplane, material: str, stock: cq.Shape | Non
     if isinstance(part, cq.Workplane):
         part = cq.Compound.makeCompound(part.vals()) if len(part.vals()) > 1 else part.val()
     shop = shop or load_shop()
-    mat = MATERIALS[material.lower()]
+    mat = resolve_material(shop, material)["name"]
     assumptions = []
     if stock is None:
         bb = part.BoundingBox()
@@ -225,12 +225,10 @@ def estimate(part: cq.Shape | cq.Workplane, material: str, stock: cq.Shape | Non
         prim = max(op, key=op.get)
         pv = cq.Vector(*prim)
         kind = "hole" if h else "milling"
-        p = shop["drilling" if h else "milling"]
+        proc = "drilling" if h else "milling"
         width = h["bore"] if h else _lateral_width(region, prim)
-        tool = tool_size(width, p["tools"], p.get("max_tool"))
-        if mat not in p["removal_rate"]:
-            raise ValueError(f"shop profile has no {'drilling' if h else 'milling'}.removal_rate for {mat}")
-        rate = removal_rate(p["removal_rate"][mat], tool)
+        tool = tool_size(width, tools(shop, proc), shop["costing"][proc].get("max_tool_mm"))
+        rate = removal_rate(removal_table(shop, proc, mat), tool)
         feats.append(Feature(kind, round(region.Volume(), 1), _fmt(prim),
                              [_fmt(d) for d in sorted(op, key=op.get, reverse=True)],
                              round(width, 2), round(_extent(region, pv), 2), tool,
@@ -244,5 +242,5 @@ def estimate(part: cq.Shape | cq.Workplane, material: str, stock: cq.Shape | Non
             steps.append(_step(process, fs, shop, list(threads_mm or [])))
     return Estimate(mat, [round(sbb.xlen, 2), round(sbb.ylen, 2), round(sbb.zlen, 2)],
                     round(sum(f.volume_mm3 for f in feats), 1), steps,
-                    round(sum(s.time_min for s in steps), 2), shop["units"]["currency"], round(sum(s.cost for s in steps), 2),
+                    round(sum(s.time_min for s in steps), 2), shop["costing"]["currency"], round(sum(s.cost for s in steps), 2),
                     feats, assumptions)

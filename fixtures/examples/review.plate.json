@@ -1,0 +1,48 @@
+{
+  "cross_checks": [
+    {
+      "agree": true,
+      "feature_id": "wall-0e6c9d51",
+      "independent_value": 0.7402,
+      "method": "ocp_distance",
+      "method_detail": "BRepExtrema_DistShapeShape between faces 14 and 30",
+      "quantity": "wall_thickness",
+      "script_value": 0.74,
+      "tolerance": 0.01
+    },
+    {
+      "agree": true,
+      "feature_id": "hole-5c0d2e17",
+      "independent_value": 32.0,
+      "method": "model_parameters",
+      "method_detail": "dowel_depth = 32 in sensor_plate.py",
+      "quantity": "hole_depth",
+      "script_value": 32.0,
+      "tolerance": 0.01
+    }
+  ],
+  "decisions": [
+    {
+      "decision": "needs_user",
+      "evidence": [
+        {
+          "detail": "BRepExtrema distance between pocket side face and outer face",
+          "kind": "cross_check",
+          "value": 0.7402
+        },
+        {
+          "detail": "pocket_w = 48.52 in sensor_plate.py; 50 / 2 - 48.52 / 2 = 0.74",
+          "kind": "model_source"
+        }
+      ],
+      "feature_id": "wall-0e6c9d51",
+      "rationale": "Independent OCP distance gives 0.74 mm, 0.022 mm under the metal minimum. The model sets the wall by pocket_w; whether the shop can hold it is the user's call.",
+      "rule_id": "W-01.1",
+      "user_question": "The wall between the pocket and the +Y face is 0.74 mm; the metal minimum is 0.762 mm. Accept it, or should the generator thicken it?"
+    }
+  ],
+  "iteration": 1,
+  "overrides": [],
+  "request_id": "plate-001",
+  "schema": "review/1"
+}

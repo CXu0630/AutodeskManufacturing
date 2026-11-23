@@ -29,19 +29,23 @@ vol = modal.Volume.from_name("cost-model-data", create_if_missing=True)
 def _with_code(image: modal.Image) -> modal.Image:
     for f in CODE:
         image = image.add_local_file(SRC / f, f"/opt/cost/{f}")
-    # pricing.DEFAULT_SHOP resolves to ../shop-profiles/ next to the code
-    return image.add_local_file(SRC.parent / "shop-profiles" / "fabricad.json", "/opt/shop-profiles/fabricad.json")
+    # pricing finds the shop profile at ../shops/ and the validator's contracts at ../src/ (schemas at ../schemas/)
+    repo = SRC.parent
+    image = image.add_local_file(repo / "shops" / "fabricad.yaml", "/opt/shops/fabricad.yaml")
+    for f in ("__init__.py", "contracts.py"):
+        image = image.add_local_file(repo / "src" / "cnc_dfm" / f, f"/opt/src/cnc_dfm/{f}")
+    return image.add_local_dir(repo / "schemas", "/opt/schemas")
 
 
 cad_image = _with_code(
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("libgl1", "libglu1-mesa", "libxrender1", "libxext6")
-    .pip_install("cadquery==2.5.2", "cadquery-ocp==7.7.2", "numpy==2.2.6")
+    .pip_install("cadquery==2.5.2", "cadquery-ocp==7.7.2", "numpy==2.2.6", "jsonschema==4.26.0", "pyyaml==6.0.4")
     .env({"PYTHONPATH": "/opt/cost"})
 )
 train_image = _with_code(
     modal.Image.debian_slim(python_version="3.11")
-    .pip_install("torch==2.5.1", "numpy==2.2.6")
+    .pip_install("torch==2.5.1", "numpy==2.2.6", "jsonschema==4.26.0", "pyyaml==6.0.4")
     .env({"PYTHONPATH": "/opt/cost"})
 )
 

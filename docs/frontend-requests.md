@@ -47,7 +47,7 @@ res = predict(part.shape, material="aluminium", model="rule", shop=None, threads
 Or on the command line, as JSON: `python cost-model/predict.py part.py --material aluminium [--model ...] [--out res.json]`.
 
 - **Pass the shape you already have** (`geo.Part.shape`). The geometry isn't rebuilt, and `face_ids` in the output refer to that shape's `Faces()` order, which `geometry.py` also uses.
-- **Material:** `steel` or `aluminium`; `aluminum` also works. Map the shop's material name to one of these, e.g. `Aluminum 6061` → `aluminium`. Other materials aren't priced yet.
+- **Material:** a `materials[].name` from the shop profile, or an alias (`steel`, `aluminium`, `aluminum`) matched by tag. A material needs removal rates in the profile to be priced, and the trained model accepts only steel and aluminium.
 - **Model:** `model="rule"` is the default and the one to use for now. It needs no torch, takes about 0.4 s and is validated on FabriCAD. A checkpoint path such as `runs/<run>/best.pt` switches to the trained model (needs torch 2.5.1, about 1.4 s). Make the model a server setting, not something the designer picks. The current checkpoint is trained only on the 30 preview parts.
 - **Threads:** sizes aren't in the geometry. If the UI collects them (e.g. "M5 × 4"), pass `threads_mm=[5, 5, 5, 5]`. Otherwise holes are priced as plain, which is slightly low.
 - **Stock:** optional `cq.Shape`; the default is the part's bounding box.
@@ -69,26 +69,28 @@ Or on the command line, as JSON: `python cost-model/predict.py part.py --materia
 
 ## 3. Shop profile: one shared file
 
-The cost model reads a JSON profile ([`shop-profile.md`](shop-profile.md); default `shop-profiles/fabricad.json`). The GUI's machinist form edits its own dict with different keys.
+The validator and the cost model share one YAML format, `shop_profile/1` ([`shop-profile.md`](shop-profile.md); files in `shops/`, default `shops/fabricad.yaml`). The GUI's machinist form edits its own dict with different keys.
 
-**Request:** have the Machinist view load and save a shared profile file, keeping the GUI's own keys alongside the cost model's. Consumers ignore keys they don't use. Then add a section for the GUI's keys, as "Adding a consumer" in `shop-profile.md`.
+**Request:** have the Machinist view load and save `shops/<shop>.yaml`, validated with `cnc_dfm.contracts.load_validated(path, "shop_profile")`. The schema rejects unknown keys. Any GUI-only key it really needs goes into the schema, following "Adding a consumer" in `shop-profile.md`. Shop limits such as minimum wall are thresholds, so they belong in the shop's rule override files, not the profile (D-33; [`conflicts.md`](conflicts.md) C-02).
 
-Overlap with the GUI's current keys:
+Where the GUI's current keys go:
 
-| GUI key | Cost-model key | Notes |
+| GUI key | Shop profile key | Notes |
 | --- | --- | --- |
-| `rate_usd_hr` | `milling.personnel_rate`, `machine_rate` (and the same for `drilling`) | The cost model splits labour from machine time, per process. Set `units.currency` to `USD` and `usd_rate` to 1.0 for a USD shop |
-| `setup_usd` | `setup` (min) | The cost model takes setup time, priced at the labour rate |
-| `tools` (end mills, Ø) | `milling.tools` (mm) | The cost model doesn't use reach |
-| `material` | key under `removal_rate` | Needs a removal-rate table per material |
-| `axes`, `min_wall_mm`, `min_drill_mm`, `max_drill_depth_ratio` | none | For checks, not cost |
+| `name` | `name` | Also add `source` (where the numbers came from); the schema requires it |
+| `machine`, `axes` | `machines[]`: `name`, `config` (`3-axis`, `3+2-axis`, `5-axis`) | The validator reads `setups` and `kinematics` here too |
+| `tools` rows `[id, type, Ø, reach]` | `tools.end_mills[]`: `diameter_mm`, `reach_mm` | The schema has no tool IDs or free-text types ([`conflicts.md`](conflicts.md) C-02) |
+| `material` | `materials[]`: `name`, `class`, `tags` | A list, not one per shop. Pricing a material needs its `costing.removal_rates_mm3_min` entry |
+| `rate_usd_hr` | `costing.<process>.personnel_rate_per_h`, `machine_rate_per_h` | The cost model splits labour from machine time, per process. For a USD shop, set `costing.currency: USD` and `usd_rate: 1.0` |
+| `setup_usd` | `costing.setup_min` | Setup as minutes, priced at the labour rate |
+| `min_wall_mm`, `min_drill_mm`, `max_drill_depth_ratio` | none: rule override files (`rule_overrides`) | Thresholds stay out of the profile (D-33) |
 
-The form should also expose `clamp` (minutes per clamp). It drives most of the price, about 88% of a step's time in FabriCAD.
-
-**Needs a decision first:** branch `validator` defines a third shop format, `shop_profile/1` (YAML, `schemas/shop_profile.schema.json`), covering machines, tools, materials and stock. Its schema sets `additionalProperties: false`, so it would reject the cost model's keys. Agree on one file before the GUI writes either.
+The form should also expose `costing.clamp_min` (minutes per clamp). It drives most of the price, about 88% of a step's time in FabriCAD.
 
 ## 4. Environment
 
 - **CadQuery:** the cost model is tested with `cadquery==2.5.2`, the version pinned in `requirements.txt`. The GUI's `requirements.txt` says `cadquery>=2.4`; pin it to match.
 - **Torch:** `torch==2.5.1` (`cost-model/requirements-train.txt`), only if a learned model is configured.
-- **Merge:** `manusense-gui` is on `serena` and the cost model on `cxu-sable`. Integration needs both on `main`, or one merged into the other.
+- **Packages:** `pip install -e .` from the repo root installs `cnc_dfm` with `jsonschema` and `pyyaml`. The cost model uses it to read shop profiles.
+- **Merge:** `manusense-gui` is on `serena`; the cost model and the validator are on `cxu-sable`. Integration needs them on one branch.
+- **Inconsistencies** between the GUI and the other components (issue JSON, severities, setups, face references, quantity) are tracked in [`conflicts.md`](conflicts.md).

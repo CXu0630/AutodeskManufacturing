@@ -1,45 +1,74 @@
 """Step time and price from operation counts. No CadQuery dependency (used by training too).
 
-Formulas recovered from FabriCAD (docs/cost-model.md); rates come from a shop profile.
-Every profile uses the units in UNITS (only the currency code is free); load_shop checks this.
-Other consumers may add keys; unknown keys are ignored. See docs/shop-profile.md.
+Formulas recovered from FabriCAD (docs/cost-model.md). Rates come from a shop profile
+(schemas/shop_profile.schema.json, shared with the validator): the cost model reads its
+`costing` block, `tools` and `materials`. See docs/shop-profile.md.
 """
 
 from __future__ import annotations
 
-import json
+import sys
 from pathlib import Path
 
-DEFAULT_SHOP = Path(__file__).resolve().parent.parent / "shop-profiles" / "fabricad.json"  # repo-wide default
+REPO = Path(__file__).resolve().parent.parent
+try:
+    from cnc_dfm import contracts
+except ImportError:  # not pip-installed (e.g. the Modal images): use the repo's src/
+    sys.path.insert(0, str(REPO / "src"))
+    from cnc_dfm import contracts
 
-# Standard units of a shop profile. Times (setup, clamp, fixed, per_feature, plain_hole,
-# tool_change) in min; thread_per_mm in min per mm of nominal thread size; personnel_rate
-# and machine_rate in currency/h; tools and max_tool (diameters) in mm; removal_rate in
-# mm3/min, keyed by material and then tool diameter. usd_rate = USD per 1 unit of currency.
-UNITS = {"time": "min", "cost_rate": "currency/h", "length": "mm", "removal_rate": "mm3/min"}
-_PROCESS_KEYS = {
-    "milling": {"personnel_rate", "personnel_on", "machine_rate", "fixed", "per_feature", "max_tool", "tools",
-                "removal_rate"},
-    "drilling": {"personnel_rate", "personnel_on", "machine_rate", "fixed", "plain_hole", "thread_per_mm",
-                 "tool_change", "tools", "removal_rate"},
-}
+DEFAULT_SHOP = REPO / "shops" / "fabricad.yaml"  # project-wide default
+
+# --material aliases -> shop profile material tag (validator vocabulary, D-10)
+MATERIAL_TAGS = {"steel": "mild_steel", "mild_steel": "mild_steel", "baustahl": "mild_steel",
+                 "aluminium": "aluminum", "aluminum": "aluminum"}
+MODEL_MATERIAL = {"mild_steel": 0, "aluminum": 1}  # trained model's material input (FabriCAD's two)
 
 
 def load_shop(path: Path | str | None = None) -> dict:
-    """Read a shop profile and check its units and keys."""
-    shop = json.loads(Path(path or DEFAULT_SHOP).read_text())
-    units = shop.get("units", {})
-    bad = {k: units.get(k) for k, v in UNITS.items() if units.get(k) != v}
-    if bad or not units.get("currency"):
-        raise ValueError(f"shop profile units must be {UNITS} plus a currency code; got {units}")
-    missing = [k for k in ("setup", "clamp", "usd_rate") if k not in shop]
-    missing += [f"{p}.{k}" for p, keys in _PROCESS_KEYS.items() for k in sorted(keys - set(shop.get(p, {})))]
-    if missing:
-        raise ValueError(f"shop profile is missing {missing}")
-    for p in _PROCESS_KEYS:
-        if shop[p]["personnel_on"] not in ("handling", "total"):
-            raise ValueError(f"{p}.personnel_on must be 'handling' or 'total'")
+    """Read a shop profile, check it against the shared schema, and require the `costing` block."""
+    path = path or DEFAULT_SHOP
+    shop = contracts.load_validated(path, "shop_profile")
+    if "costing" not in shop:
+        raise contracts.ContractError(f"{path}: no `costing` block, which the cost model needs (docs/shop-profile.md)")
     return shop
+
+
+def resolve_material(shop: dict, material: str) -> dict:
+    """A shop profile material by name, else the first one tagged like the alias (steel, aluminium, ...)."""
+    mats = shop.get("materials") or []
+    m = next((m for m in mats if m["name"].lower() == material.lower()), None)
+    tag = MATERIAL_TAGS.get(material.lower())
+    m = m or next((m for m in mats if tag and tag in (m.get("tags") or [])), None)
+    if m is None:
+        raise ValueError(f"material {material!r} is not in the shop profile: use one of "
+                         f"{[x['name'] for x in mats]} or an alias {sorted(MATERIAL_TAGS)}")
+    return m
+
+
+def model_material(m: dict) -> int:
+    """Material index for the trained model, from the profile material's tags."""
+    for tag in m.get("tags") or []:
+        if tag in MODEL_MATERIAL:
+            return MODEL_MATERIAL[tag]
+    raise ValueError(f"the trained model knows only {sorted(MODEL_MATERIAL)} (by tag); {m['name']!r} has neither")
+
+
+def tools(shop: dict, process: str) -> list[float]:
+    """Tool diameters [mm]: end mills for milling, drills for drilling."""
+    t = shop.get("tools") or {}
+    out = [e["diameter_mm"] for e in t.get("end_mills", [])] if process == "milling" else list(t.get("drills_mm", []))
+    if not out:
+        raise ValueError(f"shop profile has no {'tools.end_mills' if process == 'milling' else 'tools.drills_mm'}")
+    return sorted(out)
+
+
+def removal_table(shop: dict, process: str, material: str) -> list[list[float]]:
+    """[diameter mm, mm3/min] pairs for a profile material name."""
+    row = next((r for r in shop["costing"]["removal_rates_mm3_min"] if r["material"] == material), {})
+    if process not in row:
+        raise ValueError(f"shop profile has no costing.removal_rates_mm3_min {process} table for {material!r}")
+    return row[process]
 
 
 def tool_size(width: float, tools: list[float], cap: float | None = None) -> float:
@@ -48,9 +77,9 @@ def tool_size(width: float, tools: list[float], cap: float | None = None) -> flo
     return max(fits) if fits else min(tools)
 
 
-def removal_rate(table: dict[str, float], tool: float) -> float:
+def removal_rate(table: list[list[float]], tool: float) -> float:
     """mm^3/min for a tool diameter, interpolated in the shop's table."""
-    pts = sorted((float(k), v) for k, v in table.items())
+    pts = sorted((float(d), float(r)) for d, r in table)
     if tool <= pts[0][0]:
         return pts[0][1] * tool / pts[0][0]
     for (d0, r0), (d1, r1) in zip(pts, pts[1:]):
@@ -61,21 +90,22 @@ def removal_rate(table: dict[str, float], tool: float) -> float:
 
 def step_price(process: str, n_features: int, clamps: int, feature_cut_min: float,
                shop: dict, threads_mm: list[float] = ()) -> dict:
-    """Time [min] and cost (in the shop's currency) for one milling or drilling step.
+    """Time [min] and cost (in costing.currency) for one milling or drilling step.
 
     feature_cut_min: sum of volume / removal rate over the step's features.
     threads_mm: nominal sizes of threaded holes (drilling); other holes are plain.
     """
-    p = shop[process]
-    cut = feature_cut_min + p["fixed"]
+    c = shop["costing"]
+    p = c[process]
+    cut = feature_cut_min + p["fixed_min"]
     if process == "milling":
-        cut += p["per_feature"] * n_features
+        cut += p["per_feature_min"] * n_features
     else:
         n_thr = min(len(threads_mm), n_features)
-        cut += sum(list(threads_mm)[:n_thr]) * p["thread_per_mm"] + (n_features - n_thr) * p["plain_hole"]
-    handling = shop["setup"] + shop["clamp"] * clamps
-    time = cut + handling + p.get("tool_change", 0.0)
-    personnel = p["personnel_rate"] / 60 * (handling if p["personnel_on"] == "handling" else time)
-    machine = p["machine_rate"] / 60 * cut
+        cut += sum(list(threads_mm)[:n_thr]) * p["thread_min_per_mm"] + (n_features - n_thr) * p["plain_hole_min"]
+    handling = c["setup_min"] + c["clamp_min"] * clamps
+    time = cut + handling + p.get("tool_change_min", 0.0)
+    personnel = p["personnel_rate_per_h"] / 60 * (handling if p["personnel_on"] == "handling" else time)
+    machine = p["machine_rate_per_h"] / 60 * cut
     return {"cut_min": round(cut, 3), "time_min": round(time, 3), "cost": round(personnel + machine, 2),
             "breakdown": {"personnel": round(personnel, 2), "machine": round(machine, 2)}}

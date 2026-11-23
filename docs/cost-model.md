@@ -37,14 +37,14 @@ Run with the repo venv (CadQuery 2.5.2) from `cost-model/`. An estimate takes 0.
 ## Usage
 
 ```
-python predict.py examples/bracket.py --material steel --threads 10,10 [--model rule] [--stock 130x90x35] [--shop my_shop.json] [--out result.json]
+python predict.py examples/bracket.py --material steel --threads 10,10 [--model rule] [--stock 130x90x35] [--shop ../shops/my_shop.yaml] [--out result.json]
 ```
 
 **Input**
 - A CadQuery script that assigns the part to `result` or `part`. It runs in a subprocess with a 60 s timeout. A STEP file also works.
 - `--model`: `rule` (default), `untrained` (random weights, for checking the pipeline only), or a `train.py` checkpoint such as `runs/<run>/best.pt` (fetch with `modal volume get`). Learned models need torch.
 - `--counts`: for learned models, `decoded` (default: features from face types and same-feature edges, clamps from directions) or `head` (rounded count-head rates).
-- `--material`: `steel` or `aluminium`.
+- `--material`: a material name from the shop profile, or an alias: `steel`, `aluminium` (matched by tag). The trained model accepts only steel and aluminium.
 - `--stock`: raw stock L×W×H, centred on the part. Defaults to the part's bounding box.
 - `--threads`: nominal sizes of threaded holes. Threads aren't visible in the geometry, so without this every hole is priced as plain.
 - `--shop`: a shop profile ([`shop-profile.md`](shop-profile.md)).
@@ -66,7 +66,7 @@ Example (`bracket.py`, steel, two M10): milling has 2 features from +z and +x, s
 
 ## Shop profile
 
-Rates, times, tools and removal rates come from a JSON shop profile (`--shop`, default `shop-profiles/fabricad.json` at the repo root). The format is shared with other consumers; what the cost model requires of it is in [`shop-profile.md`](shop-profile.md#cost-model).
+Rates, times, tools and removal rates come from a YAML shop profile (`--shop`; default `shops/fabricad.yaml`). It is the validator's `shop_profile/1` format with a `costing` block added. What the cost model requires of it is in [`shop-profile.md`](shop-profile.md#cost-model). `pricing.py` validates it with `cnc_dfm.contracts`, so run `pip install -e .` from the repo root once, or have `src/` on the path.
 
 ## How the estimate works
 

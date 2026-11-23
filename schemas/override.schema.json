@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnc-dfm.local/schemas/override.schema.json",
+  "title": "Rule override file (rules/overrides/*.yaml)",
+  "description": "Per-shop thresholds keyed by statement id. The only place thresholds change.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "override/1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "overrides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/rule_id"
+          },
+          "field": {
+            "enum": [
+              "value",
+              "plus_minus",
+              "rows",
+              "minimum"
+            ],
+            "description": "check field replaced; kind, operator and parameter never change"
+          },
+          "value": {},
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "rule_id",
+          "field",
+          "value",
+          "reason"
+        ]
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name",
+    "source",
+    "overrides"
+  ]
+}

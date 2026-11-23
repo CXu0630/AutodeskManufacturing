@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnc-dfm.local/schemas/generator_brief.schema.json",
+  "title": "GeneratorBrief (brief.json)",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "generator_brief/1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "iteration": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parameters": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "parameters"
+      ]
+    },
+    "status": {
+      "enum": [
+        "changes_required",
+        "clean",
+        "blocked_on_user"
+      ]
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "material": {
+          "type": "object"
+        },
+        "machine": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "material",
+        "machine"
+      ]
+    },
+    "constraints": {
+      "type": "object",
+      "properties": {
+        "locked_features": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "cf_id": {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/cf_id"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "function": {
+                "type": "string",
+                "minLength": 1
+              },
+              "locator": {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/locator"
+              },
+              "model_parameters": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "locked": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/parameter_name"
+                }
+              },
+              "tolerances": {
+                "type": "array",
+                "items": {
+                  "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/tolerance"
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "cf_id",
+              "name",
+              "function",
+              "locator",
+              "model_parameters",
+              "locked",
+              "tolerances"
+            ]
+          }
+        },
+        "global": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "locked_features",
+        "global"
+      ]
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/issue"
+      }
+    },
+    "advisories": {
+      "type": "array",
+      "items": {
+        "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/advisory"
+      }
+    },
+    "pending_user": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "summary": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "summary"
+      ]
+    },
+    "acceptance": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "iteration",
+    "model",
+    "status",
+    "context",
+    "constraints",
+    "issues",
+    "advisories",
+    "pending_user",
+    "acceptance"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "clean"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "issues": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,379 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnc-dfm.local/schemas/feature_inventory.schema.json",
+  "title": "FeatureInventory (features.json)",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "feature_inventory/1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "iteration": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ]
+    },
+    "part": {
+      "type": "object",
+      "properties": {
+        "bbox_mm": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+            },
+            "max": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+            },
+            "size": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max",
+            "size"
+          ]
+        },
+        "volume_mm3": {
+          "type": "number"
+        },
+        "solid_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "face_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "face_types": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "stock_estimate_mm": {
+          "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+        },
+        "derived_setups": {
+          "type": "array",
+          "items": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/direction"
+          }
+        },
+        "uncertainty_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "parameters": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/parameter_name"
+          },
+          "additionalProperties": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+          }
+        },
+        "items": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/check_item"
+          },
+          "additionalProperties": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "description": "presence of each absence / presence check item; missing or null = unknown"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "bbox_mm",
+        "volume_mm3",
+        "solid_count",
+        "face_count",
+        "face_types",
+        "stock_estimate_mm",
+        "derived_setups"
+      ]
+    },
+    "recognized_selectors": {
+      "type": "array",
+      "items": {
+        "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_selector"
+      },
+      "uniqueItems": true,
+      "description": "Selectors whose recognizer ran. A rule whose feature is not listed is not_evaluated, never not_applicable."
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "feature_id": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+          },
+          "type": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_selector"
+          },
+          "subtype": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "selectors": {
+            "type": "array",
+            "items": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_selector"
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Every ruleset `feature` value this feature answers to; includes `type`"
+          },
+          "recognizer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "point_mm": {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+              },
+              "axis": {
+                "anyOf": [
+                  {
+                    "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "point_mm",
+              "axis"
+            ]
+          },
+          "parameters": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/parameter_name"
+            },
+            "additionalProperties": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/value"
+            }
+          },
+          "access_directions": {
+            "type": "array",
+            "items": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/direction"
+            }
+          },
+          "adjacent_feature_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+            }
+          },
+          "confidence": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/confidence"
+          },
+          "uncertainty_mm": {
+            "type": "number",
+            "minimum": 0
+          },
+          "critical_feature_id": {
+            "anyOf": [
+              {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/cf_id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "faces": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Face indices for this run only"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "feature_id",
+          "type",
+          "subtype",
+          "selectors",
+          "recognizer",
+          "location",
+          "parameters",
+          "access_directions",
+          "adjacent_feature_ids",
+          "confidence",
+          "uncertainty_mm",
+          "critical_feature_id",
+          "faces"
+        ]
+      }
+    },
+    "bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cf_id": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/cf_id"
+          },
+          "status": {
+            "enum": [
+              "bound",
+              "ambiguous",
+              "not_found"
+            ]
+          },
+          "feature_id": {
+            "anyOf": [
+              {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "feature_id": {
+                  "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+                },
+                "distance_mm": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "feature_id",
+                "distance_mm"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "cf_id",
+          "status",
+          "feature_id",
+          "candidates",
+          "reason"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "bound"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "feature_id": {
+                  "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/feature_id"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "unrecognized": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "faces": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 1
+          },
+          "point_mm": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+          },
+          "area_mm2": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "faces",
+          "point_mm",
+          "area_mm2",
+          "reason"
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "iteration",
+    "model",
+    "part",
+    "recognized_selectors",
+    "features",
+    "bindings",
+    "unrecognized"
+  ]
+}

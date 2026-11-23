@@ -1,0 +1,10 @@
+schema: validation_request/1
+request_id: golden-machine_3axis
+iteration: 1
+previous_report: null
+model: {path: fixtures/models/side_hole_block.py, entrypoint: build, parameters: {}, units: mm}
+context:
+  shop_profile: fixtures/examples/shop_profile.shop_a.yaml
+  material: {class: metal, detail: 6061-T6}
+  machine: {name: vf4, setups: ["+Z", "-Z"]}
+critical_features: []

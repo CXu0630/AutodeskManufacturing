@@ -1,0 +1,54 @@
+schema: shop_profile/1
+name: fabricad
+source: Rates recovered from the FabriCAD preview data (cost-model/, docs/cost-model.md), 2026-11
+description: >-
+  Project-wide default. FabriCAD's synthetic generator shop: 3-axis milling and drilling,
+  structural steel and aluminium. Replace the values to describe a real shop.
+machines:
+  - name: fabricad-mill
+    config: 3-axis
+    setups: ["+Z", "-Z", "+X", "-X", "+Y", "-Y"]
+tools:
+  end_mills:
+    - {diameter_mm: 3}
+    - {diameter_mm: 6}
+    - {diameter_mm: 8}
+    - {diameter_mm: 10}
+    - {diameter_mm: 12}
+    - {diameter_mm: 16}
+    - {diameter_mm: 20}
+    - {diameter_mm: 25}
+    - {diameter_mm: 32}
+    - {diameter_mm: 40}
+  drills_mm: [4, 7, 8, 9, 10, 11, 12, 14, 16, 20]
+materials:
+  - {name: Baustahl, class: metal, tags: [mild_steel]}
+  - {name: Aluminiumlegierungen, class: metal, tags: [aluminum]}
+blank_type: stock
+costing:
+  currency: EUR
+  usd_rate: 1.16            # set by hand, 2026-11
+  setup_min: 5.0
+  clamp_min: 3.0
+  milling:
+    personnel_rate_per_h: 35.0
+    personnel_on: handling
+    machine_rate_per_h: 60.78
+    fixed_min: 0.253
+    per_feature_min: 0.179
+    max_tool_mm: 40
+  drilling:
+    personnel_rate_per_h: 30.0
+    personnel_on: total
+    machine_rate_per_h: 2.90
+    fixed_min: 0.1667
+    plain_hole_min: 0.166667   # 10 s
+    thread_min_per_mm: 0.033333  # 2 s per mm of nominal size
+    tool_change_min: 0.1667
+  removal_rates_mm3_min:     # [tool diameter mm, mm3/min]
+    - material: Baustahl
+      milling: [[6, 76394], [8, 91912], [10, 110008], [12, 130348], [16, 143239], [20, 183346], [25, 231017], [32, 267380], [40, 302522]]
+      drilling: [[4, 10000], [7, 28000], [8, 40000], [9, 45000], [10, 60000], [11, 66000], [12, 84000], [20, 180000]]
+    - material: Aluminiumlegierungen
+      milling: [[3, 89127], [8, 218361], [10, 401070], [12, 499110], [16, 561499], [20, 668451], [25, 847061], [32, 1044454], [40, 1403747]]
+      drilling: [[7, 56000], [8, 80000], [10, 120000], [12, 168000], [14, 196000], [16, 256000], [20, 360000]]

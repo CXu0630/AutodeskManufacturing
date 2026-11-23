@@ -1,0 +1,345 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnc-dfm.local/schemas/shop_profile.schema.json",
+  "title": "Shop profile (context.shop_profile)",
+  "description": "Shop-specific setup: machines, tools, catalogs, materials and threshold overrides.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "shop_profile/1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "machines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "config": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/machine_config"
+          },
+          "envelope_mm": {
+            "anyOf": [
+              {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "setups": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/direction"
+                },
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kinematics": {
+            "anyOf": [
+              {
+                "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/kinematics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "config"
+        ]
+      },
+      "minItems": 1
+    },
+    "tools": {
+      "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/tools"
+    },
+    "thread_series": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "thread designations the shop can tap (catalog for T-02.1, T-04)"
+    },
+    "stock_sizes_mm": {
+      "type": "array",
+      "items": {
+        "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/vec3"
+      },
+      "description": "standard stock sizes (catalog for S-03)"
+    },
+    "materials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "class": {
+            "$ref": "https://cnc-dfm.local/schemas/common.schema.json#/$defs/material_class"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "hardness_hrc": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "class"
+        ]
+      }
+    },
+    "blank_type": {
+      "enum": [
+        "stock",
+        "casting",
+        "forging",
+        "weldment",
+        null
+      ]
+    },
+    "rule_overrides": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "override/1 files, applied before the request overrides"
+    },
+    "costing": {
+      "type": "object",
+      "description": "Cost model (cost-model/, docs/shop-profile.md): rates and times that price predicted operations. Required by the cost model only. Tool diameters come from tools.end_mills (milling) and tools.drills_mm (drilling).",
+      "properties": {
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "ISO 4217 code of every rate in this block"
+        },
+        "usd_rate": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "USD per 1 unit of currency, set by hand; 1.0 for a USD shop"
+        },
+        "setup_min": {
+          "type": "number",
+          "minimum": 0,
+          "description": "setup time per step (one step per process)"
+        },
+        "clamp_min": {
+          "type": "number",
+          "minimum": 0,
+          "description": "handling time per clamp"
+        },
+        "milling": {
+          "type": "object",
+          "properties": {
+            "personnel_rate_per_h": {
+              "type": "number",
+              "minimum": 0,
+              "description": "costing.currency per hour"
+            },
+            "personnel_on": {
+              "enum": [
+                "handling",
+                "total"
+              ],
+              "description": "labour billed on setup + clamping time only, or on the whole step"
+            },
+            "machine_rate_per_h": {
+              "type": "number",
+              "minimum": 0,
+              "description": "costing.currency per hour, billed on cutting time"
+            },
+            "fixed_min": {
+              "type": "number",
+              "minimum": 0,
+              "description": "fixed cutting time per step"
+            },
+            "per_feature_min": {
+              "type": "number",
+              "minimum": 0,
+              "description": "extra cutting time per feature"
+            },
+            "max_tool_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "largest end mill used for costing, even if a feature is wider"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "personnel_rate_per_h",
+            "personnel_on",
+            "machine_rate_per_h",
+            "fixed_min",
+            "per_feature_min",
+            "max_tool_mm"
+          ]
+        },
+        "drilling": {
+          "type": "object",
+          "properties": {
+            "personnel_rate_per_h": {
+              "type": "number",
+              "minimum": 0,
+              "description": "costing.currency per hour"
+            },
+            "personnel_on": {
+              "enum": [
+                "handling",
+                "total"
+              ],
+              "description": "labour billed on setup + clamping time only, or on the whole step"
+            },
+            "machine_rate_per_h": {
+              "type": "number",
+              "minimum": 0,
+              "description": "costing.currency per hour, billed on cutting time"
+            },
+            "fixed_min": {
+              "type": "number",
+              "minimum": 0,
+              "description": "fixed cutting time per step"
+            },
+            "plain_hole_min": {
+              "type": "number",
+              "minimum": 0,
+              "description": "per unthreaded hole"
+            },
+            "thread_min_per_mm": {
+              "type": "number",
+              "minimum": 0,
+              "description": "per threaded hole, times its nominal size (M10 -> 10)"
+            },
+            "tool_change_min": {
+              "type": "number",
+              "minimum": 0,
+              "description": "fixed per drilling step"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "personnel_rate_per_h",
+            "personnel_on",
+            "machine_rate_per_h",
+            "fixed_min",
+            "plain_hole_min",
+            "thread_min_per_mm",
+            "tool_change_min"
+          ]
+        },
+        "removal_rates_mm3_min": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "material": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a materials[].name"
+              },
+              "milling": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "minItems": 1,
+                "description": "[tool diameter mm, removal rate mm3/min] pairs; interpolated between diameters"
+              },
+              "drilling": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "minItems": 1,
+                "description": "[tool diameter mm, removal rate mm3/min] pairs; interpolated between diameters"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "material"
+            ]
+          },
+          "description": "removal rate by material, process and tool diameter"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "currency",
+        "usd_rate",
+        "setup_min",
+        "clamp_min",
+        "milling",
+        "drilling",
+        "removal_rates_mm3_min"
+      ]
+    },
+    "evaluation": {
+      "type": "object",
+      "properties": {
+        "approx_tolerance_rel": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0.05
+        }
+      },
+      "additionalProperties": false,
+      "required": []
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name",
+    "source",
+    "machines"
+  ]
+}
