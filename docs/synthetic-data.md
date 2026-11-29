@@ -2,7 +2,7 @@
 
 The trained B-rep model ([`cost-model.md`](cost-model.md)) needs far more labelled parts than FabriCAD's 30 preview samples, and the 1k release may not arrive in time. `cost-model/synth.py` generates parts whose labels are known by construction. It writes graphs in `dataset.py`'s format, so `train.py` trains on them unchanged.
 
-**Status:** prototype. It generates valid parts, matched to FabriCAD's preview distribution and clamp convention. One model has been trained on 1k parts (results below).
+**Status:** prototype. It generates box and turned parts, matched to FabriCAD's preview distribution and clamp convention. One model has been trained, on 1k box-only parts from an earlier version (results below).
 
 ## Usage
 
@@ -16,8 +16,12 @@ About 2.3 s per part per core on a laptop: 1,000 parts in 5 min on 8 cores, 10k 
 
 ## How a part is made
 
-1. **Stock:** a box with sides from FabriCAD's steps (50–300 mm, every 50); 10% are 20 mm plates. Material is steel or aluminium, 50/50.
-2. **Features** (distributions from FabriCAD's preview, see Matching FabriCAD):
+1. **Stock:** material is steel or aluminium, 50/50.
+   - **Box** (73%): sides from FabriCAD's steps (50–300 mm, every 50); 10% are 20 mm plates.
+   - **Turned shaft** (27%, FabriCAD's 8 of 30): a cylinder 250–500 mm long and 40–90 mm across, along +z from z = 0, turned to 3–6 sections joined by shoulders or tapers. As in `dataset.py`, the turned shaft is the "before" state: turning isn't labelled, only what's milled and drilled afterwards. A shaft gets:
+     - drilling (7 in 8): 1–2 centred blind holes in the end faces, countersunk or counterbored, never threaded, as in FabriCAD;
+     - milling (6 in 8): one keyway slot from +x, 0.12–0.2 × diameter + 3 mm wide and 0.1–0.2 × diameter deep.
+2. **Features on boxes** (distributions from FabriCAD's preview, see Matching FabriCAD):
    - each process is present with FabriCAD's frequency, and its feature count is drawn from FabriCAD's counts per step;
    - milling features land on any of the 6 faces, while holes share 1–4 faces;
    - types are drawn with FabriCAD's frequencies plus 3, so rare types still appear: 12 milling types, 5 hole types (table below);
@@ -85,7 +89,7 @@ On FabriCAD the rule gets 15/16 milling and 23/25 drilling feature counts exact,
 
 ## First training run (`synth-1k-v1`)
 
-Trained on 993 generated parts (793 train, 200 synthetic validation), 300 epochs on Modal's L4 (7 min), best at epoch 200. Tested on FabriCAD's 27 non-welded preview graphs (`--test`), never trained on.
+Trained on 993 generated box parts (before turned shafts were added) (793 train, 200 synthetic validation), 300 epochs on Modal's L4 (7 min), best at epoch 200. Tested on FabriCAD's 27 non-welded preview graphs (`--test`), never trained on.
 
 | | Synthetic val: model | Synthetic val: rule | FabriCAD box (19): model | FabriCAD box (19): rule | FabriCAD turned (8): model |
 | --- | --- | --- | --- | --- | --- |
@@ -98,12 +102,11 @@ Trained on 993 generated parts (793 train, 200 synthetic validation), 300 epochs
 | Face direction accuracy | 98% | — | 87% | — | — |
 
 - **On box parts the model transfers.** It beats the rule on milling clamps, the main price driver, and ties it on price. Nineteen parts is too few to call it better.
-- **On turned parts it fails.** FabriCAD's 8 worst graphs are exactly its 8 cylinder-stock parts (turned, then milled or drilled), where the rule is exact. The generator makes no cylinders, so this is the first gap to close.
+- **On turned parts it fails.** FabriCAD's 8 worst graphs are exactly its 8 cylinder-stock parts (turned, then milled or drilled), where the rule is exact. The generator made no cylinders then. Turned shafts are now generated, and the rule estimator agrees with their labels on 20 of 20 test parts, as it does on FabriCAD's.
 - **Face types transfer poorly** (79% → 57%). The templates are FabriCAD's shapes, not its exact proportions.
 
 ## Not generated yet
 
-- cylinder stock and turning (8 of 30 FabriCAD parts): the model's worst FabriCAD results;
 - welding;
 - features on faces created by earlier features (e.g. a hole in a pocket wall);
 - features not aligned with the axes.
@@ -119,4 +122,6 @@ Trained on 993 generated parts (793 train, 200 synthetic validation), 300 epochs
 - **The rule estimator merges touching features.** Without a clearance check it got only 31% of milling feature counts right on generated parts, against 84% with it. That's an estimator limit (connected removed regions), not a generator bug.
 - **Parallel booleans crash at random.** CadQuery runs every boolean on OpenCascade's thread pool. On macOS those threads have small stacks, and some curved-surface intersections overflow them: the worker dies with SIGBUS, and a re-run of the same seed succeeds. `approach.py` makes CadQuery run booleans on the calling thread. Results are unchanged.
 - **A crashed pool worker hangs `imap`.** The pool replaces the worker but never returns its task, so `synth.py` waits on each part with a timeout and recycles workers every 20 parts.
+- **Don't edit `synth.py` while a run is going.** Workers restart every 20 parts by re-importing it from disk (macOS uses spawn), so later parts would come from the new code, on a different random stream: a mixed, unreproducible dataset. Stop the run, edit, regenerate.
+- **Shaft holes must be blind.** Through holes from both ends of a 400 mm shaft met in the middle, and the rule estimator counted the pair as one hole.
 - **Tool solids extend 1 mm past the stock surface** (`PAD`), so cuts never share a face with the stock. Coplanar booleans fail or leave slivers.

@@ -11,6 +11,7 @@ step price from pricing.step_price with the tool FabriCAD would pick. See docs/s
 from __future__ import annotations
 
 import argparse
+import itertools
 import math
 import pickle
 import random
@@ -54,6 +55,13 @@ TYPE_WEIGHT = {  # FabriCAD preview feature counts, +3 so rare types still appea
     "through_shoulder_chamfer": 3, "through_shoulder": 2, "hex_pocket": 1,
     "hole_cbore_thread": 30, "hole_csk_thread": 30, "hole_cbore": 20, "hole_csk": 20, "hole_fit": 14}
 TRIES = 10  # placement attempts per feature
+# Turned parts (8 of 30 in the preview): a shaft, 1-2 axial holes in the ends, often one keyway
+TURNED = 8 / 30
+SHAFT_LENGTHS = [250, 300, 350, 400, 500]
+SHAFT_DIAMETERS = [40, 50, 60, 70, 90]
+TURNED_HAS_STEP = {"milling": 6 / 8, "drilling": 7 / 8}
+TURNED_N_HOLES = {1: 1, 2: 6}
+TURNED_HOLE_TYPES = {"hole_csk": 9, "hole_cbore": 4}
 # normal -> in-face x direction; the face's v direction is normal x u
 FACES = {(0, 0, 1): (1, 0, 0), (0, 0, -1): (1, 0, 0), (1, 0, 0): (0, 1, 0),
          (-1, 0, 0): (0, 1, 0), (0, 1, 0): (1, 0, 0), (0, -1, 0): (1, 0, 0)}
@@ -65,6 +73,16 @@ HOLES = ["hole_fit", "hole_cbore", "hole_csk", "hole_cbore_thread", "hole_csk_th
 
 class Face:
     """A stock face: plane on the face, extents A (along u) and B (along v), thickness T (along -n)."""
+
+    @classmethod
+    def end(cls, top: bool, length: float, radius: float) -> Face:
+        """An end face of a shaft along +z from z = 0 (holes there are centred on the axis)."""
+        f = cls.__new__(cls)
+        f.n, f.u = cq.Vector(0, 0, 1 if top else -1), cq.Vector(1, 0, 0)
+        f.v = f.n.cross(f.u)
+        f.A = f.B = 2 * radius
+        f.T, f.o, f.dir = length, cq.Vector(0, 0, length if top else 0), (0, 0, 1 if top else -1)
+        return f
 
     def __init__(self, n: tuple, dims: tuple):
         self.n, self.u = cq.Vector(*n), cq.Vector(*FACES[n])
@@ -154,16 +172,19 @@ def milling_tool(r: random.Random, kind: str, f: Face):
     return prof.extrude(A + 2 * PAD).val(), w - c
 
 
-def hole_tool(r: random.Random, kind: str, f: Face):
-    """(tool solid, bore mm, thread mm or None) for a hole on face f."""
+def hole_tool(r: random.Random, kind: str, f: Face, centred: bool = False, blind: bool = False):
+    """(tool solid, bore mm, thread mm or None) for a hole on face f.
+
+    centred: on the face centre (shaft ends). blind: never through (FabriCAD's shaft holes are short).
+    """
     dia = r.choice([x for x in DRILLS if x * 1.6 + 2 * MARGIN < min(f.A, f.B)] or [None])
     if dia is None:
         return None
     head = 1.6 * dia  # counterbore / countersink diameter (FabriCAD preview: 32 for Ø20)
-    through = r.random() < 0.5 or f.T < 3 * dia
+    through = not blind and (r.random() < 0.5 or f.T < 3 * dia)
     depth = f.T + PAD if through else r.uniform(1.5 * dia, min(5 * dia, f.T - 3))
-    cu = r.uniform(-f.A / 2 + head / 2 + MARGIN, f.A / 2 - head / 2 - MARGIN)
-    cv = r.uniform(-f.B / 2 + head / 2 + MARGIN, f.B / 2 - head / 2 - MARGIN)
+    cu = 0.0 if centred else r.uniform(-f.A / 2 + head / 2 + MARGIN, f.A / 2 - head / 2 - MARGIN)
+    cv = 0.0 if centred else r.uniform(-f.B / 2 + head / 2 + MARGIN, f.B / 2 - head / 2 - MARGIN)
     top = f.o + f.u * cu + f.v * cv + f.n * PAD
     down = -f.n
     solid = cq.Solid.makeCylinder(dia / 2, depth + PAD, top, down)
@@ -174,6 +195,43 @@ def hole_tool(r: random.Random, kind: str, f: Face):
         solid = solid.fuse(cq.Solid.makeCylinder(head / 2, PAD, top, down),
                            cq.Solid.makeCone(head / 2, dia / 2, h, top + down * PAD, down))
     return solid, float(dia), float(dia) if kind.endswith("_thread") else None
+
+
+def turned_stock(r: random.Random):
+    """A stepped shaft along +z from z = 0, as FabriCAD's turning leaves it.
+
+    Returns (solid, segments [(z0, z1, radius)], length, stock diameter).
+    """
+    L, D = float(r.choice(SHAFT_LENGTHS)), float(r.choice(SHAFT_DIAMETERS))
+    n = r.randint(3, 6)
+    cuts = sorted(r.uniform(20, L - 20) for _ in range(n - 1))
+    zs = [0.0, *cuts, L]
+    radii = [r.uniform(0.35, 0.95) * D / 2 for _ in range(n)]
+    radii[r.randrange(n)] = r.uniform(0.9, 0.97) * D / 2  # one section close to the stock
+    pts, segs = [(0.0, 0.0)], []
+    for i, rad in enumerate(radii):
+        z0, z1 = zs[i], zs[i + 1]
+        taper = r.uniform(2, min(10, (z1 - z0) / 3)) if i and r.random() < 0.5 else 0.0  # cone from the last radius
+        pts += [(rad, z0 + taper), (rad, z1)] if taper else [(rad, z0), (rad, z1)]
+        segs.append((z0 + taper, z1, rad))
+    pts.append((0.0, L))
+    clean = [pts[0]] + [q for a, q in itertools.pairwise(pts) if q != a]
+    solid = cq.Workplane("XZ").polyline(clean).close().revolve(360, (0, 0, 0), (0, 1, 0)).val()
+    return solid, segs, L, D
+
+
+def keyway_tool(r: random.Random, segs: list, D: float):
+    """(tool solid, width) for a keyway slot milled from +x into one shaft section, or None."""
+    w = r.uniform(0.12, 0.2) * D + 3
+    fits = [(z0, z1, rad) for z0, z1, rad in segs if z1 - z0 > 2 * w + 2 * MARGIN and rad > w]
+    if not fits:
+        return None
+    z0, z1, rad = r.choice(fits)
+    length = r.uniform(2 * w, min(80.0, z1 - z0 - 2 * MARGIN))
+    zc = r.uniform(z0 + MARGIN + length / 2, z1 - MARGIN - length / 2)
+    depth = r.uniform(0.1, 0.2) * D
+    plane = cq.Plane(origin=(rad + PAD, 0, zc), xDir=(0, 0, 1), normal=(1, 0, 0))
+    return cq.Workplane(plane).slot2D(length, w).extrude(-(depth + PAD)).val(), w
 
 
 def _pick(r: random.Random, weights: dict):
@@ -188,34 +246,53 @@ def fabricad_clamps(process: str, n_features: int, n_dirs: int, r: random.Random
     return max(1, min(n_features, n_dirs + _pick(r, MILL_CLAMP_EXTRA)))
 
 
-def make_part(seed: int, shop: dict, touch: float = 0.1) -> dict | None:
+def make_part(seed: int, shop: dict, touch: float = 0.1, turned_share: float = TURNED) -> dict | None:
     """One synthetic graph (dataset.py format), or None if the part came out invalid.
 
     touch: share of features allowed to touch earlier ones (they never overlap). Touching
     features merge into one removed region, which the rule estimator counts as one.
+    turned_share: share of parts that are turned shafts instead of boxes. The stock passed to
+    the labels and the rule baseline is then the turned shaft, as in dataset.py.
     """
     r = random.Random(seed)
-    dims = tuple(float(r.choice(SIZES)) for _ in range(3))
-    if r.random() < 0.1:
-        dims = (dims[0], dims[1], 20.0)  # plate
-    stock = cq.Solid.makeBox(*dims, cq.Vector(*(-x / 2 for x in dims)))
+    turned = r.random() < turned_share
+    if turned:
+        stock, segs, L, D = turned_stock(r)
+        dims = (L, D)
+        has = TURNED_HAS_STEP
+    else:
+        dims = tuple(float(r.choice(SIZES)) for _ in range(3))
+        if r.random() < 0.1:
+            dims = (dims[0], dims[1], 20.0)  # plate
+        stock = cq.Solid.makeBox(*dims, cq.Vector(*(-x / 2 for x in dims)))
+        has = HAS_STEP
     material = r.choice(MATERIALS)
     mat = resolve_material(shop, material)["name"]
     plan = []  # (process, kind, n, removed solid, width/bore, thread)
     part = stock
-    procs = [p for p in ("milling", "drilling") if r.random() < HAS_STEP[p]] or [r.choice(("milling", "drilling"))]
+    procs = [p for p in ("milling", "drilling") if r.random() < has[p]] or [r.choice(("milling", "drilling"))]
     for process in procs:
-        kinds = {k: TYPE_WEIGHT[k] + 3 for k in (MILLING if process == "milling" else HOLES)}
-        k = _pick(r, N_FEATURES[process])
-        # milling features land on any face (FabriCAD spreads them); holes share a few faces
-        dirs = list(FACES) if process == "milling" else r.sample(list(FACES), min(k, _pick(r, DRILL_DIRS)))
+        if turned and process == "milling":
+            kinds, k, dirs = {"slot": 1}, 1, [(1, 0, 0)]
+        elif turned:
+            kinds, k = TURNED_HOLE_TYPES, _pick(r, TURNED_N_HOLES)
+            dirs = [(0, 0, 1), (0, 0, -1)] if k == 2 else [r.choice([(0, 0, 1), (0, 0, -1)])]
+        else:
+            kinds = {k: TYPE_WEIGHT[k] + 3 for k in (MILLING if process == "milling" else HOLES)}
+            k = _pick(r, N_FEATURES[process])
+            # milling features land on any face (FabriCAD spreads them); holes share a few faces
+            dirs = list(FACES) if process == "milling" else r.sample(list(FACES), min(k, _pick(r, DRILL_DIRS)))
         unused = list(dirs) if process == "drilling" else []
         for _ in range(k):
             for _ in range(TRIES):
                 n = unused[0] if unused else r.choice(dirs)  # every chosen drilling face gets a hole
                 kind = _pick(r, kinds)
-                made = (milling_tool(r, kind, Face(n, dims)) if process == "milling"
-                        else hole_tool(r, kind, Face(n, dims)))
+                if turned:
+                    end = Face.end(n[2] > 0, L, segs[-1][2] if n[2] > 0 else segs[0][2])
+                    made = keyway_tool(r, segs, D) if process == "milling" else hole_tool(r, kind, end, centred=True, blind=True)
+                else:
+                    made = (milling_tool(r, kind, Face(n, dims)) if process == "milling"
+                            else hole_tool(r, kind, Face(n, dims)))
                 if not made:
                     continue
                 tool, width = made[0], made[1]
@@ -272,7 +349,8 @@ def make_part(seed: int, shop: dict, touch: float = 0.1) -> dict | None:
     return {"id": f"synth_{seed:07d}", "sample": f"synth_{seed:07d}", "material": MATERIALS.index(material),
             "welded": False, **graph, "face_type": face_type, "face_inst": face_inst, "face_dir": face_dir,
             "edge_same": edge_same, "counts": counts, "steps": steps, "rule_counts": rule,
-            "rule_cut_min": rule_cut, "unlabelled_machined": 0, "stock_mm": dims}
+            "rule_cut_min": rule_cut, "unlabelled_machined": 0, "stock_mm": dims,
+            "turned": turned}
 
 
 def _job(args):
