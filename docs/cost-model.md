@@ -15,6 +15,20 @@ git clone --depth 1 https://github.com/cimtt-kiel/FabriCAD.git cost-model/data/F
 
 Format reference: `cost-model/data/FabriCAD/data/README.md`. Check it with `python -I cost-model/data/FabriCAD/scripts/validate_preview.py --data-dir cost-model/data/FabriCAD/data/preview` (30/30 pass).
 
+### Other datasets (not used)
+
+Checked 2026-11-29 as substitutes while the FabriCAD release is pending. None has clamp or setup labels or costs.
+
+| Dataset | Licence | Contents | Limits |
+| --- | --- | --- | --- |
+| [MachinePlan-10K](https://zenodo.org/records/21653081) (Purdue/Siemens) | CC BY 4.0 | 10k parts, one 5.2 GB zip. Per part: final STEP, the NX CAM plan in `<part>_operations.json` (operation name and type, tool, cutting and non-cutting time, removed volume), the in-process workpiece after each operation (STL), tool and feed details, G-code | One setup (every operation from +Z, 2.5-axis), carbon steel only, no cost or handling time. Its cutting times are real toolpath times, on a different scale from FabriCAD's volume / removal rate, so they can't feed FabriCAD's formula |
+| [MFInstSeg](https://github.com/whjdark/AAGNet) (AAGNet) | Code MIT; data licence not stated | About 60k STEP files with per-face feature class, feature instances and bottom faces | Shape labels only, no process |
+| [MFCAD++](https://pure.qub.ac.uk/en/datasets/mfcad-dataset-dataset-for-paper-hierarchical-cadnet-learning-from/) | CC BY | About 60k STEP files, per-face feature class | No instances, no process |
+
+For cost prediction, MachinePlan-10K gives about what a generated dataset would: shape labels (operation type per face, instances, counts). Its CAM cutting times are the one thing a generator can't make, and they're useful only if pricing moves to toolpath-based times.
+
+Zenodo's preview refuses the MachinePlan zip (too many files). To look inside without the full download, fetch the last 6 MB with an HTTP range request (`curl -r`): that holds the zip's file list. Then fetch single files by their offsets.
+
 ## Code
 
 | File | What it does |
