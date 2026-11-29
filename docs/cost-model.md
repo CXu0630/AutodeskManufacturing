@@ -42,6 +42,7 @@ Zenodo's preview refuses the MachinePlan zip (too many files). To look inside wi
 | `pricing.py` | Step time and price from counts (`step_price`), tool size, removal rate. No CadQuery dependency; shared by both routes |
 | `vocab.py` | Feature types (the 17 FabriCAD types plus `none`, `other_milling`, `other_hole`) and approach directions. No dependencies |
 | `dataset.py` | FabriCAD → training graphs (`.pkl`, one per segment): face-adjacency graph with UV samples, plus labels |
+| `synth.py` | Synthetic parts → the same graphs, labels known by construction ([`synthetic-data.md`](synthetic-data.md)) |
 | `model.py` | `OpsModel` (encoder and heads), `collate` (batching), `decode` (outputs → features and counts). Torch only |
 | `train.py` | Training and evaluation against the rule baseline |
 | `modal_app.py` | Modal: upload, graph building (CPU), training (GPU) |

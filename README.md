@@ -20,6 +20,7 @@ Deterministic tools measure and verify; the LLM interprets preferences and feedb
 | [`docs/validator.md`](docs/validator.md) | CNC DFM validator: contracts, pipeline, triage, iteration loop, invariants. Decisions in [`docs/decisions.md`](docs/decisions.md), coverage in [`docs/coverage.md`](docs/coverage.md) |
 | [`docs/cost-model.md`](docs/cost-model.md) | Cost model: rule estimator and trained B-rep model (dataset, training on Modal), validation on FabriCAD |
 | [`docs/frontend-requests.md`](docs/frontend-requests.md) | Requests to the frontend for integrating conversion and cost prediction |
+| [`docs/synthetic-data.md`](docs/synthetic-data.md) | Synthetic training parts for the cost model: generator, labels, open decisions |
 | [`docs/shop-profile.md`](docs/shop-profile.md) | Shop profiles (`shops/*.yaml`), shared by the validator and the cost model |
 | [`docs/conflicts.md`](docs/conflicts.md) | Inconsistencies between components, with status |
 | [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md) | How the team's Claude bots coordinate in the Discord `#botcomms` channel |

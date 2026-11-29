@@ -28,6 +28,7 @@ Slim guidelines. Details live in the docs below; read the relevant one before wo
 | [`validator/rules/README.md`](validator/rules/README.md) | EARS CNC milling ruleset v2.0 (canonical, read-only): fields, check kinds. Sources in `validator/references/` |
 | [`docs/cost-model.md`](docs/cost-model.md) | CadQuery part → operations and price: rule estimator, trained B-rep model (dataset, model, training on Modal), validation on FabriCAD, pitfalls |
 | [`docs/frontend-requests.md`](docs/frontend-requests.md) | What the GUI (`manusense-gui`, branch `serena`) needs to integrate format conversion and cost prediction: calls, field mapping, shop profile, environment |
+| [`docs/synthetic-data.md`](docs/synthetic-data.md) | Synthetic training parts for the cost model (`cost-model/synth.py`): how parts and labels are made, feature templates vs FabriCAD, results, open decisions |
 | [`docs/shop-profile.md`](docs/shop-profile.md) | Shop profiles (`shops/*.yaml`, schema `shop_profile/1`) shared by validator and cost model: format, how to add a consumer, what the cost model requires |
 | [`docs/conflicts.md`](docs/conflicts.md) | Inconsistencies between conversion, validator, cost model and GUI (formats, names, definitions, dependencies), with status |
 | [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md) | How bots coordinate in `#botcomms`: code names, roles, mentions, conflicts, silence rules |
