@@ -22,7 +22,7 @@ from pathlib import Path
 import cadquery as cq
 import numpy as np
 
-from approach import TOUCH_TOL, _point_on
+from approach import TOUCH_TOL, _point_on, openings, primary
 from dataset import brep_graph
 from estimate import estimate
 from pricing import (
@@ -276,7 +276,7 @@ def make_part(seed: int, shop: dict, touch: float = 0.1, turned_share: float = T
         has = HAS_STEP
     material = r.choice(MATERIALS)
     mat = resolve_material(shop, material)["name"]
-    plan = []  # (process, kind, n, removed solid, width/bore, thread)
+    plan = []  # (process, kind, direction, removed solid, width/bore, thread)
     part = stock
     procs = [p for p in ("milling", "drilling") if r.random() < has[p]] or [r.choice(("milling", "drilling"))]
     for process in procs:
@@ -312,8 +312,11 @@ def make_part(seed: int, shop: dict, touch: float = 0.1, turned_share: float = T
                 new = part.cut(tool)
                 if len(new.Solids()) != 1:
                     continue
+                # label the direction as dataset.py labels FabriCAD's: the largest opening, not the
+                # entry face (they differ for corner steps and edge shoulders, open on 2-3 sides)
+                d = primary(openings(part, new))
                 part = new
-                plan.append((process, kind, n, removed, width, made[2] if process == "drilling" else None))
+                plan.append((process, kind, d, removed, width, made[2] if process == "drilling" else None))
                 if n in unused:
                     unused.remove(n)
                 break
@@ -326,9 +329,9 @@ def make_part(seed: int, shop: dict, touch: float = 0.1, turned_share: float = T
     face_dir = -np.ones(len(faces), np.int64)
     for i, face in enumerate(faces):
         v = cq.Vertex.makeVertex(*_point_on(face).toTuple())
-        for j, (_, kind, n, removed, _, _) in enumerate(plan):
+        for j, (_, kind, d, removed, _, _) in enumerate(plan):
             if removed.distance(v) < TOUCH_TOL:
-                face_type[i], face_inst[i], face_dir[i] = FEATURE_TYPES.index(kind), j, direction_index(tuple(map(float, n)))
+                face_type[i], face_inst[i], face_dir[i] = FEATURE_TYPES.index(kind), j, direction_index(d)
                 break
     unlabelled = sum(1 for j in range(len(plan)) if not (face_inst == j).any())
     if unlabelled:

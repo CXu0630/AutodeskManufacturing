@@ -41,7 +41,7 @@ About 2.3 s per part per core on a laptop: 1,000 parts in 5 min on 8 cores, 10k 
    - Threaded holes have thread size = bore (FabriCAD: Ø11 → M11).
 6. **Rule baseline:** `estimate.py` runs on the same part, as in `dataset.py`.
 
-The approach direction is the outward normal of the face the tool entered from: known exactly, never inferred.
+**Directions are labelled as `dataset.py` labels FabriCAD's:** the feature's largest opening (`approach.primary(openings(before, after))`), measured on the cut, not the face the tool entered from. The two differ for corner steps and edge shoulders, which are open on 2–3 sides: the entry face is the largest opening only 33–50% of the time for those types, and 92–100% for the rest. Clamps are counted from these directions too, as FabriCAD's convention was measured that way.
 
 ## Feature templates
 
@@ -115,6 +115,7 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
   | Face type accuracy | 66% | — | 59% | — |
 
   On box parts it beats the rule on milling clamps and on the worst price. On shafts it now finds the holes' faces, but splits one countersunk hole into 2–3 features (same-feature edges too uncertain). The count head is closer (1.5–1.7 holes for 2).
+- **Learning curve, first point (`synth-v3-3k`, 2,982 parts):** better on synthetic parts (face type 94% vs 86%), worse on FabriCAD (box face direction 72% vs 88%, turned price median 32% vs 8%). More data taught the generator's conventions more firmly, and one of them was wrong: directions were labelled by entry face, not largest opening. Fixed; the 1k/3k/10k curve is being rerun on the corrected labels. FabriCAD's 27 test graphs give noisy numbers between evaluations (price max moves 0.25–1.06 within one run), so compare runs on face-level metrics first.
 - **Face types transfer poorly** (79% → 57%). The templates are FabriCAD's shapes, not its exact proportions.
 
 ## Not generated yet
@@ -136,5 +137,6 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
 - **A crashed pool worker hangs `imap`.** The pool replaces the worker but never returns its task, so `synth.py` waits on each part with a timeout and recycles workers every 20 parts.
 - **Don't edit `synth.py` while a run is going.** Workers restart every 20 parts by re-importing it from disk (macOS uses spawn), so later parts would come from the new code, on a different random stream: a mixed, unreproducible dataset. Stop the run, edit, regenerate.
 - **Shaft holes must be shallow.** Through holes from both ends of a 400 mm shaft met in the middle, and the rule estimator counted the pair as one hole.
+- **Label with the same function as the test set.** Entry-face directions looked like ground truth, but FabriCAD's labels come from measured openings. A model trained on 3k parts got worse on FabriCAD than one trained on 1k, because it learned the other convention more firmly.
 - **Match proportions, not just shapes.** A model trained on shafts with 1.5–5 × deep holes and 2–10 mm tapers missed FabriCAD's shallow end holes (0.7–1.1 ×) entirely, and called a long taper an O-ring groove. Measure FabriCAD's proportions (descriptions, preview geometry) before adding a template.
 - **Tool solids extend 1 mm past the stock surface** (`PAD`), so cuts never share a face with the stock. Coplanar booleans fail or leave slivers.
