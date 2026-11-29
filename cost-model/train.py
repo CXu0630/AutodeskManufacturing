@@ -193,7 +193,7 @@ def main(argv=None):
             score = row.get("val_model_price_err_median", 0) - row.get("val_machined_face_type_acc", 0)
             if best is None or score < best[0]:
                 best = (score, epoch)
-                torch.save({"model": model.state_dict(), "args": vars(a) | {"data": str(a.data), "out": str(a.out)}},
+                torch.save({"model": model.state_dict(), "args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()}},
                            a.out / "best.pt")
             print(f"epoch {epoch} ({time.time() - t0:.0f}s) loss {row['train_total']:.3f} | " +
                   " ".join(f"{k[4:]}={v:.2f}" for k, v in row.items() if k.startswith("val_")) +
@@ -201,7 +201,7 @@ def main(argv=None):
                           and k[5:] in ("machined_face_type_acc", "face_dir_acc", "model_milling_clamps_exact",
                                         "model_drilling_clamps_exact", "model_price_err_median", "rule_price_err_median")))
         history.append(row)
-    torch.save({"model": model.state_dict(), "args": vars(a) | {"data": str(a.data), "out": str(a.out)}}, a.out / "last.pt")
+    torch.save({"model": model.state_dict(), "args": {k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()}}, a.out / "last.pt")
     best_row = next((r for r in history if r["epoch"] == best[1]), None) if best else None
     summary = {"best_epoch": best[1] if best else None, "final": history[-1], "best": best_row,
                "train_samples": sorted({g["sample"] for g in train}), "val_samples": sorted({g["sample"] for g in val})}

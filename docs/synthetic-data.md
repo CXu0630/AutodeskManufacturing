@@ -2,7 +2,7 @@
 
 The trained B-rep model ([`cost-model.md`](cost-model.md)) needs far more labelled parts than FabriCAD's 30 preview samples, and the 1k release may not arrive in time. `cost-model/synth.py` generates parts whose labels are known by construction. It writes graphs in `dataset.py`'s format, so `train.py` trains on them unchanged.
 
-**Status:** prototype. It generates valid parts, matched to FabriCAD's preview distribution and clamp convention, and trains end to end. No model has been trained on it yet.
+**Status:** prototype. It generates valid parts, matched to FabriCAD's preview distribution and clamp convention. One model has been trained on 1k parts (results below).
 
 ## Usage
 
@@ -83,9 +83,27 @@ Measured on the 30 preview samples (`approach.openings` gives each feature's dir
 
 On FabriCAD the rule gets 15/16 milling and 23/25 drilling feature counts exact, and 11/16 milling clamps (not welded). Generated parts are more crowded, so more features touch and merge. A 6-epoch smoke run on an earlier 195-part set trained without changes to `train.py`.
 
+## First training run (`synth-1k-v1`)
+
+Trained on 993 generated parts (793 train, 200 synthetic validation), 300 epochs on Modal's L4 (7 min), best at epoch 200. Tested on FabriCAD's 27 non-welded preview graphs (`--test`), never trained on.
+
+| | Synthetic val: model | Synthetic val: rule | FabriCAD box (19): model | FabriCAD box (19): rule | FabriCAD turned (8): model |
+| --- | --- | --- | --- | --- | --- |
+| Milling features exact | 90% | 73% | 100% | 90% | — |
+| Milling clamps exact | 57% | 52% | 70% | 50% | — |
+| Drilling features exact | 88% | 88% | 83% | 100% | — |
+| Drilling clamps exact | 96% | 79% | 83% | 89% | — |
+| Price error, median / max | 3% / 25% | 5% / 94% | 0% / 15% | 0% / 15% | up to 166% |
+| Face type accuracy (machined faces) | 79% | — | 57% | — | — |
+| Face direction accuracy | 98% | — | 87% | — | — |
+
+- **On box parts the model transfers.** It beats the rule on milling clamps, the main price driver, and ties it on price. Nineteen parts is too few to call it better.
+- **On turned parts it fails.** FabriCAD's 8 worst graphs are exactly its 8 cylinder-stock parts (turned, then milled or drilled), where the rule is exact. The generator makes no cylinders, so this is the first gap to close.
+- **Face types transfer poorly** (79% → 57%). The templates are FabriCAD's shapes, not its exact proportions.
+
 ## Not generated yet
 
-- cylinder stock and turning (8 of 30 FabriCAD parts);
+- cylinder stock and turning (8 of 30 FabriCAD parts): the model's worst FabriCAD results;
 - welding;
 - features on faces created by earlier features (e.g. a hole in a pocket wall);
 - features not aligned with the axes.
