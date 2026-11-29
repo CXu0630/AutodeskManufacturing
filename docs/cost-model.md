@@ -145,10 +145,10 @@ Milling clamps are under-counted when FabriCAD gives two features approached fro
 Local, with `uv pip install --python .venv/bin/python -r cost-model/requirements-train.txt` (uses CUDA, MPS or CPU):
 
 ```
-python train.py --data data/graphs/preview --out runs/x [--epochs 800] [--overfit] [--exclude-welded] [--seed 0]
+python train.py --data data/graphs/preview --out runs/x [--epochs 800] [--overfit] [--exclude-welded] [--seed 0] [--test DIR]
 ```
 
-Outputs `best.pt`, `last.pt`, `history.json` and `summary.json` in `--out`. Validation is a per-sample split (`--val-frac 0.2`). Each evaluation reports face type and direction accuracy, same-feature F1, exact features and clamps per process, and price error, for `model` (decoded faces), `head` (count head) and `rule` (baseline) on the same graphs.
+Outputs `best.pt`, `last.pt`, `history.json` and `summary.json` in `--out`. Validation is a per-sample split (`--val-frac 0.2`). Each evaluation reports face type and direction accuracy, same-feature F1, exact features and clamps per process, and price error, for `model` (decoded faces), `head` (count head) and `rule` (baseline) on the same graphs. `--test DIR` scores a second set at every evaluation without training on it, as `test_*` in `history.json`: for example FabriCAD's graphs when training on synthetic parts. `--exclude-welded` applies to both sets.
 
 Modal, from the repo root:
 

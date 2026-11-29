@@ -147,6 +147,7 @@ def main(argv=None):
     ap.add_argument("--exclude-welded", action="store_true")
     ap.add_argument("--eval-every", type=int, default=25)
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--test", type=Path, help="extra graphs evaluated at every eval, never trained on (e.g. FabriCAD)")
     a = ap.parse_args(argv)
 
     random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
@@ -157,6 +158,11 @@ def main(argv=None):
         graphs = [g for g in graphs if not g["welded"]]
     train, val = (graphs, graphs) if a.overfit else split(graphs, a.val_frac, a.seed)
     print(f"{len(graphs)} graphs: {len(train)} train, {len(val)} val ({len({g['sample'] for g in val})} samples), device {device}")
+    test = [pickle.loads(p.read_bytes()) for p in sorted(a.test.glob("*.pkl"))] if a.test else []
+    if a.exclude_welded:
+        test = [g for g in test if not g["welded"]]
+    if test:
+        print(f"{len(test)} test graphs from {a.test}")
 
     shop = load_shop()
     model = OpsModel(a.hidden, a.layers).to(device)
@@ -182,16 +188,22 @@ def main(argv=None):
         row = {"epoch": epoch, **{f"train_{k}": v / len(train) for k, v in tot.items()}}
         if epoch % a.eval_every == 0 or epoch == a.epochs:
             row.update({f"val_{k}": v for k, v in evaluate(model, val, device, shop).items()})
+            if test:
+                row.update({f"test_{k}": v for k, v in evaluate(model, test, device, shop).items()})
             score = row.get("val_model_price_err_median", 0) - row.get("val_machined_face_type_acc", 0)
             if best is None or score < best[0]:
                 best = (score, epoch)
                 torch.save({"model": model.state_dict(), "args": vars(a) | {"data": str(a.data), "out": str(a.out)}},
                            a.out / "best.pt")
             print(f"epoch {epoch} ({time.time() - t0:.0f}s) loss {row['train_total']:.3f} | " +
-                  " ".join(f"{k[4:]}={v:.2f}" for k, v in row.items() if k.startswith("val_")))
+                  " ".join(f"{k[4:]}={v:.2f}" for k, v in row.items() if k.startswith("val_")) +
+                  "".join(f" | test {k[5:]}={v:.2f}" for k, v in row.items() if k.startswith("test_")
+                          and k[5:] in ("machined_face_type_acc", "face_dir_acc", "model_milling_clamps_exact",
+                                        "model_drilling_clamps_exact", "model_price_err_median", "rule_price_err_median")))
         history.append(row)
     torch.save({"model": model.state_dict(), "args": vars(a) | {"data": str(a.data), "out": str(a.out)}}, a.out / "last.pt")
-    summary = {"best_epoch": best[1] if best else None, "final": history[-1],
+    best_row = next((r for r in history if r["epoch"] == best[1]), None) if best else None
+    summary = {"best_epoch": best[1] if best else None, "final": history[-1], "best": best_row,
                "train_samples": sorted({g["sample"] for g in train}), "val_samples": sorted({g["sample"] for g in val})}
     (a.out / "history.json").write_text(json.dumps(history, indent=1))
     (a.out / "summary.json").write_text(json.dumps(summary, indent=1))
