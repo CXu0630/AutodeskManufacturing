@@ -123,6 +123,17 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
 - **Corrected labels (`synth-v4-1k`, `synth-v4-3k`):** face direction on FabriCAD now improves with data (box 78% → 87%, turned 85% → 92%), but counts and price stayed below the rule (all 27 graphs, count head: drilling features 46% / 21% vs rule 96%). Cause: countersunk holes. Their FabriCAD faces were predicted "not machined" (95 faces), while counterbores were near perfect. `--compare` then showed four template errors: no countersink lip, plain holes blind instead of through, and rectangular pockets closed instead of open at an edge or corner. All fixed; the 10k set is being regenerated.
 - **Seed noise (`synth-v4-1k` with seeds 0 and 1, same data):** on FabriCAD's 27 graphs, face-level metrics move 4–8 points between seeds (face direction 79% / 83%, face type 52% / 45%), but count and price metrics move up to 50–70 points (count head, drilling features: 46% / 12%; on the 8 turned graphs 83% / 17%). Differences between single runs on counts or price mean nothing. Compare face-level metrics, and train each configuration with several seeds.
 - **Face types transfer poorly** (79% → 57%). The templates are FabriCAD's shapes, not its exact proportions.
+- **v5 (hole and pocket templates matched by `--compare`), seed 0, on FabriCAD's 27 non-welded graphs:**
+
+  | | 1k | 3k | 10k | rule |
+  | --- | --- | --- | --- | --- |
+  | machined face type | 86% | 87% | 71% | – |
+  | face direction | 89% | 91% | 94% | – |
+  | milling features / clamps exact | 75% / 56% | 100% / 62% | 88% / 69% | 94% / 69% |
+  | drilling features / clamps exact | 83% / 92% | 88% / 83% | 92% / 83% | 96% / 88% |
+  | price error max | 32% | 18% | 82% | 15% |
+
+  Matching face make-up lifted face type from about 50% to 86%. Direction improves with data; face type at 10k drops 15 points, beyond seed noise, so the extra synthetic data may push the model away from FabriCAD's proportions. The rule estimator is still as good or better on counts and price (16 milling, 24 drilling steps: one step is 4–6 points).
 
 ## Not generated yet
 
