@@ -1,0 +1,36 @@
+// Small display helpers shared by the screens.
+export const money = (v) => v == null ? '—' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+export const num = (v) => (typeof v === 'number' ? +v.toFixed(3) + '' : String(v))
+
+const AX = ['X', 'Y', 'Z']
+function dirWord(v) {
+  if (!v) return ''
+  const i = v.map(Math.abs).indexOf(Math.max(...v.map(Math.abs)))
+  const s = v[i] < 0 ? '−' : '+'
+  return Math.abs(v[i]) > 0.99 ? `${s}${AX[i]}` : `(${v.map((x) => x.toFixed(2)).join(', ')})`
+}
+
+// "Plane · faces −Y · 848 mm²" etc.
+export function describeTarget(t) {
+  if (!t) return ''
+  const fp = t.fp || {}
+  if (t.type === 'face') {
+    if (fp.kind === 'PLANE') return `Plane · faces ${dirWord(fp.normal)} · ${Math.round(fp.area)} mm²`
+    if (fp.kind === 'CYLINDER') return `Cylinder · R${num(fp.radius)} mm · axis ${dirWord(fp.axis).replace(/[+−]/, '')}`
+    return `${fp.kind?.toLowerCase()} · ${Math.round(fp.area)} mm²`
+  }
+  if (t.type === 'edge') {
+    if (fp.kind === 'CIRCLE') return `Arc · R${num(fp.radius)} mm · length ${num(fp.length)} mm`
+    return `Line · ${num(fp.length)} mm${fp.dir ? ` along ${dirWord(fp.dir).replace(/[+−]/, '')}` : ''}`
+  }
+  if (t.type === 'point') return `Point · (${fp.center?.map((c) => num(c)).join(', ')})`
+  return ''
+}
+
+export const targetName = (t) => (t ? `${t.type[0].toUpperCase() + t.type.slice(1)} ${t.id ?? '?'}` : '')
+
+export function targetKind(t) {
+  if (!t) return null
+  if (t.type === 'face') return t.fp?.kind === 'CYLINDER' ? 'cylinder' : 'plane'
+  return t.type
+}
