@@ -105,6 +105,16 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
 - **On box parts the model transfers.** It beats the rule on milling clamps, the main price driver, and ties it on price. Nineteen parts is too few to call it better.
 - **On turned parts it fails.** FabriCAD's 8 worst graphs are exactly its 8 cylinder-stock parts (turned, then milled or drilled), where the rule is exact. The generator made no cylinders then. Turned shafts are now generated, and the rule estimator agrees with their labels on 20 of 20 test parts, as it does on FabriCAD's.
 - **Second run (`synth-v2-1k`, 996 parts including 285 shafts):** on FabriCAD's turned parts the price error fell from 73% / 166% (median / max) to 22% / 38%; the rule is 0% / 15%. Two template errors remained, both since fixed: shaft holes were 1.5–5 × bore deep where FabriCAD's are 0.7–1.1 ×, and tapers were all short. On box parts it was about the same as v1.
+- **Third run (`synth-v3-1k`, 995 parts, corrected hole depths and tapers):**
+
+  | FabriCAD | Box (19): v3 | Box: rule | Turned (8): v3 | Turned: rule |
+  | --- | --- | --- | --- | --- |
+  | Milling features / clamps exact | 90% / 80% | 90% / 50% | 83% / 83% | 100% / 100% |
+  | Drilling features / clamps exact | 83% / 89% | 100% / 89% | 17% / 50% | 83% / 83% |
+  | Price error, median / max | 1% / 8% | 0% / 15% | 8% / 38% | 0% / 15% |
+  | Face type accuracy | 66% | — | 59% | — |
+
+  On box parts it beats the rule on milling clamps and on the worst price. On shafts it now finds the holes' faces, but splits one countersunk hole into 2–3 features (same-feature edges too uncertain). The count head is closer (1.5–1.7 holes for 2).
 - **Face types transfer poorly** (79% → 57%). The templates are FabriCAD's shapes, not its exact proportions.
 
 ## Not generated yet
