@@ -21,6 +21,12 @@ from OCP.GeomAPI import GeomAPI_ProjectPointOnSurf
 
 from fabricad import SUBTRACTIVE, Sample, load_all
 
+# CadQuery runs every boolean on OCC's thread pool (SetRunParallel). On macOS those threads have
+# small stacks, and some curved-surface intersections overflow them: the process dies with SIGBUS,
+# at random. Run booleans on the calling thread instead.
+_cq_bool_op = cq.Shape._bool_op
+cq.Shape._bool_op = lambda self, args, tools, op, parallel=False: _cq_bool_op(self, args, tools, op, parallel)
+
 TOUCH_TOL = 1e-3   # mm, face point counts as on the current part
 AXIS_TOL = 0.02    # snap a normal to an axis when dot > 1 - tol (within ~11 deg)
 

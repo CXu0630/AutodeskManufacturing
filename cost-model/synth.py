@@ -4,8 +4,8 @@
 
 Writes the same graphs as dataset.py, so `train.py --data OUT_DIR` trains on them. Each part is
 a box with milling features and holes cut from random faces. A feature's type, approach direction
-and removed volume are known when it is cut; clamps per process = distinct directions; step price
-from pricing.step_price with the tool FabriCAD would pick. See docs/synthetic-data.md.
+and removed volume are known when it is cut. Clamps follow FabriCAD's convention (fabricad_clamps);
+step price from pricing.step_price with the tool FabriCAD would pick. See docs/synthetic-data.md.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import math
 import pickle
 import random
 import sys
-from multiprocessing import Pool
+from multiprocessing import Pool, TimeoutError
 from pathlib import Path
 
 import cadquery as cq
@@ -42,6 +42,18 @@ CLEARANCE = 2.0  # mm between features that aren't allowed to touch
 SIZES = [50, 100, 150, 200, 250, 300]  # FabriCAD preview box stock steps (also 20 mm plates)
 DRILLS = [4, 7, 8, 9, 10, 11, 12, 14, 16, 20]
 MATERIALS = ["steel", "aluminium"]
+# Distributions measured on the FabriCAD preview (docs/synthetic-data.md, "Matching FabriCAD")
+HAS_STEP = {"milling": 24 / 30, "drilling": 28 / 30}       # share of parts with the process
+N_FEATURES = {"milling": {1: 6, 3: 2, 4: 4, 5: 6, 6: 4, 7: 2},  # features per step: weight
+              "drilling": {1: 2, 2: 5, 3: 1, 4: 6, 5: 12, 6: 1, 7: 2}}
+DRILL_DIRS = {1: 8, 2: 15, 3: 3, 4: 2}  # distinct drilling directions per step: weight
+MILL_CLAMP_EXTRA = {-1: 2, 0: 7, 1: 7, 2: 2}  # milling clamps - distinct directions (2+ features)
+TYPE_WEIGHT = {  # FabriCAD preview feature counts, +3 so rare types still appear
+    "rect_pocket": 29, "slot": 18, "rounded_corner_step": 9, "oring_groove": 8, "through_slot_step": 7,
+    "through_shoulder_chamfer2": 6, "tri_corner_step": 5, "rect_corner_step": 4, "rounded_pocket": 4,
+    "through_shoulder_chamfer": 3, "through_shoulder": 2, "hex_pocket": 1,
+    "hole_cbore_thread": 30, "hole_csk_thread": 30, "hole_cbore": 20, "hole_csk": 20, "hole_fit": 14}
+TRIES = 10  # placement attempts per feature
 # normal -> in-face x direction; the face's v direction is normal x u
 FACES = {(0, 0, 1): (1, 0, 0), (0, 0, -1): (1, 0, 0), (1, 0, 0): (0, 1, 0),
          (-1, 0, 0): (0, 1, 0), (0, 1, 0): (1, 0, 0), (0, -1, 0): (1, 0, 0)}
@@ -164,6 +176,18 @@ def hole_tool(r: random.Random, kind: str, f: Face):
     return solid, float(dia), float(dia) if kind.endswith("_thread") else None
 
 
+def _pick(r: random.Random, weights: dict):
+    keys = list(weights)
+    return r.choices(keys, [weights[k] for k in keys])[0]
+
+
+def fabricad_clamps(process: str, n_features: int, n_dirs: int, r: random.Random) -> int:
+    """FabriCAD's clamp count: drilling one per direction; milling directions plus a habit offset."""
+    if process == "drilling" or n_features < 2:
+        return n_dirs
+    return max(1, min(n_features, n_dirs + _pick(r, MILL_CLAMP_EXTRA)))
+
+
 def make_part(seed: int, shop: dict, touch: float = 0.1) -> dict | None:
     """One synthetic graph (dataset.py format), or None if the part came out invalid.
 
@@ -179,27 +203,35 @@ def make_part(seed: int, shop: dict, touch: float = 0.1) -> dict | None:
     mat = resolve_material(shop, material)["name"]
     plan = []  # (process, kind, n, removed solid, width/bore, thread)
     part = stock
-    for process, kinds, lo, hi in (("milling", MILLING, 0, 7), ("drilling", HOLES, 0, 7)):
-        k = r.randint(lo, hi)
-        dirs = r.sample(list(FACES), r.randint(1, min(6, max(k, 1))))
+    procs = [p for p in ("milling", "drilling") if r.random() < HAS_STEP[p]] or [r.choice(("milling", "drilling"))]
+    for process in procs:
+        kinds = {k: TYPE_WEIGHT[k] + 3 for k in (MILLING if process == "milling" else HOLES)}
+        k = _pick(r, N_FEATURES[process])
+        # milling features land on any face (FabriCAD spreads them); holes share a few faces
+        dirs = list(FACES) if process == "milling" else r.sample(list(FACES), min(k, _pick(r, DRILL_DIRS)))
+        unused = list(dirs) if process == "drilling" else []
         for _ in range(k):
-            n = r.choice(dirs)
-            kind = r.choice(kinds)
-            made = (milling_tool(r, kind, Face(n, dims)) if process == "milling"
-                    else hole_tool(r, kind, Face(n, dims)))
-            if not made:
-                continue
-            tool, width = made[0], made[1]
-            removed = part.intersect(tool)
-            if removed.Volume() < MIN_REMOVED or any(removed.intersect(p[3]).Volume() > 1e-3 for p in plan):
-                continue  # never overlap: each face then has one owner
-            if r.random() >= touch and any(removed.distance(p[3]) < CLEARANCE for p in plan):
-                continue
-            new = part.cut(tool)
-            if len(new.Solids()) != 1:
-                continue
-            part = new
-            plan.append((process, kind, n, removed, width, made[2] if process == "drilling" else None))
+            for _ in range(TRIES):
+                n = unused[0] if unused else r.choice(dirs)  # every chosen drilling face gets a hole
+                kind = _pick(r, kinds)
+                made = (milling_tool(r, kind, Face(n, dims)) if process == "milling"
+                        else hole_tool(r, kind, Face(n, dims)))
+                if not made:
+                    continue
+                tool, width = made[0], made[1]
+                removed = part.intersect(tool)
+                if removed.Volume() < MIN_REMOVED or any(removed.intersect(p[3]).Volume() > 1e-3 for p in plan):
+                    continue  # never overlap: each face then has one owner
+                if r.random() >= touch and any(removed.distance(p[3]) < CLEARANCE for p in plan):
+                    continue
+                new = part.cut(tool)
+                if len(new.Solids()) != 1:
+                    continue
+                part = new
+                plan.append((process, kind, n, removed, width, made[2] if process == "drilling" else None))
+                if n in unused:
+                    unused.remove(n)
+                break
     if not plan:
         return None
 
@@ -224,7 +256,7 @@ def make_part(seed: int, shop: dict, touch: float = 0.1) -> dict | None:
         fs = [p for p in plan if p[0] == process]
         if not fs:
             continue
-        clamps = len({p[2] for p in fs})
+        clamps = fabricad_clamps(process, len(fs), len({p[2] for p in fs}), r)
         cap = shop["costing"][process].get("max_tool_mm")
         table = removal_table(shop, process, mat)
         cut = sum(p[3].Volume() / removal_rate(table, tool_size(p[4], tools(shop, process), cap)) for p in fs)
@@ -262,15 +294,22 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=0, help="first seed; part i uses seed + i")
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--touch", type=float, default=0.1, help="share of features allowed to touch others")
+    ap.add_argument("--timeout", type=float, default=300, help="seconds to wait for a part before counting it lost")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
-    jobs = [(a.seed + i, a.out, a.touch) for i in range(a.n)]
-    ok = 0
-    with Pool(a.workers) as pool:
-        for seed, msg in pool.imap_unordered(_job, jobs):
-            ok += not msg.startswith(("error", "rejected"))
+    ok = lost = 0
+    # OCC can crash a worker outright (stack overflow in surface intersection): the pool replaces
+    # the worker but never returns that task, so each result gets a timeout instead of imap.
+    with Pool(a.workers, maxtasksperchild=20) as pool:  # fresh workers: OCC state builds up
+        pending = [(a.seed + i, pool.apply_async(_job, ((a.seed + i, a.out, a.touch),))) for i in range(a.n)]
+        for seed, res in pending:
+            try:
+                _, msg = res.get(timeout=a.timeout)
+            except TimeoutError:
+                msg, lost = "lost: worker crashed or timed out", lost + 1
+            ok += not msg.startswith(("error", "rejected", "lost"))
             print(seed, msg, flush=True)
-    print(f"{ok}/{a.n} parts written to {a.out}", file=sys.stderr)
+    print(f"{ok}/{a.n} parts written to {a.out} ({lost} lost)", file=sys.stderr)
 
 
 if __name__ == "__main__":

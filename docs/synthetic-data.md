@@ -2,22 +2,26 @@
 
 The trained B-rep model ([`cost-model.md`](cost-model.md)) needs far more labelled parts than FabriCAD's 30 preview samples, and the 1k release may not arrive in time. `cost-model/synth.py` generates parts whose labels are known by construction. It writes graphs in `dataset.py`'s format, so `train.py` trains on them unchanged.
 
-**Status:** prototype. It generates valid parts and trains end to end. The distribution is not yet tuned to FabriCAD, and the clamp convention is undecided (see Open decisions).
+**Status:** prototype. It generates valid parts, matched to FabriCAD's preview distribution and clamp convention, and trains end to end. No model has been trained on it yet.
 
 ## Usage
 
 ```
 cd cost-model
-../.venv/bin/python synth.py OUT_DIR --n 1000 --workers 8 [--seed 0] [--touch 0.1]
+../.venv/bin/python synth.py OUT_DIR --n 1000 --workers 8 [--seed 0] [--touch 0.1] [--timeout 300]
 ../.venv/bin/python train.py --data OUT_DIR --out runs/synth
 ```
 
-About 1.5 s per part per core on a laptop, so 10k parts take about 30 min on 8 cores. About 3% of attempts are rejected (a later cut erased a feature's faces). Part `i` uses seed `seed + i`, so a run is reproducible.
+About 2.3 s per part per core on a laptop: 1,000 parts in 5 min on 8 cores, 10k in about 50 min. Under 1% of attempts are rejected (a later cut erased a feature's faces). Part `i` uses seed `seed + i`, so a run is reproducible. A part that takes longer than `--timeout` seconds is counted as lost.
 
 ## How a part is made
 
 1. **Stock:** a box with sides from FabriCAD's steps (50–300 mm, every 50); 10% are 20 mm plates. Material is steel or aluminium, 50/50.
-2. **Features:** for each process, up to 7 features cut from 1–6 randomly chosen faces of the stock. Milling picks from the 12 FabriCAD milling types, drilling from the 5 hole types (table below).
+2. **Features** (distributions from FabriCAD's preview, see Matching FabriCAD):
+   - each process is present with FabriCAD's frequency, and its feature count is drawn from FabriCAD's counts per step;
+   - milling features land on any of the 6 faces, while holes share 1–4 faces;
+   - types are drawn with FabriCAD's frequencies plus 3, so rare types still appear: 12 milling types, 5 hole types (table below);
+   - each feature gets up to 10 placement attempts.
 3. **Each cut is kept only if:**
    - it removes material (≥ 1 mm³);
    - it doesn't overlap an earlier feature;
@@ -26,7 +30,7 @@ About 1.5 s per part per core on a laptop, so 10k parts take about 30 min on 8 c
 4. **Face labels:** each face of the final part belongs to the feature whose removed volume it bounds. That gives `face_type`, `face_inst` and `face_dir`, as in `dataset.py`. A part is rejected if any feature is left with no faces.
 5. **Process labels:**
    - One milling step and one drilling step.
-   - `clamps` = distinct approach directions per process.
+   - `clamps` follow FabriCAD's convention (`fabricad_clamps`). Drilling: one per distinct direction. Milling: distinct directions plus an offset drawn from FabriCAD's (−1, 0, +1, +2 with weights 2, 7, 7, 2), between 1 and the number of features.
    - The tool is the largest one no wider than the feature, as FabriCAD picks it.
    - Cutting time = volume / removal rate, and the step price comes from `pricing.step_price`.
    - Threaded holes have thread size = bore (FabriCAD: Ø11 → M11).
@@ -56,29 +60,35 @@ Shapes were checked against FabriCAD's descriptions and the preview's per-featur
 | `hole_cbore`, `hole_cbore_thread` | Bore + counterbore Ø 1.6 d | Approximate: preview Ø20 has a Ø32 counterbore |
 | `hole_csk`, `hole_csk_thread` | Bore + 45° countersink to Ø 1.6 d | Matches preview Ø20 → Ø32 and Ø17 → Ø27.2 |
 
-## Results so far (200 parts, `--touch 0.1`)
+## Matching FabriCAD
+
+Measured on the 30 preview samples (`approach.openings` gives each feature's direction):
+
+- **Clamps vs directions.**
+  - Drilling: clamps = distinct directions in 25 of 28 steps.
+  - Milling, steps with 2+ features: clamps − distinct directions is 0 in 7 steps, +1 in 7, +2 in 2 and −1 in 2, never more than the number of features. This is FabriCAD's habit, so a model trained on it learns FabriCAD's convention, not a property of the part. FabriCAD's directions were measured from openings, which are ambiguous for features open on several sides, so part of that offset may be measurement noise.
+- **Features per step:** milling 1 (6 steps) or 3–7 (18); drilling 1–7, mostly 4–5.
+- **Directions:** milling features spread over 3–5 faces; drilling uses 1–2 faces, rarely 3–4.
+- **Types:** dominated by threaded holes (60) and rectangular pockets (29). Hex pockets appear once.
+
+## Results so far (1,000 parts, `--touch 0.1`)
 
 | | Milling | Drilling |
 | --- | --- | --- |
-| Parts with the process | 171 | 157 |
-| Features per part | 1–6, mostly 2–3 | 1–7, spread evenly |
-| Clamps (distinct directions) | 1–4, mostly 1–2 | 1–4, mostly 1–2 |
-| Rule estimator, features exact | 84% | 97% |
-| Rule estimator, clamps exact (±1) | 62% (94%) | 87% (99%) |
+| Parts with the process | 813 | 922 |
+| Features per step | 1 (200), 3–7 (612), mostly 4–6 | 1–7, mostly 4–5 |
+| Clamps | 1–7, mostly 3–5 | 1–4, mostly 1–2 |
+| Rule estimator, features exact | 72% | 86% |
+| Rule estimator, clamps exact (±1) | 50% (84%) | 77% (96%) |
 
-On FabriCAD the rule gets milling features 15/16 and drilling 23/25 exact (not welded), so the generated parts are about as separable as FabriCAD's. Clamps differ by design. A 6-epoch smoke run on these 195 graphs trains without changes to `train.py`.
+On FabriCAD the rule gets 15/16 milling and 23/25 drilling feature counts exact, and 11/16 milling clamps (not welded). Generated parts are more crowded, so more features touch and merge. A 6-epoch smoke run on an earlier 195-part set trained without changes to `train.py`.
 
-## Open decisions
+## Not generated yet
 
-- **Clamp convention.** FabriCAD uses about one clamp per feature: a 5-feature milling step gets 4–5 clamps where 2–3 directions would do ([`cost-model.md`](cost-model.md), "Clamps vs. approach directions"). The generator labels the minimum, distinct directions. FabriCAD's rates and handling times were calibrated with its own clamp counts, so prices from the minimum come out lower. Choose:
-  - **minimum** (physically sensible; the price no longer matches FabriCAD);
-  - **FabriCAD's convention** (matches the validated pricing, but the model learns FabriCAD's habit, not a property of the part).
-- **Distribution.** FabriCAD's milling steps have 1 or 3–7 features and 3–5 clamps; the generator's peak at 2–3 features. Its mix of types is uniform, while FabriCAD's is dominated by threaded holes and rectangular pockets.
-- **Not generated yet:**
-  - cylinder stock and turning (8 of 30 FabriCAD parts);
-  - welding;
-  - features on faces created by earlier features (e.g. a hole in a pocket wall);
-  - features not aligned with the axes.
+- cylinder stock and turning (8 of 30 FabriCAD parts);
+- welding;
+- features on faces created by earlier features (e.g. a hole in a pocket wall);
+- features not aligned with the axes.
 
 ## Validation plan
 
@@ -89,4 +99,6 @@ On FabriCAD the rule gets milling features 15/16 and drilling 23/25 exact (not w
 ## Pitfalls
 
 - **The rule estimator merges touching features.** Without a clearance check it got only 31% of milling feature counts right on generated parts, against 84% with it. That's an estimator limit (connected removed regions), not a generator bug.
+- **Parallel booleans crash at random.** CadQuery runs every boolean on OpenCascade's thread pool. On macOS those threads have small stacks, and some curved-surface intersections overflow them: the worker dies with SIGBUS, and a re-run of the same seed succeeds. `approach.py` makes CadQuery run booleans on the calling thread. Results are unchanged.
+- **A crashed pool worker hangs `imap`.** The pool replaces the worker but never returns its task, so `synth.py` waits on each part with a timeout and recycles workers every 20 parts.
 - **Tool solids extend 1 mm past the stock surface** (`PAD`), so cuts never share a face with the stock. Coplanar booleans fail or leave slivers.

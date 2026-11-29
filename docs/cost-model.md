@@ -207,6 +207,7 @@ The primary direction of a feature is the opening with the largest area (for a t
 
 ## Pitfalls
 
+- **Booleans run on the calling thread.** CadQuery runs them on OpenCascade's thread pool by default, and on macOS some curved-surface intersections overflow those threads' small stacks (SIGBUS, at random). `approach.py`, imported by the estimator, `dataset.py` and `synth.py`, turns that off.
 - **Don't use `Shape.BoundingBox()`.** CadQuery's box uses the shape's triangulation once it has one, and estimating tessellates the part. A second `predict()` on the same shape got a stock 0.018 mm taller, a 72 mm³ slab from −Z, and an extra milling feature and clamp (+$2). Use `approach.bbox()`, which is exact.
 - **MPS has no `scatter_reduce` amax.** Per-part max pooling loops over the graphs in a batch instead.
 - **Keep CadQuery out of the training image.** `model.py`, `train.py`, `pricing.py` and `vocab.py` import only torch and numpy. The feature vocabulary lives in `vocab.py`, not `dataset.py`.
