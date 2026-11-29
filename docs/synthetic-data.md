@@ -18,13 +18,14 @@ About 2.3 s per part per core on a laptop: 1,000 parts in 5 min on 8 cores, 10k 
 
 1. **Stock:** material is steel or aluminium, 50/50.
    - **Box** (73%): sides from FabriCAD's steps (50–300 mm, every 50); 10% are 20 mm plates.
-   - **Turned shaft** (27%, FabriCAD's 8 of 30): a cylinder 250–500 mm long and 40–90 mm across, along +z from z = 0, turned to 3–6 sections joined by shoulders or tapers. As in `dataset.py`, the turned shaft is the "before" state: turning isn't labelled, only what's milled and drilled afterwards. A shaft gets:
-     - drilling (7 in 8): 1–2 centred blind holes in the end faces, countersunk or counterbored, never threaded, as in FabriCAD;
+   - **Turned shaft** (27%, FabriCAD's 8 of 30): a cylinder 250–500 mm long and 40–90 mm across, along +z from z = 0, turned to 3–6 sections joined by shoulders (half), short 2–10 mm cones or long tapers over 30–80% of a section. As in `dataset.py`, the turned shaft is the "before" state: turning isn't labelled, only what's milled and drilled afterwards. A shaft gets:
+     - drilling (7 in 8): 1–2 centred holes in the end faces, countersunk or counterbored, never threaded, 0.7–1.1 × bore deep, as in FabriCAD;
      - milling (6 in 8): one keyway slot from +x, 0.12–0.2 × diameter + 3 mm wide and 0.1–0.2 × diameter deep.
 2. **Features on boxes** (distributions from FabriCAD's preview, see Matching FabriCAD):
    - each process is present with FabriCAD's frequency, and its feature count is drawn from FabriCAD's counts per step;
    - milling features land on any of the 6 faces, while holes share 1–4 faces;
    - types are drawn with FabriCAD's frequencies plus 3, so rare types still appear: 12 milling types, 5 hole types (table below);
+   - holes are as deep as FabriCAD's: 5–5.5 × bore (threaded 4.6–5), fit holes 1.7–5.5 ×; a hole at least as deep as the part goes through;
    - each feature gets up to 10 placement attempts.
 3. **Each cut is kept only if:**
    - it removes material (≥ 1 mm³);
@@ -55,7 +56,7 @@ Shapes were checked against FabriCAD's descriptions and the preview's per-featur
 | `through_shoulder` | Full-length step along an edge | Exact: L × W × depth |
 | `through_slot_step` | Full-length slot across a face | Exact: L × W × depth |
 | `hex_pocket` | Hexagon, `D` across corners | Exact |
-| `hole_fit` | Flat-bottomed bore | Exact: π r² × depth |
+| `hole_fit` | Flat-bottomed bore | Exact: π r² × depth. Depth/bore from the descriptions: box holes 5–5.5 (fit 1.7–5.5), shaft holes 0.7–1.1 |
 | `oring_groove` | Annulus | Shape matches (2 planes, 2 cylinders). Groove width is sampled; FabriCAD's isn't stated |
 | `slot` | Narrow obround (6–25 mm) | Shape matches. Length isn't in the description |
 | `rounded_pocket` | Wide obround (20–60 mm) | Approximate: FabriCAD's end arcs are wider than half the width (volume within ~6%) |
@@ -103,6 +104,7 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
 
 - **On box parts the model transfers.** It beats the rule on milling clamps, the main price driver, and ties it on price. Nineteen parts is too few to call it better.
 - **On turned parts it fails.** FabriCAD's 8 worst graphs are exactly its 8 cylinder-stock parts (turned, then milled or drilled), where the rule is exact. The generator made no cylinders then. Turned shafts are now generated, and the rule estimator agrees with their labels on 20 of 20 test parts, as it does on FabriCAD's.
+- **Second run (`synth-v2-1k`, 996 parts including 285 shafts):** on FabriCAD's turned parts the price error fell from 73% / 166% (median / max) to 22% / 38%; the rule is 0% / 15%. Two template errors remained, both since fixed: shaft holes were 1.5–5 × bore deep where FabriCAD's are 0.7–1.1 ×, and tapers were all short. On box parts it was about the same as v1.
 - **Face types transfer poorly** (79% → 57%). The templates are FabriCAD's shapes, not its exact proportions.
 
 ## Not generated yet
@@ -123,5 +125,6 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
 - **Parallel booleans crash at random.** CadQuery runs every boolean on OpenCascade's thread pool. On macOS those threads have small stacks, and some curved-surface intersections overflow them: the worker dies with SIGBUS, and a re-run of the same seed succeeds. `approach.py` makes CadQuery run booleans on the calling thread. Results are unchanged.
 - **A crashed pool worker hangs `imap`.** The pool replaces the worker but never returns its task, so `synth.py` waits on each part with a timeout and recycles workers every 20 parts.
 - **Don't edit `synth.py` while a run is going.** Workers restart every 20 parts by re-importing it from disk (macOS uses spawn), so later parts would come from the new code, on a different random stream: a mixed, unreproducible dataset. Stop the run, edit, regenerate.
-- **Shaft holes must be blind.** Through holes from both ends of a 400 mm shaft met in the middle, and the rule estimator counted the pair as one hole.
+- **Shaft holes must be shallow.** Through holes from both ends of a 400 mm shaft met in the middle, and the rule estimator counted the pair as one hole.
+- **Match proportions, not just shapes.** A model trained on shafts with 1.5–5 × deep holes and 2–10 mm tapers missed FabriCAD's shallow end holes (0.7–1.1 ×) entirely, and called a long taper an O-ring groove. Measure FabriCAD's proportions (descriptions, preview geometry) before adding a template.
 - **Tool solids extend 1 mm past the stock surface** (`PAD`), so cuts never share a face with the stock. Coplanar booleans fail or leave slivers.

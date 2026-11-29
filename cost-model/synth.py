@@ -62,6 +62,10 @@ SHAFT_DIAMETERS = [40, 50, 60, 70, 90]
 TURNED_HAS_STEP = {"milling": 6 / 8, "drilling": 7 / 8}
 TURNED_N_HOLES = {1: 1, 2: 6}
 TURNED_HOLE_TYPES = {"hole_csk": 9, "hole_cbore": 4}
+# hole depth / bore, from FabriCAD's descriptions ("Bohrung Ø10 x 50"): boxes 5-5.5, fit holes 1.7-5.5
+HOLE_DEPTH = {"hole_cbore": (5.2, 5.5), "hole_csk": (4.5, 5.5), "hole_cbore_thread": (4.6, 5.0),
+              "hole_csk_thread": (5.0, 5.0), "hole_fit": (1.7, 5.5)}
+SHAFT_HOLE_DEPTH = (0.7, 1.1)
 # normal -> in-face x direction; the face's v direction is normal x u
 FACES = {(0, 0, 1): (1, 0, 0), (0, 0, -1): (1, 0, 0), (1, 0, 0): (0, 1, 0),
          (-1, 0, 0): (0, 1, 0), (0, 1, 0): (1, 0, 0), (0, -1, 0): (1, 0, 0)}
@@ -172,17 +176,19 @@ def milling_tool(r: random.Random, kind: str, f: Face):
     return prof.extrude(A + 2 * PAD).val(), w - c
 
 
-def hole_tool(r: random.Random, kind: str, f: Face, centred: bool = False, blind: bool = False):
+def hole_tool(r: random.Random, kind: str, f: Face, centred: bool = False, ratio: tuple | None = None):
     """(tool solid, bore mm, thread mm or None) for a hole on face f.
 
-    centred: on the face centre (shaft ends). blind: never through (FabriCAD's shaft holes are short).
+    Depth = ratio x bore, FabriCAD's per type unless given (shaft holes: 0.7-1.1); a hole at least
+    as deep as the part is through. centred: on the face centre (shaft ends).
     """
     dia = r.choice([x for x in DRILLS if x * 1.6 + 2 * MARGIN < min(f.A, f.B)] or [None])
     if dia is None:
         return None
     head = 1.6 * dia  # counterbore / countersink diameter (FabriCAD preview: 32 for Ø20)
-    through = not blind and (r.random() < 0.5 or f.T < 3 * dia)
-    depth = f.T + PAD if through else r.uniform(1.5 * dia, min(5 * dia, f.T - 3))
+    depth = r.uniform(*(ratio or HOLE_DEPTH[kind])) * dia
+    if depth >= f.T - 3:
+        depth = f.T + PAD  # through
     cu = 0.0 if centred else r.uniform(-f.A / 2 + head / 2 + MARGIN, f.A / 2 - head / 2 - MARGIN)
     cv = 0.0 if centred else r.uniform(-f.B / 2 + head / 2 + MARGIN, f.B / 2 - head / 2 - MARGIN)
     top = f.o + f.u * cu + f.v * cv + f.n * PAD
@@ -211,7 +217,9 @@ def turned_stock(r: random.Random):
     pts, segs = [(0.0, 0.0)], []
     for i, rad in enumerate(radii):
         z0, z1 = zs[i], zs[i + 1]
-        taper = r.uniform(2, min(10, (z1 - z0) / 3)) if i and r.random() < 0.5 else 0.0  # cone from the last radius
+        # cone from the last radius: a short chamfer-like step or a long taper, as in FabriCAD
+        taper = 0.0 if not i or r.random() < 0.5 else (r.uniform(2, min(10, (z1 - z0) / 3)) if r.random() < 0.5
+                                                       else r.uniform(0.3, 0.8) * (z1 - z0))
         pts += [(rad, z0 + taper), (rad, z1)] if taper else [(rad, z0), (rad, z1)]
         segs.append((z0 + taper, z1, rad))
     pts.append((0.0, L))
@@ -289,7 +297,7 @@ def make_part(seed: int, shop: dict, touch: float = 0.1, turned_share: float = T
                 kind = _pick(r, kinds)
                 if turned:
                     end = Face.end(n[2] > 0, L, segs[-1][2] if n[2] > 0 else segs[0][2])
-                    made = keyway_tool(r, segs, D) if process == "milling" else hole_tool(r, kind, end, centred=True, blind=True)
+                    made = keyway_tool(r, segs, D) if process == "milling" else hole_tool(r, kind, end, centred=True, ratio=SHAFT_HOLE_DEPTH)
                 else:
                     made = (milling_tool(r, kind, Face(n, dims)) if process == "milling"
                             else hole_tool(r, kind, Face(n, dims)))
