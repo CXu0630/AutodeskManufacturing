@@ -8,7 +8,7 @@ Places where the components disagree on a format, a name, a definition or a depe
 - **cost model:** `cost-model/`, branch `cxu-sable`.
 - **GUI:** `manusense-gui/`, branch `serena`, not merged.
 
-Status is **Resolved**, **Open**, or **Needs decision** (an owner has to choose).
+Status is **Resolved**, **Open**, **Accepted** (kept on purpose, a known limitation), or **Needs decision** (an owner has to choose).
 
 ## Shop profile
 
@@ -36,8 +36,8 @@ Status is **Resolved**, **Open**, or **Needs decision** (an owner has to choose)
 | --- | --- | --- | --- |
 | C-11 | Open | **Direction strings.** The validator and schema use `+X`…`-Z` (upper case). The cost model outputs `+x`…`-z` (`vocab.DIRECTIONS`, `estimate.py`), plus `other` | Unchanged. Normalise before comparing |
 | C-12 | Open | **Setups vs. clamps.** Validator `machines[].setups` are allowed directions, and its rule A-02 counts the setups a part needs. The cost model's `clamps` are counted per process (milling and drilling separately) by FabriCAD's rule, which can give two features from the same side separate clamps. The GUI shows `summary.setups` | Different quantities under similar names. Label the UI field with whichever one it shows |
-| C-13 | Open | **Two hole recognisers.** `validator/src/cnc_dfm/geometry/holes.py` and `pockets.py`, and `estimate.py:_holes` plus the removed-volume split (cost model), find holes and pockets independently, so they can disagree on the same part | Candidate for sharing once both are stable |
-| C-14 | Open | **Feature vocabularies.** The validator uses the ruleset's 46 feature terms as `selectors`. The cost model uses FabriCAD's 17 types (`vocab.py`) | No mapping yet |
+| C-13 | Accepted | **Two hole recognisers.** `validator/src/cnc_dfm/geometry/holes.py` and `pockets.py`, and `estimate.py:_holes` plus the removed-volume split (cost model), find holes and pockets independently, so they can disagree on the same part | Kept separate: they answer different questions (rule checks vs priced operations). Limitation: the same recognition runs twice per part, and each component (GUI, validator, cost model) builds the part itself |
+| C-14 | Accepted | **Feature vocabularies.** The validator uses the ruleset's 46 feature terms as `selectors`. The cost model uses FabriCAD's 17 types (`vocab.py`) | Kept separate: the validator's terms are overlapping rule triggers (walls, corners, fillets); FabriCAD's are exclusive, priced operations. They overlap on holes, pockets and slots. Only FabriCAD names steps, shoulders, corner steps, O-ring grooves, fit holes, and counterbores vs countersinks |
 | C-15 | Open | **Face references.** The GUI's issues carry `face_ids` (indices in `Shape.Faces()` order). The validator locates issues by feature IDs and locators. The cost model's trained route returns `face_ids` in the same order as the GUI | Validator locators carry `point_mm`, an optional `direction` and an optional `selector`, never face indices. The GUI's adapter maps each one to the nearest B-rep face by geometric fingerprint |
 | C-16 | Open | **Threads.** The validator reads threads from `critical_features[].thread` and the profile's `thread_series`. The cost model takes `--threads` (sizes). The GUI collects none | One source of thread sizes per part would serve both |
 

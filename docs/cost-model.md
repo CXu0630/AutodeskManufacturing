@@ -77,6 +77,8 @@ Rates, times, tools and removal rates come from a YAML shop profile (`--shop`; d
 5. **Tool size:** the largest standard tool no bigger than the feature width. That is the bore for holes, and the narrowest extent across the approach direction for milling, capped at 40 mm. Cutting time = volume / removal rate for that tool and material.
 6. Price each step with the formulas below.
 
+It finds holes and pockets with its own rules, separately from the validator's recognisers, so the same recognition runs twice per part and the two can disagree ([`conflicts.md`](conflicts.md) C-13).
+
 ## Validation on FabriCAD
 
 `python validate.py [--threads oracle]`. A segment is a run of consecutive milling and drilling steps; geometry before the run counts as stock and geometry after it as the part. Welded samples are reported separately, because CadQuery input is never welded.
