@@ -10,7 +10,10 @@ The trained B-rep model ([`cost-model.md`](cost-model.md)) needs far more labell
 cd cost-model
 ../.venv/bin/python synth.py OUT_DIR --n 1000 --workers 8 [--seed 0] [--touch 0.1] [--timeout 300]
 ../.venv/bin/python train.py --data OUT_DIR --out runs/synth
+../.venv/bin/python synth.py OUT_DIR --compare data/graphs/preview   # face make-up per type vs FabriCAD
 ```
+
+**Run `--compare` after any template change.** For each feature type it prints the share of each face make-up (e.g. `cone1 cyl2 plane1`) in FabriCAD's graphs and in the generated ones. Every template error found so far shows up there.
 
 About 2.3 s per part per core on a laptop: 1,000 parts in 5 min on 8 cores, 10k in about 50 min. Under 1% of attempts are rejected (a later cut erased a feature's faces). Part `i` uses seed `seed + i`, so a run is reproducible. A part that takes longer than `--timeout` seconds is counted as lost.
 
@@ -25,7 +28,8 @@ About 2.3 s per part per core on a laptop: 1,000 parts in 5 min on 8 cores, 10k 
    - each process is present with FabriCAD's frequency, and its feature count is drawn from FabriCAD's counts per step;
    - milling features land on any of the 6 faces, while holes share 1–4 faces;
    - types are drawn with FabriCAD's frequencies plus 3, so rare types still appear: 12 milling types, 5 hole types (table below);
-   - holes are as deep as FabriCAD's: 5–5.5 × bore (threaded 4.6–5), fit holes 1.7–5.5 ×; a hole at least as deep as the part goes through;
+   - holes are as deep as FabriCAD's: 5–5.5 × bore (threaded 4.6–5), fit holes 1.7–5.5 ×. Plain counterbored and countersunk holes on boxes are always through, fit holes 71% of the time, threaded holes never (FabriCAD: no bottom face). A hole at least as deep as the part goes through;
+   - rectangular pockets are closed (2 in 15), open at one edge (8 in 15) or at a corner (5 in 15), as FabriCAD's are;
    - each feature gets up to 10 placement attempts.
 3. **Each cut is kept only if:**
    - it removes material (≥ 1 mm³);
@@ -49,7 +53,7 @@ Shapes were checked against FabriCAD's descriptions and the preview's per-featur
 
 | Type | Template | Check against FabriCAD |
 | --- | --- | --- |
-| `rect_pocket` | Closed rectangle, sharp vertical corners | Exact: 64 × 74 × 40 = 189,440 mm³ |
+| `rect_pocket` | Rectangle, sharp vertical corners, closed or open on 1–2 sides | Exact: 64 × 74 × 40 = 189,440 mm³. Face make-up matches (3, 4 or 5 planes) |
 | `rect_corner_step` | Rectangle at a face corner | Exact: L1 × L2 × depth |
 | `tri_corner_step` | Right triangle at a corner | Exact: L1 × L2 / 2 × depth |
 | `rounded_corner_step` | Quarter disc at a corner | Exact: π R² / 4 × depth |
@@ -63,7 +67,7 @@ Shapes were checked against FabriCAD's descriptions and the preview's per-featur
 | `through_shoulder_chamfer` | Edge shoulder with one inclined wall | Shape matches (6 planes); wall angle is sampled |
 | `through_shoulder_chamfer2` | Groove with both walls inclined | Approximate: FabriCAD's preview examples are mixed up with neighbouring features |
 | `hole_cbore`, `hole_cbore_thread` | Bore + counterbore Ø 1.6 d | Approximate: preview Ø20 has a Ø32 counterbore |
-| `hole_csk`, `hole_csk_thread` | Bore + 45° countersink to Ø 1.6 d | Matches preview Ø20 → Ø32 and Ø17 → Ø27.2 |
+| `hole_csk`, `hole_csk_thread` | Bore + 45° countersink to Ø 1.6 d, below a 0.5–1 mm cylindrical lip at Ø 1.6 d | Matches preview Ø20 → Ø32 and Ø17 → Ø27.2. The lip is FabriCAD's (cone 693 mm² = Ø32 → Ø20 at 45°, lip 80 mm² ≈ 0.8 mm) |
 
 ## Matching FabriCAD
 
@@ -116,6 +120,7 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
 
   On box parts it beats the rule on milling clamps and on the worst price. On shafts it now finds the holes' faces, but splits one countersunk hole into 2–3 features (same-feature edges too uncertain). The count head is closer (1.5–1.7 holes for 2).
 - **Learning curve, first point (`synth-v3-3k`, 2,982 parts):** better on synthetic parts (face type 94% vs 86%), worse on FabriCAD (box face direction 72% vs 88%, turned price median 32% vs 8%). More data taught the generator's conventions more firmly, and one of them was wrong: directions were labelled by entry face, not largest opening. Fixed; the 1k/3k/10k curve is being rerun on the corrected labels. FabriCAD's 27 test graphs give noisy numbers between evaluations (price max moves 0.25–1.06 within one run), so compare runs on face-level metrics first.
+- **Corrected labels (`synth-v4-1k`, `synth-v4-3k`):** face direction on FabriCAD now improves with data (box 78% → 87%, turned 85% → 92%), but counts and price stayed below the rule (all 27 graphs, count head: drilling features 46% / 21% vs rule 96%). Cause: countersunk holes. Their FabriCAD faces were predicted "not machined" (95 faces), while counterbores were near perfect. `--compare` then showed four template errors: no countersink lip, plain holes blind instead of through, and rectangular pockets closed instead of open at an edge or corner. All fixed; the 10k set is being regenerated.
 - **Face types transfer poorly** (79% → 57%). The templates are FabriCAD's shapes, not its exact proportions.
 
 ## Not generated yet
@@ -137,6 +142,7 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
 - **A crashed pool worker hangs `imap`.** The pool replaces the worker but never returns its task, so `synth.py` waits on each part with a timeout and recycles workers every 20 parts.
 - **Don't edit `synth.py` while a run is going.** Workers restart every 20 parts by re-importing it from disk (macOS uses spawn), so later parts would come from the new code, on a different random stream: a mixed, unreproducible dataset. Stop the run, edit, regenerate.
 - **Shaft holes must be shallow.** Through holes from both ends of a 400 mm shaft met in the middle, and the rule estimator counted the pair as one hole.
+- **Compare face make-up per type, not only volumes.** Volumes and bounding boxes matched for countersinks, but FabriCAD's have a 0.8 mm lip (one extra face), and the model missed nearly all of them. `--compare` shows this in seconds.
 - **Label with the same function as the test set.** Entry-face directions looked like ground truth, but FabriCAD's labels come from measured openings. A model trained on 3k parts got worse on FabriCAD than one trained on 1k, because it learned the other convention more firmly.
 - **Match proportions, not just shapes.** A model trained on shafts with 1.5–5 × deep holes and 2–10 mm tapers missed FabriCAD's shallow end holes (0.7–1.1 ×) entirely, and called a long taper an O-ring groove. Measure FabriCAD's proportions (descriptions, preview geometry) before adding a template.
 - **Tool solids extend 1 mm past the stock surface** (`PAD`), so cuts never share a face with the stock. Coplanar booleans fail or leave slivers.

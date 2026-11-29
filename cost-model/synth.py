@@ -1,6 +1,7 @@
 """Synthetic training parts: box stock + FabriCAD-type machining features, labels known by construction.
 
     python synth.py OUT_DIR [--n 100] [--seed 0] [--workers 4] [--touch 0.1]
+    python synth.py OUT_DIR --compare data/graphs/preview   # face make-up per type vs FabriCAD
 
 Writes the same graphs as dataset.py, so `train.py --data OUT_DIR` trains on them. Each part is
 a box with milling features and holes cut from random faces. A feature's type, approach direction
@@ -66,6 +67,11 @@ TURNED_HOLE_TYPES = {"hole_csk": 9, "hole_cbore": 4}
 HOLE_DEPTH = {"hole_cbore": (5.2, 5.5), "hole_csk": (4.5, 5.5), "hole_cbore_thread": (4.6, 5.0),
               "hole_csk_thread": (5.0, 5.0), "hole_fit": (1.7, 5.5)}
 SHAFT_HOLE_DEPTH = (0.7, 1.1)
+# share of through holes per type on boxes (FabriCAD preview: no bottom face). Plain counterbored and
+# countersunk holes are always through (16/16, 11/11; the blind ones are in shaft ends); threaded are blind
+HOLE_THROUGH = {"hole_cbore": 1.0, "hole_csk": 1.0, "hole_fit": 10 / 14}
+CSK_LIP = (0.5, 1.0)  # mm of cylinder at the countersink diameter above the cone (FabriCAD: ~0.7-0.8)
+POCKET_OPEN = {0: 2, 1: 8, 2: 5}  # rectangular pockets open on 0, 1 or 2 sides: weight (FabriCAD 2/8/5)
 # normal -> in-face x direction; the face's v direction is normal x u
 FACES = {(0, 0, 1): (1, 0, 0), (0, 0, -1): (1, 0, 0), (1, 0, 0): (0, 1, 0),
          (-1, 0, 0): (0, 1, 0), (0, 1, 0): (1, 0, 0), (0, -1, 0): (1, 0, 0)}
@@ -133,7 +139,18 @@ def milling_tool(r: random.Random, kind: str, f: Face):
         cv = r.uniform(-(B - b) / 2 + MARGIN, (B - b) / 2 - MARGIN) if B - b > 2 * MARGIN else 0.0
         wp = f.wp().center(cu, cv)
         if kind == "rect_pocket":
-            return wp.rect(a, b).extrude(cut).val(), min(a, b)
+            # most of FabriCAD's pockets run out of the face on one side (edge) or two (corner)
+            sides = r.sample([("u", 1), ("u", -1), ("v", 1), ("v", -1)], 4)
+            open_ = _pick(r, POCKET_OPEN)
+            chosen = sides[:1] if open_ == 1 else [sides[0], next(x for x in sides if x[0] != sides[0][0])] if open_ else []
+            for ax, sg in chosen:
+                if ax == "u":
+                    a += MARGIN + PAD
+                    cu = sg * (A / 2 + PAD - a / 2)
+                else:
+                    b += MARGIN + PAD
+                    cv = sg * (B / 2 + PAD - b / 2)
+            return f.wp().center(cu, cv).rect(a, b).extrude(cut).val(), min(a, b)
         if kind == "hex_pocket":
             return wp.polygon(6, a).extrude(cut).val(), a * math.sqrt(3) / 2
         if kind == "oring_groove":
@@ -187,7 +204,7 @@ def hole_tool(r: random.Random, kind: str, f: Face, centred: bool = False, ratio
         return None
     head = 1.6 * dia  # counterbore / countersink diameter (FabriCAD preview: 32 for Ø20)
     depth = r.uniform(*(ratio or HOLE_DEPTH[kind])) * dia
-    if depth >= f.T - 3:
+    if (ratio is None and r.random() < HOLE_THROUGH.get(kind, 0.0)) or depth >= f.T - 3:
         depth = f.T + PAD  # through
     cu = 0.0 if centred else r.uniform(-f.A / 2 + head / 2 + MARGIN, f.A / 2 - head / 2 - MARGIN)
     cv = 0.0 if centred else r.uniform(-f.B / 2 + head / 2 + MARGIN, f.B / 2 - head / 2 - MARGIN)
@@ -198,8 +215,9 @@ def hole_tool(r: random.Random, kind: str, f: Face, centred: bool = False, ratio
         solid = solid.fuse(cq.Solid.makeCylinder(head / 2, PAD + r.uniform(0.6, 1.0) * dia, top, down))
     elif kind.startswith("hole_csk"):
         h = (head - dia) / 2  # 45 degrees
-        solid = solid.fuse(cq.Solid.makeCylinder(head / 2, PAD, top, down),
-                           cq.Solid.makeCone(head / 2, dia / 2, h, top + down * PAD, down))
+        lip = r.uniform(*CSK_LIP)  # FabriCAD's countersinks start with a short cylinder
+        solid = solid.fuse(cq.Solid.makeCylinder(head / 2, PAD + lip, top, down),
+                           cq.Solid.makeCone(head / 2, dia / 2, h, top + down * (PAD + lip), down))
     return solid, float(dia), float(dia) if kind.endswith("_thread") else None
 
 
@@ -384,7 +402,11 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--touch", type=float, default=0.1, help="share of features allowed to touch others")
     ap.add_argument("--timeout", type=float, default=300, help="seconds to wait for a part before counting it lost")
+    ap.add_argument("--compare", type=Path, metavar="FABRICAD_GRAPHS",
+                    help="don't generate: compare OUT_DIR's face make-up per type with these graphs")
     a = ap.parse_args(argv)
+    if a.compare:
+        return compare(a.out, a.compare)
     a.out.mkdir(parents=True, exist_ok=True)
     ok = lost = 0
     # OCC can crash a worker outright (stack overflow in surface intersection): the pool replaces
@@ -399,6 +421,34 @@ def main(argv=None):
             ok += not msg.startswith(("error", "rejected", "lost"))
             print(seed, msg, flush=True)
     print(f"{ok}/{a.n} parts written to {a.out} ({lost} lost)", file=sys.stderr)
+
+
+
+def face_signatures(paths: list[Path], limit: int = 0) -> dict:
+    """{feature type: Counter of face make-ups, e.g. 'cone1 cyl2 plane1'} over graphs, welded skipped."""
+    from collections import Counter, defaultdict
+
+    surf = ["plane", "cyl", "cone", "sphere", "torus", "other"]
+    out = defaultdict(Counter)
+    for p in paths[:limit or None]:
+        g = pickle.loads(p.read_bytes())
+        if g.get("welded"):
+            continue
+        for j in set(g["face_inst"][g["face_inst"] >= 0].tolist()):
+            fs = np.where(g["face_inst"] == j)[0]
+            kinds = Counter(surf[int(np.argmax(g["face_attr"][i][:6]))] for i in fs)
+            out[FEATURE_TYPES[g["face_type"][fs[0]]]][" ".join(f"{k}{v}" for k, v in sorted(kinds.items()))] += 1
+    return out
+
+
+def compare(synth_dir: Path, fabricad_dir: Path, limit: int = 600):
+    """Print each feature type's face make-up, FabriCAD vs generated: the check that catches template errors."""
+    fab = face_signatures(sorted(fabricad_dir.glob("*.pkl")))
+    syn = face_signatures(sorted(synth_dir.glob("*.pkl")), limit)
+    for t in FEATURE_TYPES[1:]:
+        if t in fab or t in syn:
+            share = lambda c: {k: f"{v / sum(c.values()):.0%}" for k, v in c.most_common(3)}
+            print(f"{t:26s} FabriCAD {share(fab[t]) if fab[t] else '-'}\n{'':26s} synth    {share(syn[t]) if syn[t] else '-'}")
 
 
 if __name__ == "__main__":
