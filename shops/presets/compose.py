@@ -1,0 +1,175 @@
+"""Build a shop_profile/1 from machine and tool-set presets (docs/shop-profile.md, "Presets").
+
+    python shops/presets/compose.py --machine vmc-3axis-small --tools metric-basic \
+        --name my-shop --source "..." --out shops/my-shop.yaml
+
+Materials, costing, stock sizes, blank type and rule overrides come from a base profile
+(default shops/fabricad.yaml); machines, tools and thread_series come from the presets.
+The result is checked against the shared schema before it is returned or written.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import sys
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+DEFAULT_BASE = REPO / "shops" / "fabricad.yaml"
+try:
+    from cnc_dfm import contracts
+except ImportError:  # validator not pip-installed: use the repo's validator/src/
+    sys.path.insert(0, str(REPO / "validator" / "src"))
+    from cnc_dfm import contracts
+
+# Keys the presets own; everything else is taken from the base profile.
+PRESET_KEYS = ("machines", "tools", "thread_series")
+
+
+def _load(name: str) -> dict[str, dict]:
+    presets = yaml.safe_load((HERE / name).read_text(encoding="utf-8"))["presets"]
+    out = {}
+    for p in presets:
+        if p["id"] in out:
+            raise ValueError(f"{name}: duplicate preset id {p['id']!r}")
+        out[p["id"]] = p
+    return out
+
+
+def machines() -> dict[str, dict]:
+    """Machine presets by id: {id, label, source, machine, shop?}."""
+    return _load("machines.yaml")
+
+
+def tool_sets() -> dict[str, dict]:
+    """Tool-set presets by id: {id, label, source, tools, thread_series, shop?}."""
+    return _load("tool_sets.yaml")
+
+
+def shops() -> list[str]:
+    """Shops that have their own presets (the `shop` key); presets without one are generic."""
+    return sorted({p["shop"] for d in (machines(), tool_sets()) for p in d.values() if p.get("shop")})
+
+
+def for_shop(presets: dict[str, dict], shop: str | None) -> dict[str, dict]:
+    """The presets of one shop, or the generic ones (no `shop` key) for shop=None. File order is kept."""
+    if shop is not None and shop not in shops():
+        raise ValueError(f"unknown shop {shop!r}: {shops()}")
+    return {k: p for k, p in presets.items() if p.get("shop") == shop}
+
+
+def catalog() -> dict:
+    """Preset ids, labels, sources and shops for a picker (e.g. the GUI's machinist screen)."""
+
+    def pick(d):
+        return [
+            {"id": p["id"], "label": p["label"], "source": p["source"], "shop": p.get("shop")}
+            for p in d.values()
+        ]
+
+    return {"machines": pick(machines()), "tool_sets": pick(tool_sets()), "shops": shops()}
+
+
+def compose(
+    machine_ids: list[str],
+    tool_set_id: str,
+    *,
+    name: str,
+    source: str,
+    base: dict | Path | str | None = DEFAULT_BASE,
+    description: str | None = None,
+) -> dict:
+    """A validated shop_profile/1: the base profile with the presets' machines, tools and thread series."""
+    if not machine_ids:
+        raise ValueError("pick at least one machine preset")
+    ms, ts = machines(), tool_sets()
+    unknown = [m for m in machine_ids if m not in ms] + ([tool_set_id] if tool_set_id not in ts else [])
+    if unknown:
+        raise ValueError(f"unknown preset(s) {unknown}: machines {sorted(ms)}, tool sets {sorted(ts)}")
+    if len(set(machine_ids)) != len(machine_ids):
+        raise ValueError(f"machine presets repeated: {machine_ids}")
+
+    if base is None:
+        profile = {}
+    elif isinstance(base, dict):
+        profile = copy.deepcopy(base)
+    else:
+        profile = contracts.load_validated(base, "shop_profile")
+    for key in PRESET_KEYS:
+        profile.pop(key, None)
+
+    tset = ts[tool_set_id]
+    picked = [ms[m] for m in machine_ids]
+    profile.update(
+        schema="shop_profile/1",
+        name=name,
+        source=source,
+        machines=[copy.deepcopy(p["machine"]) for p in picked],
+        tools=copy.deepcopy(tset["tools"]),
+    )
+    if tset.get("thread_series"):
+        profile["thread_series"] = list(tset["thread_series"])
+    profile["description"] = description or (
+        f"Composed from presets: machines {', '.join(machine_ids)}; tools {tool_set_id}. "
+        f"Machine sources: {'; '.join(p['source'] for p in picked)}. Tool source: {tset['source']}."
+    )
+    return contracts.validate(profile, "shop_profile", f"preset {machine_ids} + {tool_set_id}")
+
+
+def dump(profile: dict) -> str:
+    """YAML in the shops/ files' key order."""
+    order = [
+        "schema",
+        "name",
+        "source",
+        "description",
+        "machines",
+        "tools",
+        "thread_series",
+        "stock_sizes_mm",
+        "materials",
+        "blank_type",
+        "rule_overrides",
+        "evaluation",
+        "costing",
+    ]
+    ordered = {k: profile[k] for k in order if k in profile}
+    ordered.update({k: v for k, v in profile.items() if k not in ordered})
+    head = "# Generated by shops/presets/compose.py; edit the presets or the base profile, then regenerate.\n"
+    return head + yaml.safe_dump(ordered, sort_keys=False, allow_unicode=True, width=110)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--machine", action="append", default=[], help="machine preset id (repeatable)")
+    ap.add_argument("--tools", help="tool-set preset id")
+    ap.add_argument("--name", help="profile name")
+    ap.add_argument("--source", help="where the numbers came from (required by the schema)")
+    ap.add_argument("--base", default=str(DEFAULT_BASE), help="base profile for materials, costing, ...")
+    ap.add_argument("--out", help="write here instead of stdout")
+    ap.add_argument("--list", action="store_true", help="list the presets and exit")
+    a = ap.parse_args(argv)
+    if a.list:
+        cat = catalog()
+        for kind in ("machines", "tool_sets"):
+            print(f"{kind}:")
+            for r in cat[kind]:
+                print(f"  {r['id']:<30} {r['label']}")
+        print(f"shops with their own presets: {', '.join(cat['shops'])}")
+        return 0
+    if not (a.machine and a.tools and a.name and a.source):
+        ap.error("--machine, --tools, --name and --source are required (or --list)")
+    text = dump(compose(a.machine, a.tools, name=a.name, source=a.source, base=a.base))
+    if a.out:
+        Path(a.out).write_text(text, encoding="utf-8")
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
