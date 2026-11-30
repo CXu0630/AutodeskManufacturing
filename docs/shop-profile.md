@@ -23,6 +23,31 @@ A shop profile is one YAML file per shop, in `shops/`. It describes the shop's m
 
 The validator's use of each key is in [`validator.md`](validator.md) and [`coverage_plan.md`](coverage_plan.md).
 
+## Presets
+
+Standard machines and tool sets, so a profile can start from picks instead of empty fields. They live in `shops/presets/` and fill only `machines`, `tools` and `thread_series`. Materials, `costing`, stock sizes, blank type and rule overrides come from a base profile (default `shops/fabricad.yaml`).
+
+| File | Contents |
+| --- | --- |
+| `machines.yaml` | Machine presets: `id`, `label`, `source`, optional `shop`, and `machine` (one `machines[]` entry). Generic: 3-axis small, large and benchtop; 3+2-axis trunnion; 5-axis. `cmu-techspark`: Haas Mini Mill, VF-2, Office Mill |
+| `tool_sets.yaml` | Tool-set presets: `id`, `label`, `source`, `tools` (a `tools` block) and `thread_series`. Generic: `metric-basic`, `metric-extended` (adds long-reach, bull-nose, keyseat) and `inch-basic` (converted to mm). `cmu-techspark`: `techspark-haas-tooling-metric` |
+| `compose.py` | `compose(machine_ids, tool_set_id, name=, source=, base=)` returns a schema-checked profile; `catalog()` lists ids and labels for a picker. CLI: `--list`, or `--machine … --tools … --name … --source … [--out shops/<shop>.yaml]` |
+| `pipeline.py` | `run(request)` checks a part without choosing a shop first: a pre-select probe on a plain 3-axis machine with no shop profile, then `auto_select`, then `cnc-dfm run` and `report` with the picked profile and machine. The request's `context.shop_profile` and `context.machine` are replaced; model, material, critical features and tolerances are kept. Writes under `validator/runs/<request_id>/` (`request.preselect.yaml`, `shop_profile.auto.yaml`, `request.auto.yaml`, `iter-<n>/`). CLI: `python shops/presets/pipeline.py <request, relative to validator/> [--shop cmu-techspark]` |
+| `auto_select.py` | `select(features)` picks a machine and a tool set from the validator's feature inventory (`cnc-dfm probe` → `features.json`) and composes the profile. Returns the picks, the reasons, a per-feature tool plan and the features no preset tool can cut. `shop=` limits the picks to one shop's presets; without it, only the generic ones (no `shop` key) are used. CLI: `python shops/presets/auto_select.py <features.json> [--shop …] [--out …] [--json]` |
+
+**How `auto_select` picks:**
+- **Machine:** the first preset in `machines.yaml` order that can take the part. A 3-axis machine is skipped when a feature has no principal access direction (none, or only tilted ones) or the part has an undercut. A machine is skipped when the stock estimate doesn't fit its travel (sorted sizes compared, so any axis-aligned orientation counts). It can't tell 3+2 from simultaneous 5-axis work, so it picks the first multi-axis preset and says so. File order is the preference order; `benchtop-3axis` comes after `vmc-3axis-small`, so it is never auto-picked.
+- **Tools per feature:** hole: a drill within 0.01 mm of the diameter, else the largest end mill under 0.95 × the diameter that reaches the depth (helical interpolation). Internal vertical corner: the largest end mill that reaches the pocket depth and leaves the corner at 1.3 × its radius (ruleset F-03), else the largest with radius ≤ the corner radius (marked tight). Pocket or slot: the same, bounded by `min_concave_radius_or_gap` (else `cavity_width`).
+- **Tool set:** the one leaving the fewest features uncut, then interpolating the fewest holes; ties go to `tool_sets.yaml` order. Uncut features are DFM problems (e.g. an R0.3 corner), reported in `uncut`, never hidden.
+- **Not used:** material, tolerances, threads (not in the inventory), drill length, holder clearance, walls.
+
+- **Generic presets are typical catalog classes, not a real shop.** Each preset's `source` says so.
+- **`cmu-techspark` is a real shop with public data only.** Its machines are the ones the [TechSpark machine shop page](https://engineering.cmu.edu/techspark/facilities/machineshop.html) lists (read 2026-11-30); the page gives no travels, so they come from Haas's Mini Mill flyer, a published Office Mill 2 spec sheet and the VF-2 travels published by MIT LMP and USC. TechSpark publishes no tool list: the tool set is Haas Tooling's metric HSS end mill series (parts 03-2095 to 03-2102, dimensions from haastooling.com) and standard ISO drill sizes, assumed stocked. Confirm with the shop: the Mini Mill generation (the older, smaller travels are used), the tools it stocks (no end mill under Ø6 is listed, so small corners come out uncut), and whether the VF-2 has its 4th axis.
+- **Every end mill has `flute_length_mm` and `reach_mm`.** `reach_mm` is the usable cutting depth: the flute length on a plain end mill, the neck length on a long-reach one.
+- **No thresholds in presets** (minimum wall, minimum hole and so on). They stay in rule override files (D-33).
+- **Mills only.** `machines[]` has no drill press or lathe (C-07 in [`conflicts.md`](conflicts.md)).
+- `shops/demo-3axis-metric.yaml` is generated from `vmc-3axis-small` + `metric-extended`, and `shops/cmu-techspark.yaml` from the three TechSpark machines + `techspark-haas-tooling-metric`, both on the FabriCAD base (materials and costing are FabriCAD's, not TechSpark's). Generated files start with a `# Generated by` line; `validator/tests/test_shop_presets.py` fails if one no longer matches its presets, so regenerate after editing a preset.
+
 ## Adding a consumer
 
 - Add your keys to `validator/schemas/shop_profile.schema.json`, optional unless every shop must have them. Keep them in one block if they're only yours, as `costing` is.
