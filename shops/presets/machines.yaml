@@ -1,0 +1,48 @@
+# Machine presets for shop profiles (docs/shop-profile.md, "Presets").
+# Each `machine` is one shop_profile/1 machines[] entry; `id` and `label` are for the preset picker only.
+# Values are typical catalog classes, not a real shop's machines: replace them with the machinist's numbers.
+presets:
+  - id: vmc-3axis-small
+    label: 3-axis vertical mill, small (762 × 406 × 508 mm travel)
+    source: Typical travel class of 30 × 16 in vertical machining centres
+    machine:
+      name: vmc-3axis-small
+      config: 3-axis
+      envelope_mm: [762, 406, 508]
+      setups: ["+Z", "-Z", "+X", "-X", "+Y", "-Y"]
+
+  - id: vmc-3axis-large
+    label: 3-axis vertical mill, large (1270 × 508 × 635 mm travel)
+    source: Typical travel class of 50 × 20 in vertical machining centres
+    machine:
+      name: vmc-3axis-large
+      config: 3-axis
+      envelope_mm: [1270, 508, 635]
+      setups: ["+Z", "-Z", "+X", "-X", "+Y", "-Y"]
+
+  - id: benchtop-3axis
+    label: 3-axis benchtop / prototype mill (450 × 280 × 400 mm travel)
+    source: Typical travel class of benchtop CNC mills used for prototypes
+    machine:
+      name: benchtop-3axis
+      config: 3-axis
+      envelope_mm: [450, 280, 400]
+      setups: ["+Z", "-Z", "+X", "-X", "+Y", "-Y"]
+
+  - id: vmc-3plus2-trunnion
+    label: 3+2-axis mill with trunnion (610 × 406 × 508 mm, tilt -30° to 110°)
+    source: Typical 4th/5th-axis trunnion add-on on a mid-size vertical mill, used for indexed work
+    machine:
+      name: vmc-3plus2-trunnion
+      config: 3+2-axis
+      envelope_mm: [610, 406, 508]
+      kinematics: {tilt_deg: [-30, 110]}
+
+  - id: umc-5axis
+    label: 5-axis universal machining centre (762 × 508 × 508 mm, tilt -35° to 120°)
+    source: Typical travel and tilt range of trunnion-style 5-axis universal machining centres
+    machine:
+      name: umc-5axis
+      config: 5-axis
+      envelope_mm: [762, 508, 508]
+      kinematics: {tilt_deg: [-35, 120]}

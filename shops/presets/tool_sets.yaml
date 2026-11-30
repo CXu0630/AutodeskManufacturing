@@ -1,0 +1,71 @@
+# Tool-set presets for shop profiles (docs/shop-profile.md, "Presets").
+# `tools` is a shop_profile/1 tools block; `thread_series` fills the profile's thread_series.
+# `id` and `label` are for the preset picker only. All sizes in mm, inch tools converted (1 in = 25.4 mm).
+# reach_mm is the usable cutting depth: the flute length on a plain end mill, the neck length on a long-reach one.
+# Values are typical catalog sizes, not a real shop's crib: replace them with what the shop stocks.
+presets:
+  - id: metric-basic
+    label: Metric basic (flat end mills Ø1–20, ISO coarse tap drills M2–M12)
+    source: Typical stub-length carbide end mill sizes (DIN 6527 K class) and ISO metric coarse tap and clearance drills
+    tools:
+      end_mills:
+        - {diameter_mm: 1, corner_radius_mm: 0, flute_length_mm: 3, reach_mm: 3}
+        - {diameter_mm: 2, corner_radius_mm: 0, flute_length_mm: 6, reach_mm: 6}
+        - {diameter_mm: 3, corner_radius_mm: 0, flute_length_mm: 8, reach_mm: 8}
+        - {diameter_mm: 4, corner_radius_mm: 0, flute_length_mm: 11, reach_mm: 11}
+        - {diameter_mm: 6, corner_radius_mm: 0, flute_length_mm: 13, reach_mm: 13}
+        - {diameter_mm: 8, corner_radius_mm: 0, flute_length_mm: 19, reach_mm: 19}
+        - {diameter_mm: 10, corner_radius_mm: 0, flute_length_mm: 22, reach_mm: 22}
+        - {diameter_mm: 12, corner_radius_mm: 0, flute_length_mm: 26, reach_mm: 26}
+        - {diameter_mm: 16, corner_radius_mm: 0, flute_length_mm: 32, reach_mm: 32}
+        - {diameter_mm: 20, corner_radius_mm: 0, flute_length_mm: 38, reach_mm: 38}
+      drills_mm: [1.6, 2.0, 2.4, 2.5, 3.0, 3.3, 3.4, 4.0, 4.2, 4.5, 5.0, 5.5, 6.0, 6.6, 6.8, 8.0, 8.5, 9.0, 10.0, 10.2, 11.0, 12.0]
+      chamfer_mills:
+        - {angle_deg: 90, max_width_mm: 3}
+    thread_series: [M2x0.4, M3x0.5, M4x0.7, M5x0.8, M6x1, M8x1.25, M10x1.5, M12x1.75]
+
+  - id: metric-extended
+    label: Metric extended (metric basic + long-reach, bull-nose, keyseat)
+    source: metric-basic plus typical long-reach necked end mills (about 5 × D), bull-nose radii and a keyseat cutter
+    tools:
+      end_mills:
+        - {diameter_mm: 1, corner_radius_mm: 0, flute_length_mm: 3, reach_mm: 3}
+        - {diameter_mm: 2, corner_radius_mm: 0, flute_length_mm: 6, reach_mm: 6}
+        - {diameter_mm: 3, corner_radius_mm: 0, flute_length_mm: 8, reach_mm: 8}
+        - {diameter_mm: 3, corner_radius_mm: 0, flute_length_mm: 4.5, reach_mm: 15}
+        - {diameter_mm: 4, corner_radius_mm: 0, flute_length_mm: 11, reach_mm: 11}
+        - {diameter_mm: 6, corner_radius_mm: 0, flute_length_mm: 13, reach_mm: 13}
+        - {diameter_mm: 6, corner_radius_mm: 0, flute_length_mm: 9, reach_mm: 30}
+        - {diameter_mm: 6, corner_radius_mm: 0.5, flute_length_mm: 13, reach_mm: 13}
+        - {diameter_mm: 8, corner_radius_mm: 0, flute_length_mm: 19, reach_mm: 19}
+        - {diameter_mm: 10, corner_radius_mm: 0, flute_length_mm: 22, reach_mm: 22}
+        - {diameter_mm: 10, corner_radius_mm: 1.0, flute_length_mm: 22, reach_mm: 22}
+        - {diameter_mm: 10, corner_radius_mm: 0, flute_length_mm: 15, reach_mm: 50}
+        - {diameter_mm: 12, corner_radius_mm: 0, flute_length_mm: 26, reach_mm: 26}
+        - {diameter_mm: 16, corner_radius_mm: 0, flute_length_mm: 32, reach_mm: 32}
+        - {diameter_mm: 20, corner_radius_mm: 0, flute_length_mm: 38, reach_mm: 38}
+      bullnose_corner_radii_mm: [0.5, 1.0]
+      drills_mm: [1.6, 2.0, 2.4, 2.5, 3.0, 3.3, 3.4, 4.0, 4.2, 4.5, 5.0, 5.5, 6.0, 6.6, 6.8, 8.0, 8.5, 9.0, 10.0, 10.2, 11.0, 12.0]
+      chamfer_mills:
+        - {angle_deg: 90, max_width_mm: 3}
+        - {angle_deg: 90, max_width_mm: 6}
+      keyseat_cutters:
+        - {diameter_mm: 12, width_mm: 3}
+    thread_series: [M2x0.4, M3x0.5, M4x0.7, M5x0.8, M6x1, M8x1.25, M10x1.5, M12x1.75]
+
+  - id: inch-basic
+    label: Inch basic (flat end mills 1/8–3/4 in, UNC/UNF tap drills #4–3/8)
+    source: Typical stub-length inch carbide end mills and UNC/UNF tap and clearance drills, converted to mm
+    tools:
+      end_mills:
+        - {diameter_mm: 3.175, corner_radius_mm: 0, flute_length_mm: 9.525, reach_mm: 9.525}     # 1/8 in, 3/8 LOC
+        - {diameter_mm: 6.35, corner_radius_mm: 0, flute_length_mm: 19.05, reach_mm: 19.05}      # 1/4 in, 3/4 LOC
+        - {diameter_mm: 9.525, corner_radius_mm: 0, flute_length_mm: 22.225, reach_mm: 22.225}   # 3/8 in, 7/8 LOC
+        - {diameter_mm: 12.7, corner_radius_mm: 0, flute_length_mm: 25.4, reach_mm: 25.4}        # 1/2 in, 1 in LOC
+        - {diameter_mm: 19.05, corner_radius_mm: 0, flute_length_mm: 38.1, reach_mm: 38.1}       # 3/4 in, 1-1/2 LOC
+      # tap drills: #43 (4-40), #36 (6-32), #29 (8-32), #25 (10-24), #21 (10-32), #7 (1/4-20), #3 (1/4-28), F (5/16-18), 5/16 in (3/8-16)
+      # close-fit clearance: #33 (#4), #28 (#6), #19 (#8), #9 (#10), F (1/4), P (5/16), W (3/8)
+      drills_mm: [2.261, 2.705, 2.870, 3.454, 3.569, 3.797, 4.039, 4.216, 4.978, 5.105, 5.410, 6.528, 7.938, 8.204, 9.804]
+      chamfer_mills:
+        - {angle_deg: 90, max_width_mm: 3.175}
+    thread_series: [4-40 UNC, 6-32 UNC, 8-32 UNC, 10-24 UNC, 10-32 UNF, 1/4-20 UNC, 1/4-28 UNF, 5/16-18 UNC, 3/8-16 UNC]
