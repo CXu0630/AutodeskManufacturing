@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import os
 import tempfile
 from pathlib import Path
 
@@ -21,6 +22,8 @@ from cnc_dfm.report import build as build_report
 
 from .shop import end_mills
 
+# LLM provider for both agents (validator review, designer): openai (OPENAI_API_KEY) or claude (ANTHROPIC_API_KEY).
+PROVIDER = os.environ.get("DFM_PROVIDER", "openai")
 SEVERITY = {"blocking": "high", "major": "medium", "minor": "medium"}   # the UI styles only high and medium
 TOO = {">=": "too small", ">": "too small", "<=": "too large", "<": "too large"}
 
@@ -91,7 +94,7 @@ def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = Fal
     """One validator iteration on the part, with files in tmp (kept while the caller works in it).
 
     {"request", "inventory", "report", "brief"}; raises ModelError if the part doesn't build.
-    review=True adds the LLM review step on the Anthropic API (cnc_dfm_review; slow, paid).
+    review=True adds the validator's LLM review step (cnc_dfm_review, on PROVIDER; slow, paid).
     """
     model, prof = tmp / "part.py", tmp / "shop.yaml"
     model.write_text(code, encoding="utf-8")
@@ -109,11 +112,10 @@ def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = Fal
     results = evaluate_request(req, ctx, inv)
     rev = None
     if review:
-        from cnc_dfm_review import (
-            review as llm_review,  # needs `validator[review]` and Anthropic credentials
-        )
+        # needs `validator[review]` and the provider's key
+        from cnc_dfm_review import review as llm_review
 
-        rev = llm_review(req, ctx, inv, results)
+        rev = llm_review(req, ctx, inv, results, provider=PROVIDER)
     report, brief, _ = build_report(req, ctx, inv, results, rev, None)
     return {"request": req, "inventory": inv, "report": report, "brief": brief}
 

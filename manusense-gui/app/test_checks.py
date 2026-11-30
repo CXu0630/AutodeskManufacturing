@@ -54,7 +54,7 @@ def test_fix_returns_the_guarded_code_edit(monkeypatch):
             return Proposal(req["request_id"], 1, code_edit=CodeEdit(source.replace("CORNER_R = 0.5", "CORNER_R = 2.0"),
                                                                     ids, "corners to an R2 tool radius"))
 
-    monkeypatch.setitem(proposer.PROPOSERS, designer.PROPOSER, Scripted)
+    monkeypatch.setitem(proposer.PROPOSERS, checks.PROVIDER, Scripted)
     code = SAMPLES["sensor_bracket"]["code"]
     out = designer.propose(code, new_shop(), "Aluminum 6061", "none given")
     assert "CORNER_R = 2.0" in out["code"] and "+CORNER_R = 2.0" in out["proposal"]["code_edit"]["diff"]

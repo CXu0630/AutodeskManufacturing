@@ -1,8 +1,9 @@
 """Review agent: follows .claude/skills/cnc-dfm-review/SKILL.md with tools that run here, returns review.json.
 
-Claude decides the `review` results and may override pass/fail with evidence. Cross-checks are recorded only from
-the cross_check tool's own output, so the review can't state a measurement it didn't make. Credentials: the SDK's
-usual chain (ANTHROPIC_API_KEY, or `ant auth login`).
+The model decides the `review` results and may override pass/fail with evidence. Cross-checks are recorded only
+from the cross_check tool's own output, so the review can't state a measurement it didn't make. This module is
+provider-neutral; claude_loop.py and openai_loop.py only run the request loop, and each SDK is imported only when
+its provider is used.
 """
 
 from __future__ import annotations
@@ -11,12 +12,11 @@ import importlib.util
 import json
 from pathlib import Path
 
-import anthropic
 import jsonschema
 
 from cnc_dfm import contracts
 
-MODEL = "claude-opus-5-5"
+PROVIDERS = ("openai", "claude")
 SKILL_DIR = Path(__file__).resolve().parents[3] / ".claude" / "skills" / "cnc-dfm-review"
 SUBMIT = "submit_review"
 LISTED = {"fail", "review", "advisory", "not_evaluated"}   # results shown to the model; pass/n.a. are only counted
@@ -77,7 +77,6 @@ TOOLS = [
                                              "reason": {"type": "string"}, "evidence": _EVIDENCE}}}}}},
 ]
 _SCHEMAS = {t["name"]: t["input_schema"] for t in TOOLS}
-CLAUDE_TOOLS = [{**t, "eager_input_streaming": True} for t in TOOLS]
 
 SYSTEM = """You are the judgment step of a CNC design-for-manufacturability validator. A deterministic script \
 has recognized the part's features and evaluated the milling ruleset. You check its numbers by independent \
@@ -112,7 +111,7 @@ def _briefing(req: dict, inv: dict, results: dict, source: str) -> str:
     ])
 
 
-class _Session:
+class Session:
     def __init__(self, req, ctx, inv):
         self.req, self.ctx, self.inv = req, ctx, inv
         self.cc = _cross_check_module()
@@ -159,63 +158,30 @@ class _Session:
         return "accepted", False, doc
 
 
-def review(req: dict, ctx, inv: dict, results: dict, client=None, model: str = MODEL, effort: str = "high",
-           max_turns: int = 30, log: Path | None = None) -> dict:
-    """review.json for one iteration (schemas/review.schema.json), validated."""
-    s = _Session(req, ctx, inv)
-    client = client or anthropic.Anthropic()
+def review(req: dict, ctx, inv: dict, results: dict, provider: str = "openai", client=None, model: str | None = None,
+           effort: str = "high", max_turns: int = 30, log: Path | None = None) -> dict:
+    """review.json for one iteration (schemas/review.schema.json), validated.
+
+    provider "openai" (Responses API, gpt-5, OPENAI_API_KEY) or "claude" (Messages API, claude-opus-5-5,
+    ANTHROPIC_API_KEY or `ant auth login`).
+    """
+    if provider == "openai":
+        from .openai_loop import run
+    elif provider == "claude":
+        from .claude_loop import run
+    else:
+        raise ReviewError(f"unknown provider {provider!r}: use one of {PROVIDERS}")
+    s = Session(req, ctx, inv)
     source = Path(req["model"]["path"]).read_text(encoding="utf-8")
-    messages = [{"role": "user", "content": _briefing(req, inv, results, source)}]
-    system = [{"type": "text", "text": SYSTEM + _skill()}]
-    nudges = 0
-    for turn in range(1, max_turns + 1):
-        try:
-            with client.beta.messages.stream(
-                model=model, max_tokens=64000, system=system, tools=CLAUDE_TOOLS, messages=messages,
-                output_config={"effort": effort}, cache_control={"type": "ephemeral"},
-                betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            ) as stream:
-                msg = stream.get_final_message()
-        except anthropic.AuthenticationError as err:
-            raise ReviewError(f"Anthropic credentials rejected: {err}") from err
-        except TypeError as err:  # the SDK raises this when no credential is configured at all
-            if "authentication" not in str(err):
-                raise
-            raise ReviewError("no Anthropic credentials: set ANTHROPIC_API_KEY, or run `ant auth login`") from err
-        except anthropic.APIStatusError as err:  # the SDK has already retried 429 / 5xx
-            raise ReviewError(f"Anthropic API error {err.status_code}: {err.message}") from err
-        except anthropic.APIConnectionError as err:
-            raise ReviewError(f"cannot reach the Anthropic API: {err}") from err
-        _log(log, {"turn": turn, "stop_reason": msg.stop_reason,
-                   "text": [b.text for b in msg.content if b.type == "text"]})
-        if msg.stop_reason == "refusal":
-            raise ReviewError(f"model declined: {getattr(msg.stop_details, 'category', None)}")
-        if msg.stop_reason == "max_tokens":
-            raise ReviewError("response hit max_tokens; a tool call may be truncated")
-        messages.append({"role": "assistant", "content": msg.content})
-        if msg.stop_reason == "pause_turn":
-            continue
-        calls = [b for b in msg.content if b.type == "tool_use"]
-        if not calls:
-            nudges += 1
-            if nudges > 2:
-                raise ReviewError(f"model stopped without calling {SUBMIT}")
-            messages.append({"role": "user", "content": f"Finish by calling {SUBMIT}."})
-            continue
-        results_out, done = [], None
-        for call in calls:
-            text, is_error, doc = s.run(call.name, call.input)
-            _log(log, {"tool": call.name, "input": call.input, "error": is_error, "result": text[:4000]})
-            done = done or doc
-            results_out.append({"type": "tool_result", "tool_use_id": call.id, "is_error": is_error,
-                                "content": text})
-        if done is not None:
-            return done
-        messages.append({"role": "user", "content": results_out})
-    raise ReviewError(f"no accepted review within {max_turns} turns")
+    return run(s, system_prompt(), _briefing(req, inv, results, source), client=client, model=model, effort=effort,
+               max_turns=max_turns, log=log)
 
 
-def _log(path: Path | None, record: dict) -> None:
+def system_prompt() -> str:
+    return SYSTEM + _skill()
+
+
+def log_event(path: Path | None, record: dict) -> None:
     if path:
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:

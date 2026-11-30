@@ -93,7 +93,7 @@ def analyze(body: dict = Body(...)):
 
 @app.post("/api/review")
 def review(body: dict = Body(...)):
-    """Analyze plus the validator's LLM review on the Anthropic API (ANTHROPIC_API_KEY). Slow, paid; on demand."""
+    """Analyze plus the validator's LLM review (DFM_PROVIDER: openai or claude). Slow, paid; on demand."""
     from cnc_dfm_review import ReviewError
 
     try:

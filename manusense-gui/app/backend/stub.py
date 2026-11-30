@@ -50,7 +50,7 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
 
     Checks come from the validator (backend/checks.py); cost from the cost model (backend/cost.py).
     material: the designer's material; defaults to the shop's.
-    review: also run the validator's LLM review on the Anthropic API (slow, paid; raises ReviewError).
+    review: also run the validator's LLM review on checks.PROVIDER (slow, paid; raises ReviewError).
     """
     locked, verdicts = locked or [], verdicts or {}
     material = material or shop["material"]

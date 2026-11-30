@@ -15,7 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
-review = ["anthropic>=2.12"]  # cnc-dfm-review: the review step on the Anthropic API
+review = ["openai>=3.57", "anthropic>=2.12"]  # cnc-dfm-review: the review step on OpenAI or Claude
 
 [project.scripts]
 cnc-dfm = "cnc_dfm.cli:main"

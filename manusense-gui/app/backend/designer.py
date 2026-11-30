@@ -2,12 +2,11 @@
 
 GUI scripts are module-level (`part = ...`), so the designer has no parameters to change and proposes a code
 edit: the whole new script. The guard checks it and the candidate must build before it comes back.
-Provider: DFM_PROPOSER (default openai, needs OPENAI_API_KEY; or claude, needs ANTHROPIC_API_KEY).
+Provider: checks.PROVIDER (DFM_PROVIDER: openai by default, needs OPENAI_API_KEY; or claude, ANTHROPIC_API_KEY).
 """
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 from pathlib import Path
 
@@ -18,7 +17,6 @@ from dfm_designer.model import current_parameters
 
 from . import checks
 
-PROPOSER = os.environ.get("DFM_PROPOSER", "openai")
 LOGS = Path(tempfile.gettempdir()) / "manusense_designer"   # log.jsonl and every image the model saw, per request
 
 
@@ -53,7 +51,7 @@ def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: 
             raise FixError(f"Nothing for the designer to fix (validator status: {brief['status']}).")
         params = current_parameters(req, Path("."))
         try:
-            agent = proposer.PROPOSERS[PROPOSER](brief=brief, notes=intent_notes, log_dir=LOGS / req["request_id"],
+            agent = proposer.PROPOSERS[checks.PROVIDER](brief=brief, notes=intent_notes, log_dir=LOGS / req["request_id"],
                                                  model=None, effort="high", max_turns=40, runs_dir=runs)
             prop = agent.propose(req, work, params, code)
             guard.check(prop, work, params, code, req["model"]["entrypoint"])

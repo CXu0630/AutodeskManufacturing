@@ -129,7 +129,7 @@ export function useManuSense() {
     } finally { setBusy('') }
   }, [body, brief, build])
 
-  // The validator's LLM review (Anthropic API), on demand: analyze alone stays instant.
+  // The validator's LLM review (OpenAI or Claude, set on the server), on demand: analyze alone stays instant.
   const reviewNow = useCallback(async () => {
     setBusy('review')
     try { setReport((await api.review(body)).report) } finally { setBusy('') }
