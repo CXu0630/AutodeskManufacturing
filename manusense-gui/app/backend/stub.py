@@ -6,12 +6,10 @@ validator suggests none, so they wait for the designer agent.
 """
 from __future__ import annotations
 
-import ast
 import re
 
 from . import checks, cost
 from . import geometry as geo
-from .intent import conflicts_for
 
 LOCK_GROUPS = {
     "Overall size": {"L", "W", "H", "T"},
@@ -23,30 +21,6 @@ LOCK_OPTIONS = list(LOCK_GROUPS)
 
 
 # ---------------------------------------------------------------- parameters
-def read_params(code: str) -> dict:
-    """Top-level UPPERCASE constants, e.g. CORNER_R = 0.5 or L, W, H = 80, 50, 20."""
-    params = {}
-    try:
-        tree = ast.parse(code)
-    except SyntaxError:
-        return params
-    for node in tree.body:
-        if not isinstance(node, ast.Assign) or len(node.targets) != 1:
-            continue
-        tgt = node.targets[0]
-        try:
-            val = ast.literal_eval(node.value)
-        except (ValueError, SyntaxError):
-            continue
-        if isinstance(tgt, ast.Name) and tgt.id.isupper():
-            params[tgt.id] = val
-        elif isinstance(tgt, ast.Tuple) and isinstance(val, tuple) and len(tgt.elts) == len(val):
-            for e, v in zip(tgt.elts, val):
-                if isinstance(e, ast.Name) and e.id.isupper():
-                    params[e.id] = v
-    return params
-
-
 def param_line(code: str, name: str) -> int | None:
     for i, line in enumerate(code.splitlines(), 1):
         if re.match(rf"\s*{name}\s*=", line):
@@ -70,11 +44,13 @@ def load_part(code: str) -> geo.Part:
 
 
 def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = None,
-            verdicts: dict | None = None, intents: list[dict] | None = None, material: str | None = None) -> dict:
+            verdicts: dict | None = None, intents: list[dict] | None = None, material: str | None = None,
+            review: bool = False) -> dict:
     """Return the issue report (see the handoff doc for the JSON contract).
 
     Checks come from the validator (backend/checks.py); cost from the cost model (backend/cost.py).
     material: the designer's material; defaults to the shop's.
+    review: also run the validator's LLM review on the Anthropic API (slow, paid; raises ReviewError).
     """
     locked, verdicts = locked or [], verdicts or {}
     material = material or shop["material"]
@@ -82,9 +58,8 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
     if part.status != "ok":
         return {**base, "message": part.message, "summary": None, "issues": []}
 
-    params = read_params(code)
     notices = []
-    res = checks.check(code, shop, material, lambda name: param_line(code, name))
+    res = checks.check(code, shop, material, lambda name: param_line(code, name), review)
     if "error" in res:
         notices.append(f"Validator could not check the part: {res['error']}")
     issues = res.get("issues", [])
@@ -95,19 +70,14 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
     now = cost.unit_cost(part, material)
     if not now["ok"]:
         notices.append(now["message"])
-    locked_params = set().union(*(LOCK_GROUPS[g] for g in locked if g in LOCK_GROUPS)) if locked else set()
     for i, iss in enumerate(issues, 1):
         iss["id"] = f"ISS-{i:03d}"
         iss["shop_verdict"] = verdicts.get(iss["check"])
-        fx = iss["suggested_fix"]
-        if fx:
-            old = params.get(fx["param"])
-            fx["code_diff"] = f"- {fx['param']} = {old!r}\n+ {fx['param']} = {fx['new_value']!r}"
-            fx["conflicts"] = conflicts_for(iss, intents or [], old)
-            fx["blocked_by_intent"] = any(c["effect"] == "blocks" for c in fx["conflicts"])
-            fx["blocked_by_lock"] = fx["param"] in locked_params or fx["blocked_by_intent"]
-            # Priced separately by fix_costs() (slow: one build + cost model run per fix).
-            fx["cost_pending"] = now["ok"] and fx["new_value"] is not None
+        # The validator never says how to fix; the designer agent (backend/designer.py) proposes on request,
+        # so there is no value to show or price in advance. Intents reach it as notes, not as a block here.
+        iss["suggested_fix"] = {"description": "the designer agent's change", "agent": True, "param": None,
+                                "new_value": None, "code_diff": None, "conflicts": [], "blocked_by_intent": False,
+                                "blocked_by_lock": False, "cost_pending": False, "cost_impact_usd": None}
 
     open_issues = [i for i in issues if i["shop_verdict"] != "handle"]
     lead = 5   # placeholder: nothing predicts lead time yet
@@ -117,6 +87,7 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
         "notice": " ".join(notices) or None,
         "bbox_mm": part.bbox,
         "verdict": res.get("verdict"),
+        "reviewed": res.get("reviewed", False),
         "summary": {
             "issue_count": len(open_issues),
             "high_count": sum(1 for i in open_issues if i["severity"] == "high"),

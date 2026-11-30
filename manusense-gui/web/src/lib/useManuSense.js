@@ -110,23 +110,30 @@ export function useManuSense() {
     }
   }, [builtCode, originalCode, baseMesh])
 
-  // ---------------------------------------------------------------- fixes
+  // ---------------------------------------------------------------- fixes (designer agent: minutes, paid)
   const applyFix = useCallback(async (issueId) => {
     setBusy('fix')
     try {
-      const r = await api.fix({ ...body, issue_id: issueId })
+      const r = await api.fix({ ...body, brief, issue_id: issueId })
       setCode(r.code); await build(r.code)
+      return r.proposal
     } finally { setBusy('') }
-  }, [body, build])
+  }, [body, brief, build])
 
   const applyAll = useCallback(async () => {
     setBusy('fixall')
     try {
-      const r = await api.fixAll(body)
-      setCode(r.code); await build(r.code)
-      return r.applied
+      const r = await api.fixAll({ ...body, brief })
+      if (r.proposal) { setCode(r.code); await build(r.code) }
+      return r
     } finally { setBusy('') }
-  }, [body, build])
+  }, [body, brief, build])
+
+  // The validator's LLM review (Anthropic API), on demand: analyze alone stays instant.
+  const reviewNow = useCallback(async () => {
+    setBusy('review')
+    try { setReport((await api.review(body)).report) } finally { setBusy('') }
+  }, [body])
 
   const resetToRevA = useCallback(async () => {
     setCode(originalCode); await build(originalCode)
@@ -155,7 +162,7 @@ export function useManuSense() {
     boot, shop, shopSaved, saveShop, sampleKey, sampleLabel, loadSample,
     code, setCode, originalCode, builtCode, build, building, buildError, mesh, baseMesh,
     intents, addIntent, updateIntent, removeIntent, brief, setBrief,
-    report, baseReport, applyFix, applyAll, resetToRevA, busy,
+    report, baseReport, applyFix, applyAll, reviewNow, resetToRevA, busy,
     verdicts, setVerdict, thread, postNote,
     changed: builtCode && originalCode && builtCode !== originalCode,
   }

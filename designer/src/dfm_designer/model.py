@@ -24,7 +24,11 @@ def entrypoint_defaults(source: str, entrypoint: str) -> dict:
                 except ValueError:
                     continue
             return out
-    raise ValueError(f"entrypoint function {entrypoint!r} not found (module-level variables are not parametric)")
+    # A module-level script (`result = ...`, as from the GUI or the converter) has no parameters: code edits only.
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == entrypoint for t in node.targets):
+            return {}
+    raise ValueError(f"entrypoint {entrypoint!r} not found: define a function or assign a module-level variable")
 
 
 def current_parameters(request: dict, base_dir: Path) -> dict:

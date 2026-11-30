@@ -22,6 +22,10 @@ from pathlib import Path
 from cnc_dfm import contracts, request
 
 
+class CrossCheckError(ValueError):
+    """The check cannot be made (e.g. a ray left the part); use another method."""
+
+
 def _features(req):
     path = Path("runs") / req["request_id"] / f"iter-{req['iteration']}" / "features.json"
     return contracts.load_validated(path, "feature_inventory")
@@ -63,14 +67,14 @@ def _hits(shape, point, direction):
     return sorted(ix.WParameter(i) for i in range(1, ix.NbPnt() + 1))
 
 
-def bbox(req, ctx, args):
+def bbox(req, ctx, inv):
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
 
     box = Bnd_Box()
     BRepBndLib.AddOptimal_s(_shape(req, ctx).wrapped, box, False, False)
     x0, y0, z0, x1, y1, z1 = box.Get()
-    script = _features(req)["part"]["bbox_mm"]["size"]
+    script = inv["part"]["bbox_mm"]["size"]
     return _record(
         "bounding_box",
         None,
@@ -82,21 +86,21 @@ def bbox(req, ctx, args):
     )
 
 
-def _feature(req, fid):
-    for f in _features(req)["features"]:
+def _feature(inv, fid):
+    for f in inv["features"]:
         if f["feature_id"] == fid:
             return f
-    sys.exit(f"feature {fid} not in features.json")
+    raise CrossCheckError(f"feature {fid} not in features.json")
 
 
-def thickness(req, ctx, args):
-    f = _feature(req, args.feature)
-    q = args.quantity or "wall_thickness"
+def thickness(req, ctx, inv, feature, quantity=None):
+    f = _feature(inv, feature)
+    q = quantity or "wall_thickness"
     p, a = f["location"]["point_mm"], f["location"]["axis"]
     shape = _shape(req, ctx)
     up, down = _hits(shape, p, a), _hits(shape, p, [-x for x in a])
     if not up or not down:
-        sys.exit("ray left the part without a hit; the feature point is not inside material")
+        raise CrossCheckError("ray left the part without a hit; the feature point is not inside material")
     return _record(
         q,
         f["feature_id"],
@@ -108,14 +112,14 @@ def thickness(req, ctx, args):
     )
 
 
-def depth(req, ctx, args):
-    f = _feature(req, args.feature)
-    q = args.quantity or "hole_depth"
+def depth(req, ctx, inv, feature, quantity=None):
+    f = _feature(inv, feature)
+    q = quantity or "hole_depth"
     p, a = f["location"]["point_mm"], f["location"]["axis"]
     start = [x + 1e-3 * y for x, y in zip(p, [-v for v in a])]
     hits = _hits(_shape(req, ctx), start, [-x for x in a])
     if not hits:
-        sys.exit("ray went through the part: the hole is through; compare with the part thickness instead")
+        raise CrossCheckError("ray went through the part: the hole is through; compare with the part thickness instead")
     return _record(
         q,
         f["feature_id"],
@@ -127,7 +131,7 @@ def depth(req, ctx, args):
     )
 
 
-def params(req, ctx, args):
+def params(req):
     tree = ast.parse(Path(req["model"]["path"]).read_text(encoding="utf-8"))
     values = {}
     for node in ast.walk(tree):
@@ -161,14 +165,17 @@ def main(argv=None):
     p.add_argument("--quantity")
     args = p.parse_args(argv)
     req, ctx = request.load(args.request)
-    print(
-        json.dumps(
-            {"bbox": bbox, "thickness": thickness, "depth": depth, "params": params}[args.method](
-                req, ctx, args
-            ),
-            indent=2,
-        )
-    )
+    try:
+        if args.method == "params":
+            out = params(req)
+        elif args.method == "bbox":
+            out = bbox(req, ctx, _features(req))
+        else:
+            fn = thickness if args.method == "thickness" else depth
+            out = fn(req, ctx, _features(req), args.feature, args.quantity)
+    except CrossCheckError as err:
+        sys.exit(str(err))
+    print(json.dumps(out, indent=2))
 
 
 if __name__ == "__main__":

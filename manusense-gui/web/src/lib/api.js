@@ -20,4 +20,5 @@ export const api = {
   fixCosts: (body) => req('/api/fix_costs', body),
   fix: (body) => req('/api/fix', body),
   fixAll: (body) => req('/api/fix_all', body),
+  review: (body) => req('/api/review', body),
 }

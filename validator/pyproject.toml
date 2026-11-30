@@ -15,9 +15,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
+review = ["anthropic>=2.12"]  # cnc-dfm-review: the review step on the Anthropic API
 
 [project.scripts]
 cnc-dfm = "cnc_dfm.cli:main"
+cnc-dfm-review = "cnc_dfm_review.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

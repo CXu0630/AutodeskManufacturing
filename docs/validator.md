@@ -71,7 +71,7 @@ validator/
 shops/  docs/                # repo root
 ```
 
-**Layering:** skills call the `cnc-dfm` CLI, the CLI calls the package, and the package is pure and deterministic. All agent judgment lives in `cnc-dfm-review`, and its output is a JSON file that the report step reads.
+**Layering:** skills call the `cnc-dfm` CLI, the CLI calls the package, and the package is pure and deterministic. All agent judgment lives in `cnc-dfm-review`, and its output is a JSON file that the report step reads. The review runs either in Claude Code (the `dfm-validator` subagent) or on the Anthropic API with `cnc-dfm-review`, from the separate package `src/cnc_dfm_review/` (D-59).
 
 ## Pipeline
 
@@ -85,6 +85,7 @@ intake -> probe -> bind critical features -> select rules -> evaluate
 | `cnc-dfm probe --request R` | request, model | `features.json` |
 | `cnc-dfm evaluate --request R` | request, `features.json`, ruleset, overrides | `results.json` |
 | *(agent, via cnc-dfm-review)* | `results.json`, `features.json`, model source | `review.json` |
+| `cnc-dfm-review --request R` | the same, on the Anthropic API (`pip install -e "validator[review]"`, `ANTHROPIC_API_KEY`) | `review.json`, `review.log.jsonl` |
 | `cnc-dfm report --request R` | all of the above | `report.json`, `report.md`, `brief.json` |
 | `cnc-dfm diff --previous P --current C` | two `report.json` | `diff.json` (also merged into report) |
 | `cnc-dfm run --request R` | | probe + evaluate (deterministic steps only) |

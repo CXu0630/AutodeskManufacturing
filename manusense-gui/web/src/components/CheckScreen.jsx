@@ -19,6 +19,18 @@ export function BriefSummary({ brief }) {
   )
 }
 
+// What the designer agent changed and why, in one status line.
+const proposalText = (p) => !p ? '' : [
+  ...(p.code_edit ? [p.code_edit.reason] : []), ...p.changes.map((c) => `${c.parameter} ${c.old} → ${c.new}: ${c.reason}`),
+  ...p.tradeoffs.map((t) => `Trade-off: ${t}`), ...p.unresolved.map((u) => `Left alone: ${u}`),
+].join(' · ')
+
+const BUSY = {
+  fix: 'The designer agent is working on a change (it inspects the part and re-checks candidates; a few minutes)…',
+  fixall: 'The designer agent is working on a change (it inspects the part and re-checks candidates; a few minutes)…',
+  review: 'The validator agent is reviewing the results (cross-checks and judgment calls; up to a few minutes)…',
+}
+
 export default function CheckScreen({ s, goIntent }) {
   const [sel, setSel] = useState(null)
   const [note, setNote] = useState('')
@@ -33,11 +45,22 @@ export default function CheckScreen({ s, goIntent }) {
   const applyOne = async () => {
     const target = focus || issues.find((i) => i.suggested_fix && !i.suggested_fix.blocked_by_intent)
     if (!target) return
-    await s.applyFix(target.id); setSel(null); setMsg(`Applied: ${target.suggested_fix.description}.`)
+    setMsg('')
+    try { const p = await s.applyFix(target.id); setSel(null); setMsg(`Applied to ${target.id}: ${proposalText(p)}`) }
+    catch (e) { setMsg(`No change applied: ${e.message}`) }
   }
   const applyAll = async () => {
-    const done = await s.applyAll(); setSel(null)
-    setMsg(done.length ? `Applied ${done.length} fix${done.length > 1 ? 'es' : ''}. Blocked or shop-accepted flags were left alone.` : 'Nothing left that can be fixed without breaking your intent.')
+    setMsg('')
+    try {
+      const r = await s.applyAll(); setSel(null)
+      setMsg(r.proposal ? `Addressed ${r.applied.length} flag${r.applied.length === 1 ? '' : 's'}: ${proposalText(r.proposal)}`
+        : 'Nothing left to fix: every open flag is accepted by the shop.')
+    } catch (e) { setMsg(`No change applied: ${e.message}`) }
+  }
+  const review = async () => {
+    setMsg('')
+    try { await s.reviewNow(); setMsg('Reviewed by the validator agent: judgment calls settled where the evidence allowed.') }
+    catch (e) { setMsg(e.message) }
   }
   const send = () => {
     const iss = focus || issues[0]
@@ -92,10 +115,14 @@ export default function CheckScreen({ s, goIntent }) {
               <div className="actions">
                 <button className="btn primary" disabled={!!s.busy || (focus ? (!focus.suggested_fix || focus.suggested_fix.blocked_by_intent)
                   : !issues.some((i) => i.suggested_fix && !i.suggested_fix.blocked_by_intent))} onClick={applyOne}>
-                  {focus ? `Apply fix · ${focus.id}` : 'Apply first fix'}
+                  {focus ? `Ask the agent to fix · ${focus.id}` : 'Ask the agent to fix the first flag'}
                 </button>
-                <button className="btn" disabled={!!s.busy} onClick={applyAll}>Apply all allowed fixes</button>
+                <button className="btn" disabled={!!s.busy} onClick={applyAll}>Fix all with the designer agent</button>
+                <button className="btn" disabled={!!s.busy || rep?.reviewed} onClick={review}>
+                  {rep?.reviewed ? 'Reviewed by the validator agent' : 'Review with the validator agent'}
+                </button>
               </div>
+              {s.busy && BUSY[s.busy] && <div className="status-line">{BUSY[s.busy]}</div>}
               {msg && <div className="status-line">{msg}</div>}
               <div className="field" style={{ marginTop: 12 }}>
                 <span className="label">Note to the machinist · {focus ? focus.id : 'select an issue'}</span>

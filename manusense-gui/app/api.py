@@ -4,7 +4,7 @@ Run (development):   uvicorn api:app --reload --port 8000
 Run (demo):          python api.py      # also serves the built React app from ../web/dist
 
 The API is stateless: the browser sends code, shop profile, intents and verdicts
-with each call. Swap the stub for the real analyzer inside backend/, not here.
+with each call. The pipeline (validator, designer agent, cost model) lives in backend/, not here.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import stub, topology
+from backend import designer, stub, topology
 from backend.intent import taxonomy
 from backend.samples import SAMPLES
 from backend.shop import new_shop
@@ -37,10 +37,20 @@ def _mesh(code: str):
     return topology.mesh_payload(part) if part.status == "ok" else None
 
 
-def _analyze(body: dict, code: str | None = None) -> dict:
+def _analyze(body: dict, code: str | None = None, review: bool = False) -> dict:
     code = code if code is not None else body.get("code", "")
     return stub.analyze(code, _part(code), body.get("shop") or new_shop(), None,
-                        body.get("verdicts") or {}, body.get("intents") or [], body.get("material"))
+                        body.get("verdicts") or {}, body.get("intents") or [], body.get("material"), review)
+
+
+def _propose(body: dict, issue_ids: list[str] | None = None) -> dict:
+    """The designer agent's change (slow, paid: an LLM session). 502 with the reason when there is none."""
+    shop = body.get("shop") or new_shop()
+    try:
+        return designer.propose(body["code"], shop, body.get("material") or shop["material"],
+                                designer.notes(body.get("intents"), body.get("brief")), issue_ids)
+    except designer.FixError as e:
+        raise HTTPException(502, str(e)) from e
 
 
 # ------------------------------------------------------------------ reference data
@@ -81,6 +91,17 @@ def analyze(body: dict = Body(...)):
     return out
 
 
+@app.post("/api/review")
+def review(body: dict = Body(...)):
+    """Analyze plus the validator's LLM review on the Anthropic API (ANTHROPIC_API_KEY). Slow, paid; on demand."""
+    from cnc_dfm_review import ReviewError
+
+    try:
+        return {"report": _analyze(body, review=True)}
+    except ReviewError as e:
+        raise HTTPException(502, f"Validator review failed: {e}") from e
+
+
 @app.post("/api/fix_costs")
 def fix_costs(body: dict = Body(...)):
     """Each fix's change to the unit cost, {issue id: USD or null}. Slow; the UI calls it after /api/analyze."""
@@ -90,29 +111,24 @@ def fix_costs(body: dict = Body(...)):
 
 @app.post("/api/fix")
 def fix(body: dict = Body(...)):
-    """Apply one suggested fix (by issue id) and return the new code."""
-    rep = _analyze(body)
-    iss = next((i for i in rep["issues"] if i["id"] == body.get("issue_id")), None)
+    """The designer agent's change for one issue card: {code, proposal}."""
+    iss = next((i for i in _analyze(body)["issues"] if i["id"] == body.get("issue_id")), None)
     if not iss:
         raise HTTPException(404, "Issue not found")
-    if (iss.get("suggested_fix") or {}).get("blocked_by_intent"):
-        raise HTTPException(409, "This fix conflicts with a locked design intent")
-    return {"code": stub.apply_fix(body["code"], iss)}
+    return _propose(body, iss["rule_issue_ids"])
 
 
 @app.post("/api/fix_all")
 def fix_all(body: dict = Body(...)):
-    """Apply every allowed fix, re-checking after each one (fixes interact)."""
-    code, applied = body.get("code", ""), []
-    for _ in range(6):
-        rep = _analyze(body, code)
-        todo = [i for i in rep["issues"] if i.get("suggested_fix") and not i["suggested_fix"].get("blocked_by_intent")
-                and i.get("shop_verdict") != "handle"]
-        if not todo:
-            break
-        code = stub.apply_fix(code, todo[0])
-        applied.append(todo[0]["check"])
-    return {"code": code, "applied": applied}
+    """The designer agent's change for every open issue the shop hasn't accepted: {code, applied, proposal}.
+    One proposal answers the whole brief (fixes interact); the UI re-analyzes the new code."""
+    todo = [i for i in _analyze(body)["issues"] if i.get("shop_verdict") != "handle"]
+    if not todo:
+        return {"code": body.get("code", ""), "applied": [], "proposal": None}
+    out = _propose(body, [x for i in todo for x in i["rule_issue_ids"]])
+    edit = (out["proposal"].get("code_edit") or {}).get("issue_ids", [])
+    done = set(edit) | {x for c in out["proposal"]["changes"] for x in c["issue_ids"]}
+    return {**out, "applied": [i["check"] for i in todo if done & set(i["rule_issue_ids"])]}
 
 
 # ------------------------------------------------------------------ built React app

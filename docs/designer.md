@@ -86,7 +86,8 @@ Paths are relative to `validator/`, as with `cnc-dfm`. Exit codes: 0 request wri
 ## Pitfalls
 
 - Most brief issues have an empty `model_parameters_hint` (e.g. every pocket-corner issue on the sensor plate). The proposer has to map a feature's `locator` to the parameter that drives it from the model source.
-- The model must define the request's entrypoint function: the validator requires one for `.py` models, and parameters are its keyword defaults. Module-level scripts (`result = ...`, the GUI samples' UPPERCASE constants) must be wrapped in a function before they enter the loop; the designer can't take them as input.
+- Parameters are the entrypoint function's keyword defaults. A module-level script (`result = ...`, `part = ...`: GUI and converted parts) has none, so the designer can only make a code edit; its UPPERCASE constants are edited in the source.
+- The workspace compares candidates with `runs/<id>/iter-<n>/report.json` under the agent's `runs_dir` (default `runs/` in the working directory). A caller outside the CLI layout, like the GUI, writes the report there first and passes `runs_dir`.
 - A code edit is a whole file, not a patch, so there is nothing to mis-apply; show it to people with `CodeEdit.diff()`.
 - `evaluate_candidate` runs only the deterministic validator steps. Items the validator's agent review would settle stay `review` and go to the user, so its verdict can be stricter than the real next iteration's.
 - Issue ids include the location snapped to 1 mm. A fix that moves a feature can show the same issue as resolved plus NEW.

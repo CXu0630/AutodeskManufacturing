@@ -83,33 +83,52 @@ def _issue(iss: dict, faces: dict[str, list[int]], code_line) -> dict:
                                  + (f" Preferred {_num(chk['preferred_value'])} {unit}." if chk.get("preferred_value") is not None else ""),
         "code_line": code_line(hint) if hint else None,
         "suggested_fix": None,   # the validator says what and why, never how; fixes come from the designer agent
-        "rule_issue_id": iss["issue_id"],
+        "rule_issue_ids": [iss["issue_id"]],
     }
 
 
-def check(code: str, shop: dict, material: str, code_line) -> dict:
+def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = False) -> dict:
+    """One validator iteration on the part, with files in tmp (kept while the caller works in it).
+
+    {"request", "inventory", "report", "brief"}; raises ModelError if the part doesn't build.
+    review=True adds the LLM review step on the Anthropic API (cnc_dfm_review; slow, paid).
+    """
+    model, prof = tmp / "part.py", tmp / "shop.yaml"
+    model.write_text(code, encoding="utf-8")
+    prof.write_text(yaml.safe_dump(shop_profile(shop, material), sort_keys=False), encoding="utf-8")
+    req = contracts.validate({
+        "schema": "validation_request/1", "request_id": "gui-" + hashlib.sha1(code.encode()).hexdigest()[:12],
+        "iteration": 1, "previous_report": None,
+        "model": {"path": str(model), "entrypoint": entrypoint(code), "parameters": {}, "units": "mm"},
+        "context": {"shop_profile": str(prof), "material": {"class": "metal", "detail": material},
+                    "machine": {"name": shop["machine"]}},
+        "critical_features": [],
+    }, "validation_request", "GUI request")
+    ctx = vrequest.resolve(req)
+    inv = probe(req, ctx)
+    results = evaluate_request(req, ctx, inv)
+    rev = None
+    if review:
+        from cnc_dfm_review import (
+            review as llm_review,  # needs `validator[review]` and Anthropic credentials
+        )
+
+        rev = llm_review(req, ctx, inv, results)
+    report, brief, _ = build_report(req, ctx, inv, results, rev, None)
+    return {"request": req, "inventory": inv, "report": report, "brief": brief}
+
+
+def check(code: str, shop: dict, material: str, code_line, review: bool = False) -> dict:
     """{"issues": [...UI issues], "verdict", "user_items": [summaries]} or {"error": message}.
 
     code_line(name) -> line number of a model parameter, for the UI's "Code line N".
     """
-    rid = "gui-" + hashlib.sha1(code.encode()).hexdigest()[:12]
     with tempfile.TemporaryDirectory() as tmp:
-        model, prof = Path(tmp) / "part.py", Path(tmp) / "shop.yaml"
-        model.write_text(code, encoding="utf-8")
-        prof.write_text(yaml.safe_dump(shop_profile(shop, material), sort_keys=False), encoding="utf-8")
-        req = contracts.validate({
-            "schema": "validation_request/1", "request_id": rid, "iteration": 1, "previous_report": None,
-            "model": {"path": str(model), "entrypoint": entrypoint(code), "parameters": {}, "units": "mm"},
-            "context": {"shop_profile": str(prof), "material": {"class": "metal", "detail": material},
-                        "machine": {"name": shop["machine"]}},
-            "critical_features": [],
-        }, "validation_request", "GUI request")
-        ctx = vrequest.resolve(req)
         try:
-            inv = probe(req, ctx)
+            run = validate(code, shop, material, Path(tmp), review)
         except ModelError as e:
             return {"error": str(e)}
-        report, _, _ = build_report(req, ctx, inv, evaluate_request(req, ctx, inv), None, None)
+    inv, report = run["inventory"], run["report"]
     faces = {f["feature_id"]: f.get("faces") or [] for f in inv["features"]}
     # One card per rule and measurement: four identical pocket corners are one finding in four places.
     cards: dict[tuple, dict] = {}
@@ -120,6 +139,7 @@ def check(code: str, shop: dict, material: str, code_line) -> dict:
             prev = cards[key]
             prev["face_ids"] = prev["changes_face_ids"] = sorted(set(prev["face_ids"]) | set(card["face_ids"]))
             prev["places"] += 1
+            prev["rule_issue_ids"].append(card["rule_issue_ids"][0])
         else:
             cards[key] = {**card, "places": 1}
     for c in cards.values():
@@ -129,4 +149,5 @@ def check(code: str, shop: dict, material: str, code_line) -> dict:
         "issues": list(cards.values()),
         "verdict": report["verdict"],
         "user_items": [u["summary"] for u in report["user_items"]],
+        "reviewed": review,
     }

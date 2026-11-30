@@ -123,7 +123,7 @@ def test_guard_accepts_code_edit_with_new_parameter(request_, work, params):
     [
         (SOURCE, "source unchanged"),
         (EDITED + "\ndef broken(:\n", "does not parse"),
-        (EDITED.replace("def build(", "def make("), "entrypoint function 'build' not found"),
+        (EDITED.replace("def build(", "def make("), "entrypoint 'build' not found"),
         (EDITED.replace("dowel_depth=32.0", "dowel_depth=30.0"), "changes the default of locked parameter dowel_depth"),
         (EDITED.replace("dowel_depth=32.0, ", ""), "removes locked parameter dowel_depth"),
     ],
@@ -161,3 +161,9 @@ def test_code_edit_written_and_builds(request_, work, tmp_path, monkeypatch):
     shape, _, _ = loader.load(nxt["model"], 120)  # the validator's own loader builds the edited model
     bb = shape.BoundingBox()
     assert (round(bb.xlen), round(bb.ylen)) == (80, 50)
+
+
+def test_module_level_script_is_code_edit_only():
+    from dfm_designer.model import entrypoint_defaults
+
+    assert entrypoint_defaults("import cadquery as cq\nW = 5\nresult = cq.Workplane().box(W, W, W)\n", "result") == {}

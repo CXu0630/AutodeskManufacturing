@@ -208,7 +208,8 @@ class AgentBase:
     usage_keys: tuple[str, ...] = ()
 
     def __init__(self, client=None, model: str | None = None, effort: str = "high", max_turns: int = 40,
-                 notes: str | None = None, log_dir: Path | None = None, brief: dict | None = None):
+                 notes: str | None = None, log_dir: Path | None = None, brief: dict | None = None,
+                 runs_dir: Path = Path("runs")):
         self.client = client
         self.model = model
         self.effort = effort
@@ -216,13 +217,14 @@ class AgentBase:
         self.notes = notes
         self.log_dir = Path(log_dir) if log_dir else None
         self.brief = brief
+        self.runs_dir = Path(runs_dir)  # holds runs/<id>/iter-<n>/report.json, the iteration being answered
         self.usage = dict.fromkeys(self.usage_keys, 0)
 
     def start(self, request: dict, work: WorkList, parameters: dict, model_source: str) -> tuple[Workspace, str, bytes]:
         """Workspace, briefing text and the first render."""
         if self.brief is None:
             raise ProposerError("the LLM proposer needs the raw brief (pass brief=...)")
-        ws = Workspace(request, work, model_source, parameters)
+        ws = Workspace(request, work, model_source, parameters, self.runs_dir)
         first = ws.render_views(FIRST_VIEWS)
         self._log({"event": "start", "provider": type(self).__name__, "model": self.model, "effort": self.effort},
                   first.images)

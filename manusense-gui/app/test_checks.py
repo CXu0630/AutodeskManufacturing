@@ -18,3 +18,45 @@ def test_motor_plate():
 def test_entrypoint():
     assert checks.entrypoint("result = 1\n") == "result"
     assert checks.entrypoint("part = 1\nresult = 2\n") == "part"
+
+
+def test_designer_tools_work_on_a_module_level_script(tmp_path):
+    """The designer's own tools (edit the draft, re-run the validator) on a GUI script, which has no parameters."""
+    from dfm_designer.brief import work_list
+    from dfm_designer.workspace import Workspace
+
+    code = SAMPLES["sensor_bracket"]["code"]
+    import json
+
+    run = checks.validate(code, new_shop(), "Aluminum 6061", tmp_path)
+    it = tmp_path / "runs" / run["request"]["request_id"] / "iter-1"
+    it.mkdir(parents=True)
+    (it / "report.json").write_text(json.dumps(run["report"]))
+    ws = Workspace(run["request"], work_list(run["brief"]), code, {}, tmp_path / "runs")
+    ws.edit_source("CORNER_R = 0.5", "CORNER_R = 2.0")
+    out = ws.evaluate_candidate(use_draft=True).text
+    assert "F-02.2" in "".join(i["rule"]["id"] for i in run["brief"]["issues"]) and "resolved" in out
+
+
+def test_fix_returns_the_guarded_code_edit(monkeypatch):
+    """The GUI bridge with a scripted proposer: the code edit comes back as the new editor code."""
+    from dfm_designer import proposer
+    from dfm_designer.proposal import CodeEdit, Proposal
+
+    from backend import designer
+
+    class Scripted:
+        def __init__(self, **_):
+            pass
+
+        def propose(self, req, work, params, source):
+            ids = [i["issue_id"] for i in work.issues]
+            return Proposal(req["request_id"], 1, code_edit=CodeEdit(source.replace("CORNER_R = 0.5", "CORNER_R = 2.0"),
+                                                                    ids, "corners to an R2 tool radius"))
+
+    monkeypatch.setitem(proposer.PROPOSERS, designer.PROPOSER, Scripted)
+    code = SAMPLES["sensor_bracket"]["code"]
+    out = designer.propose(code, new_shop(), "Aluminum 6061", "none given")
+    assert "CORNER_R = 2.0" in out["code"] and "+CORNER_R = 2.0" in out["proposal"]["code_edit"]["diff"]
+    after = checks.check(out["code"], new_shop(), "Aluminum 6061", lambda n: None)
+    assert not any(i["check"] == "F-02.2" for i in after["issues"])

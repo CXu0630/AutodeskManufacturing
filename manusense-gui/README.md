@@ -20,7 +20,9 @@ You need Python 3.10+ (3.12 recommended) and Node 18+ (`brew install node`).
 cd manusense-gui
 source .venv/bin/activate              # or: python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pip install -e "../validator[dev]"     # validator (cnc_dfm); the cost model reads shop profiles with it
+pip install -e "../validator[dev,review]" -e ../designer   # validator (+ its API review) and designer agent
+export OPENAI_API_KEY=...              # designer agent (fixes); DFM_PROPOSER=claude switches it to ANTHROPIC_API_KEY
+export ANTHROPIC_API_KEY=...           # validator review button (or `ant auth login`). Never commit keys
 
 cd web && npm install && npm run build # builds the React app into web/dist (once, or after UI changes)
 cd ../app && python api.py             # open http://127.0.0.1:8000
@@ -58,7 +60,8 @@ Options marked *checked* are enforced: a fix that would change a locked face or 
 | `POST /api/build {code, intents}` | Run CadQuery; return faces, edges and points for picking, plus re-matched intent targets |
 | `POST /api/analyze {code, base_code, shop, intents, verdicts, material}` | Issue report (+ rev A report) with the part's cost; fixes marked `cost_pending` |
 | `POST /api/fix_costs {same body}` | `{impacts: {issue id: USD or null}}`: each fix's cost change. Slow (a rebuild and a cost-model run per fix), so the UI calls it after analyze and shows "estimating…" meanwhile |
-| `POST /api/fix {..., issue_id}` / `POST /api/fix_all {...}` | New code with the fix(es) applied; respects locked intents |
+| `POST /api/review {same body}` | Analyze plus the validator's LLM review on the Anthropic API. Slow and paid, so on demand only; 502 with the reason if it fails |
+| `POST /api/fix {..., brief, issue_id}` / `POST /api/fix_all {..., brief}` | The designer agent's change for one card or every open card: `{code, proposal}` (+ `applied`). Minutes and paid; 502 with the reason (no key, nothing to fix, guard rejection) |
 
 The API is stateless: the browser sends everything each time. To plug in the real pipeline (Victor's generator, Perrin's validator, Chloe's converter), replace the calls inside `backend/`. The UI and the endpoints stay the same.
 
@@ -69,8 +72,8 @@ The API is stateless: the browser sends everything each time. To plug in the rea
 | Role screen, designer two-step flow, machinist view, notes and verdicts | Working |
 | Face / edge / point picking, labels, part brief, labels shown to the machinist | Working |
 | Locked labels block conflicting fixes; label re-matching after rebuild | Re-matching working. Blocking applies only to stub fixes, and the validator suggests none, so no fix is blocked now. Labels aren't sent to the validator as critical features yet |
-| Manufacturability checks | **Validator** (`../validator`, `backend/checks.py`): the full CNC milling ruleset, deterministic steps only (no agent review), on any part. Identical findings are merged into one card ("4 places"). Items the validator can't settle are listed in the notice. The Machinist screen's tools and axes are used; its min wall / min drill / drill depth limits aren't, because thresholds belong in rule overrides (D-33), so the ruleset's limits apply |
-| Fix proposals | **None**: the validator says what and why, never how. The designer agent (`../designer`) is not connected yet |
+| Manufacturability checks | **Validator** (`../validator`, `backend/checks.py`): the full CNC milling ruleset, deterministic steps on every analyze; the LLM review (Anthropic API) runs from the "Review with the validator agent" button. Identical findings are merged into one card ("4 places"). Items the validator can't settle are listed in the notice. The Machinist screen's tools and axes are used; its min wall / min drill / drill depth limits aren't, because thresholds belong in rule overrides (D-33), so the ruleset's limits apply |
+| Fix proposals | **Designer agent** (`../designer`, `backend/designer.py`, OpenAI by default): an LLM answers the validator's brief with a whole-script code edit, checked by the designer's guard and rebuilt before it reaches the editor. The status line shows its reasons and trade-offs. Intents go to it as notes only: nothing blocks a fix that moves a labelled face, and labels aren't critical features yet. Fixes have no cost shown in advance |
 | Cost | **Cost model** (`../cost-model`, rule estimator) with `../shops/fabricad.yaml` rates: per piece, aluminium and steel only. The Machinist screen's rate fields aren't used yet. Fix savings = cost model on the fixed code minus now |
 | Lead time | **Placeholder**: 5 days. Nothing predicts lead time |
 | Point labels, envelope, priorities | Captured and passed along; not enforced by the stub |
