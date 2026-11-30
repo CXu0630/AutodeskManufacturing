@@ -161,14 +161,26 @@ def _tool_for(target: Target, ctx: Context):
     return Value(2 * radius, bound="upper")  # no shop tools: only an upper bound (D-12)
 
 
+F03_CLEARANCE = 1.3  # F-03: corner radius / tool radius
+
+
 def _nearest_tool_radius(target: Target, ctx: Context):
-    radius = target.feature["parameters"].get("corner_radius")
+    """F-03's "closest standard tool" is the one the shop would plan for the corner (D-60), as
+    shops/presets/auto_select.py plans it: the largest end mill that reaches the pocket depth and leaves
+    1.3 × clearance; else the largest that fits the radius at all (tight, so F-03 fails); else the smallest."""
+    feat = target.feature["parameters"]
+    radius, depth = feat.get("corner_radius"), feat.get("pocket_depth")
     mills = (ctx.tools or {}).get("end_mills")
     if not mills:
         return Missing("no shop end mills", "shop_profile.tools.end_mills")
     if radius is None:
         return Missing("corner_radius not measured")
-    return Value(min((m["diameter_mm"] / 2 for m in mills), key=lambda r: (abs(r - radius), r)))
+    reach = [m for m in mills if depth is None or m.get("reach_mm") is None
+             or m["reach_mm"] >= depth - LENGTH_RESOLUTION_MM] or mills   # reach itself is F-04's question
+    radii = sorted(m["diameter_mm"] / 2 for m in reach)
+    clear = [r for r in radii if r * F03_CLEARANCE <= radius + LENGTH_RESOLUTION_MM]
+    fits = [r for r in radii if r <= radius + LENGTH_RESOLUTION_MM]
+    return Value(clear[-1] if clear else fits[-1] if fits else radii[0])
 
 
 def _cf_thread(target: Target):

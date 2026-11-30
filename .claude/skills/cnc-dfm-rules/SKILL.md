@@ -46,8 +46,9 @@ Key fields: `measured`, `required` (operator and limit), `margin` (signed; negat
 
 **Margin band:** `|measured − limit| ≤ uncertainty (+ 5 % of the limit where the rule is approximate)` → `review`.
 Analytic geometry has zero uncertainty, so a value exactly at a `>=` limit passes and at a `>` limit fails.
-`==` rules (e.g. F-03 "1.3 × tool radius", F-11 "90°") pass within the band and fail outside it; they are all
-`should`, so a fail is minor.
+`==` rules (e.g. F-11 "90°") pass within the band and fail outside it; they are all `should`, so a fail is
+minor. F-03 is read as a minimum: corner radius at least 1.3 × the radius of the tool the shop would plan for that
+corner (the largest stocked end mill that reaches the depth and leaves that clearance), not the nearest radius.
 
 ## Group statements
 

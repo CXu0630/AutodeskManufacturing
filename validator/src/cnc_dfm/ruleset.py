@@ -26,9 +26,17 @@ def _load(path: str) -> dict:
     return doc
 
 
+# The validator's reading of statements whose check field can't be used as written; the file stays untouched.
+# F-03: "1.3 × the closest standard tool radius" is a clearance minimum, so `>=`, not `==` (D-60, ruleset R3).
+READINGS = {"F-03": {"operator": ">="}}
+
+
 def load(path=RULESET_PATH) -> dict:
-    """Schema-validated ruleset. Returns a copy, so callers may annotate rules."""
-    return copy.deepcopy(_load(str(path)))
+    """Schema-validated ruleset with READINGS applied. Returns a copy, so callers may annotate rules."""
+    doc = copy.deepcopy(_load(str(path)))
+    for rule in doc["rules"]:
+        rule["check"].update(READINGS.get(rule["id"], {}))
+    return doc
 
 
 def applicable(rules: list[dict], material_class: str, machine_config: str) -> list[dict]:

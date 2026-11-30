@@ -27,9 +27,15 @@ def test_filter_matches_readme_example():
 def test_json_copy_holds_the_same_data():
     import json
 
-    assert json.loads(json.dumps(ruleset.load(), default=str)) == contracts.load(
-        ROOT / "rules/cnc_milling_rules.json"
-    )
+    raw = ruleset._load(str(ruleset.RULESET_PATH))   # the file as written, before READINGS
+    assert json.loads(json.dumps(raw, default=str)) == contracts.load(ROOT / "rules/cnc_milling_rules.json")
+
+
+def test_readings_change_only_their_statements():
+    raw, read = ruleset._load(str(ruleset.RULESET_PATH))["rules"], ruleset.load()["rules"]
+    changed = {a["id"] for a, b in zip(raw, read, strict=True) if a != b}
+    assert changed == set(ruleset.READINGS)
+    assert next(r for r in read if r["id"] == "F-03")["check"]["operator"] == ">="
 
 
 def _override(tmp_path, **o):

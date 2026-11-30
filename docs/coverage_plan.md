@@ -100,7 +100,7 @@ A change to one parameter moves the margin on every rule in its row. The brief l
 | F-01 | internal_vertical_corner | shall | threshold | corner | corner_radius | geometry | implement | Sharp concave vertical edges count as radius 0 |
 | F-02.1 | internal_vertical_corner | shall | threshold | corner | corner_radius | geometry | implement |  |
 | F-02.2 | internal_vertical_corner | should | threshold | corner | corner_radius | geometry | implement |  |
-| F-03 | internal_vertical_corner | should | ratio | corner | corner_radius, nearest_standard_tool_radius | geometry, inputs (tool_library) | implement | `==` within uncertainty, else review (D-07) |
+| F-03 | internal_vertical_corner | should | ratio | corner | corner_radius, nearest_standard_tool_radius | geometry, inputs (tool_library) | implement | `>=` 1.3 × the planned tool's radius (D-60) |
 | F-04 | internal_vertical_corner | should | ratio | corner, pocket | pocket_depth, corner_radius | geometry | implement | Corner must be bound to its pocket |
 | F-05 | internal_vertical_corner | should | maximize | corner | corner_radius | geometry | implement | advisory |
 | F-06 | part | should | minimize | corner | distinct_corner_radius_count | geometry | implement | advisory; target 1 reported as preferred value |

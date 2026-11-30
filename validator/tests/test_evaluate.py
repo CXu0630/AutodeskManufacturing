@@ -99,10 +99,25 @@ def test_ratio_tool_from_input_wins():
     assert run("F-07", f, ctx=ctx)["status"] == "pass"
 
 
-def test_ratio_equality_uses_nearest_shop_tool():
-    """F-03: 1.3 × the nearest tool radius; corner 1.95 = 1.3 × 1.5 passes."""
-    assert run("F-03", corner(1.95))["status"] == "pass"
-    assert run("F-03", corner(1.5))["status"] == "fail"
+def test_f03_uses_the_planned_tool_and_is_a_minimum():
+    """F-03 (D-60): at least 1.3 × the radius of the tool the shop would plan (shop mills Ø3, Ø6, Ø10)."""
+    assert run("F-03", corner(1.95))["status"] == "pass"      # Ø3: 1.95 / 1.5 = 1.3
+    assert run("F-03", corner(1.5))["status"] == "fail"       # only Ø3 fits, with no clearance
+    assert run("F-03", corner(10))["status"] == "pass"        # Ø10: 2.0, more clearance is fine (was == 1.3)
+    assert run("F-03", corner(3.0))["measured"] == 2.0        # Ø3, not the nearest Ø6 (3 / 3 = 1.0)
+
+
+def test_f03_c27_example():
+    """C-27: R6.5 with Ø10 and Ø12 stocked plans Ø10 (1.3), not the nearer Ø12 (1.08)."""
+    ctx = make_ctx()
+    ctx.tools = {"end_mills": [{"diameter_mm": 10}, {"diameter_mm": 12}]}
+    assert run("F-03", corner(6.5), ctx=ctx)["status"] == "pass"
+
+
+def test_f03_skips_tools_that_do_not_reach():
+    ctx = make_ctx()
+    ctx.tools = {"end_mills": [{"diameter_mm": 6, "reach_mm": 8}, {"diameter_mm": 10, "reach_mm": 30}]}
+    assert run("F-03", corner(6.5, pocket_depth=20), ctx=ctx)["measured"] == 1.3   # Ø6 can't reach; Ø10
 
 
 def test_thread_rules_use_nominal_diameter():
