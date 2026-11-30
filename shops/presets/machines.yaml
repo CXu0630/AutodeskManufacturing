@@ -46,3 +46,50 @@ presets:
       config: 5-axis
       envelope_mm: [762, 508, 508]
       kinematics: {tilt_deg: [-35, 120]}
+
+  # ---------------------------------------------------------------- CMU TechSpark machine shop
+  # Which machines: https://engineering.cmu.edu/techspark/facilities/machineshop.html lists "Haas Office Mill",
+  # "Haas Mini Mill" and "Haas VF2" under CNC machining (read 2026-11-30). The page gives no model generation,
+  # travels or tooling, so the travels below come from Haas or published spec sheets for those models.
+  # Order is the auto-pick preference: the Mini Mill first (40 taper, the general-purpose mill), then the
+  # VF-2 for larger stock, then the Office Mill (ISO 20 taper, small tools only; see its note).
+  - id: techspark-haas-mini-mill
+    shop: cmu-techspark
+    label: CMU TechSpark · Haas Mini Mill (406 × 305 × 254 mm, 40 taper)
+    source: >-
+      Machine listed on the CMU TechSpark machine shop page. Travels are the pre-redesign Mini Mill's
+      16 × 12 × 10 in (406 × 305 × 254 mm) from Haas's Mini Mill flyer (23_12_MiniMill_4Pager.pdf), which
+      gives 16 × 14 × 15 in (406 × 356 × 381 mm) for the current model. The smaller, older travels are used
+      until the shop confirms which generation it has.
+    machine:
+      name: techspark-haas-mini-mill
+      config: 3-axis
+      envelope_mm: [406, 305, 254]
+      setups: ["+Z", "-Z", "+X", "-X", "+Y", "-Y"]
+
+  - id: techspark-haas-vf2
+    shop: cmu-techspark
+    label: CMU TechSpark · Haas VF-2 (762 × 406 × 508 mm, 40 taper)
+    source: >-
+      Machine listed on the CMU TechSpark machine shop page. Travels 30 × 16 × 20 in (762 × 406 × 508 mm), as
+      published for the VF-2 / VF-2SS by MIT LMP (lmp-shop.mit.edu/cnc-milling-specs) and USC Viterbi BFMS.
+      A 2017 CMU course page lists a 4-axis VF-2; the rotary axis is not modelled.
+    machine:
+      name: techspark-haas-vf2
+      config: 3-axis
+      envelope_mm: [762, 406, 508]
+      setups: ["+Z", "-Z", "+X", "-X", "+Y", "-Y"]
+
+  - id: techspark-haas-office-mill
+    shop: cmu-techspark
+    label: CMU TechSpark · Haas Office Mill (305 × 254 × 305 mm, ISO 20)
+    source: >-
+      Machine listed on the CMU TechSpark machine shop page. Travels 305 × 254 × 305 mm, ISO 20 spindle,
+      30 000 rpm, 20-tool changer, from a published Haas Office Mill 2 (OM-2) spec sheet (riteh.uniri.hr).
+      ISO 20 holders take small shanks, so the tool set's larger end mills are not usable on it; tool size by
+      machine is not modelled.
+    machine:
+      name: techspark-haas-office-mill
+      config: 3-axis
+      envelope_mm: [305, 254, 305]
+      setups: ["+Z", "-Z", "+X", "-X", "+Y", "-Y"]

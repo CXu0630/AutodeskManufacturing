@@ -202,3 +202,46 @@ def test_corner_tool_leaves_f03_clearance():
         compose.tool_sets()["metric-basic"]["tools"],
     )
     assert plan[0]["tool"] == "end mill Ø10"  # 6.5 / 5 = 1.3; Ø12 would leave 6.5 / 6 = 1.08
+
+
+# ------------------------------------------------------------------ shop-specific presets (cmu-techspark)
+def test_shop_presets_are_kept_apart():
+    assert "cmu-techspark" in compose.shops()
+    generic = compose.for_shop(compose.machines(), None)
+    techspark = compose.for_shop(compose.machines(), "cmu-techspark")
+    assert techspark and not set(generic) & set(techspark)
+    assert all(p.get("shop") is None for p in generic.values())
+    with pytest.raises(ValueError):
+        compose.for_shop(compose.machines(), "no-such-shop")
+
+
+def test_shop_presets_cite_sources():
+    for d in (compose.machines(), compose.tool_sets()):
+        for p in compose.for_shop(d, "cmu-techspark").values():
+            assert len(p["source"]) > 40, f"{p['id']}: say where the numbers came from"
+
+
+def test_select_for_shop_picks_only_its_presets():
+    res = auto_select.select(
+        _inv([("hole", {"hole_diameter": 6.8, "hole_depth": 10}, ["+Z"])]), shop="cmu-techspark"
+    )
+    assert compose.machines()[res["machine"]]["shop"] == "cmu-techspark"
+    assert compose.tool_sets()[res["tool_set"]]["shop"] == "cmu-techspark"
+    assert res["shop"] == "cmu-techspark"
+
+
+def test_shop_machine_order_and_size():
+    # small stock: the Mini Mill (first in preference); stock over its 254 mm Z travel: the VF-2
+    assert auto_select.select(_inv([], stock=(100, 50, 25)), shop="cmu-techspark")["machine"] == (
+        "techspark-haas-mini-mill"
+    )
+    assert auto_select.select(_inv([], stock=(500, 300, 100)), shop="cmu-techspark")["machine"] == (
+        "techspark-haas-vf2"
+    )
+
+
+def test_shop_without_small_tools_reports_small_corner_uncut():
+    # the shop's smallest end mill is Ø6, so an R2 corner can't be cut there (it can with the generic sets)
+    inv = _inv([("internal_vertical_corner", {"corner_radius": 2.0, "pocket_depth": 5}, ["+Z"])])
+    assert auto_select.select(inv, shop="cmu-techspark")["uncut"]
+    assert not auto_select.select(inv)["uncut"]

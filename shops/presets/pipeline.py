@@ -5,7 +5,8 @@
 1. Pre-select probe: the validator's probe on a plain 3-axis machine with all six principal setups and no
    shop profile (D-26), so it needs nothing from this step. A feature reachable only from a tilted direction
    shows no access here, which is what makes auto_select pick a multi-axis machine.
-2. auto_select picks a machine preset and a tool set from those features and composes a shop profile.
+2. auto_select picks a machine preset and a tool set from those features (from one shop's presets with
+   `shop`, e.g. cmu-techspark) and composes a shop profile.
 3. The validator runs on the request with that profile and machine: probe, evaluate, report.
 
 The request is a ValidationRequest (validation_request/1) whose paths are relative to validator/, as with
@@ -69,7 +70,7 @@ def preselect_request(req: dict) -> dict:
     return pre
 
 
-def run(request: dict | str | Path, *, report: bool = True) -> dict:
+def run(request: dict | str | Path, *, shop: str | None = None, report: bool = True) -> dict:
     """Pre-select probe, pick presets, validate. Returns the picks and where every output was written.
 
     Paths in the result are relative to validator/. `verdict` and `counts` come from report.json
@@ -91,8 +92,8 @@ def run(request: dict | str | Path, *, report: bool = True) -> dict:
         inventory = contracts.load_validated(pre_features, "feature_inventory")
 
         # 2. pick machine and tools
-        picked = auto_select.select(inventory, name=f"auto-{req['request_id']}")
-        out = {k: picked[k] for k in ("machine", "tool_set", "reasons", "tool_plan", "uncut")}
+        picked = auto_select.select(inventory, shop=shop, name=f"auto-{req['request_id']}")
+        out = {k: picked[k] for k in ("shop", "machine", "tool_set", "reasons", "tool_plan", "uncut")}
         out.update(
             preselect_features=str(pre_features),
             shop_profile=None,
@@ -124,11 +125,12 @@ def run(request: dict | str | Path, *, report: bool = True) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("request", help="ValidationRequest, path relative to validator/ (or absolute)")
+    ap.add_argument("--shop", help=f"pick only from one shop's presets: {', '.join(compose.shops())}")
     ap.add_argument("--no-report", action="store_true", help="stop after probe + evaluate")
     ap.add_argument("--json", action="store_true", help="print the whole result as JSON")
     a = ap.parse_args(argv)
     req = Path(a.request)
-    res = run(req if req.is_absolute() else VALIDATOR / req, report=not a.no_report)
+    res = run(req if req.is_absolute() else VALIDATOR / req, shop=a.shop, report=not a.no_report)
     if a.json:
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res["machine"] else 1

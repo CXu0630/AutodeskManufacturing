@@ -41,19 +41,37 @@ def _load(name: str) -> dict[str, dict]:
 
 
 def machines() -> dict[str, dict]:
-    """Machine presets by id: {id, label, source, machine}."""
+    """Machine presets by id: {id, label, source, machine, shop?}."""
     return _load("machines.yaml")
 
 
 def tool_sets() -> dict[str, dict]:
-    """Tool-set presets by id: {id, label, source, tools, thread_series}."""
+    """Tool-set presets by id: {id, label, source, tools, thread_series, shop?}."""
     return _load("tool_sets.yaml")
 
 
+def shops() -> list[str]:
+    """Shops that have their own presets (the `shop` key); presets without one are generic."""
+    return sorted({p["shop"] for d in (machines(), tool_sets()) for p in d.values() if p.get("shop")})
+
+
+def for_shop(presets: dict[str, dict], shop: str | None) -> dict[str, dict]:
+    """The presets of one shop, or the generic ones (no `shop` key) for shop=None. File order is kept."""
+    if shop is not None and shop not in shops():
+        raise ValueError(f"unknown shop {shop!r}: {shops()}")
+    return {k: p for k, p in presets.items() if p.get("shop") == shop}
+
+
 def catalog() -> dict:
-    """Preset ids, labels and sources for a picker (e.g. the GUI's machinist screen)."""
-    pick = lambda d: [{"id": p["id"], "label": p["label"], "source": p["source"]} for p in d.values()]
-    return {"machines": pick(machines()), "tool_sets": pick(tool_sets())}
+    """Preset ids, labels, sources and shops for a picker (e.g. the GUI's machinist screen)."""
+
+    def pick(d):
+        return [
+            {"id": p["id"], "label": p["label"], "source": p["source"], "shop": p.get("shop")}
+            for p in d.values()
+        ]
+
+    return {"machines": pick(machines()), "tool_sets": pick(tool_sets()), "shops": shops()}
 
 
 def compose(
@@ -136,10 +154,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--list", action="store_true", help="list the presets and exit")
     a = ap.parse_args(argv)
     if a.list:
-        for kind, rows in catalog().items():
+        cat = catalog()
+        for kind in ("machines", "tool_sets"):
             print(f"{kind}:")
-            for r in rows:
-                print(f"  {r['id']:<22} {r['label']}")
+            for r in cat[kind]:
+                print(f"  {r['id']:<30} {r['label']}")
+        print(f"shops with their own presets: {', '.join(cat['shops'])}")
         return 0
     if not (a.machine and a.tools and a.name and a.source):
         ap.error("--machine, --tools, --name and --source are required (or --list)")

@@ -69,3 +69,26 @@ presets:
       chamfer_mills:
         - {angle_deg: 90, max_width_mm: 3.175}
     thread_series: [4-40 UNC, 6-32 UNC, 8-32 UNC, 10-24 UNC, 10-32 UNF, 1/4-20 UNC, 1/4-28 UNF, 5/16-18 UNC, 3/8-16 UNC]
+
+  # ---------------------------------------------------------------- CMU TechSpark machine shop
+  - id: techspark-haas-tooling-metric
+    shop: cmu-techspark
+    label: CMU TechSpark · Haas Tooling metric HSS end mills Ø6–25 (catalog; shop stock not confirmed)
+    source: >-
+      End mills: Haas Tooling's metric 3-flute HSS (M2) square end mills, series HM2, parts 03-2095 to 03-2102,
+      diameter, length of cut and overall length from haastooling.com/p/03-2095 … /p/03-2102 (read 2026-11-30).
+      reach_mm is the length of cut (no neck). TechSpark publishes no tool list, so stocking these is an
+      assumption until the shop confirms it. Drills: ISO metric coarse tap and clearance sizes (standard sizes,
+      not a confirmed inventory).
+    tools:
+      end_mills:
+        - {diameter_mm: 6, corner_radius_mm: 0, flute_length_mm: 16, reach_mm: 16}    # 03-2095, OAL 64
+        - {diameter_mm: 8, corner_radius_mm: 0, flute_length_mm: 20, reach_mm: 20}    # 03-2096, OAL 64
+        - {diameter_mm: 10, corner_radius_mm: 0, flute_length_mm: 20, reach_mm: 20}   # 03-2097, OAL 65
+        - {diameter_mm: 12, corner_radius_mm: 0, flute_length_mm: 32, reach_mm: 32}   # 03-2098, OAL 85
+        - {diameter_mm: 14, corner_radius_mm: 0, flute_length_mm: 36, reach_mm: 36}   # 03-2099, OAL 88
+        - {diameter_mm: 16, corner_radius_mm: 0, flute_length_mm: 42, reach_mm: 42}   # 03-2100, OAL 98
+        - {diameter_mm: 20, corner_radius_mm: 0, flute_length_mm: 42, reach_mm: 42}   # 03-2101, OAL 100
+        - {diameter_mm: 25, corner_radius_mm: 0, flute_length_mm: 52, reach_mm: 52}   # 03-2102, OAL 120
+      drills_mm: [1.6, 2.0, 2.4, 2.5, 3.0, 3.3, 3.4, 4.0, 4.2, 4.5, 5.0, 5.5, 6.0, 6.6, 6.8, 8.0, 8.5, 9.0, 10.0, 10.2, 11.0, 12.0]
+    thread_series: [M2x0.4, M3x0.5, M4x0.7, M5x0.8, M6x1, M8x1.25, M10x1.5, M12x1.75]

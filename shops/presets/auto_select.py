@@ -6,6 +6,7 @@ Input is the validator's feature inventory (`cnc-dfm probe`, schema feature_inve
 Output is the picks, the reasons, which tool would cut each feature, the features no preset
 tool can cut, and the composed shop profile (compose.py). Picks are made in file order of the
 preset files, so the first preset that can do the job wins: order the files by preference.
+`shop` limits the picks to one shop's presets (e.g. cmu-techspark); without it, the generic ones.
 """
 
 from __future__ import annotations
@@ -46,11 +47,11 @@ def _fits(stock: list[float], envelope: list[float] | None) -> bool:
     return envelope is None or all(s <= e for s, e in zip(sorted(stock), sorted(envelope)))
 
 
-def pick_machine(inv: dict) -> tuple[str | None, list[str]]:
+def pick_machine(inv: dict, shop: str | None = None) -> tuple[str | None, list[str]]:
     stock = inv["part"]["stock_estimate_mm"]
     multi = _needs_multi_axis(inv)
     reasons = list(multi)
-    for pid, p in compose.machines().items():
+    for pid, p in compose.for_shop(compose.machines(), shop).items():
         m = p["machine"]
         if multi and m["config"] == "3-axis":
             continue
@@ -69,7 +70,8 @@ def pick_machine(inv: dict) -> tuple[str | None, list[str]]:
                 f"{len(setups)} setup(s) {setups}, stock {stock} mm fits {m.get('envelope_mm')} mm"
             )
         return pid, reasons
-    return None, reasons + ["no machine preset can take this part"]
+    where = f"shop {shop}" if shop else "the generic presets"
+    return None, reasons + [f"no machine in {where} can take this part"]
 
 
 # ------------------------------------------------------------------ tools
@@ -133,10 +135,10 @@ def plan_tools(inv: dict, tools: dict) -> list[dict]:
     return out
 
 
-def pick_tool_set(inv: dict) -> tuple[str, list[dict], list[str]]:
+def pick_tool_set(inv: dict, shop: str | None = None) -> tuple[str, list[dict], list[str]]:
     """The set that leaves the fewest features uncut, then interpolates the fewest holes; ties go to file order."""
     best = None
-    for tid, ts in compose.tool_sets().items():
+    for tid, ts in compose.for_shop(compose.tool_sets(), shop).items():
         plan = plan_tools(inv, ts["tools"])
         score = (
             sum(r["tool"] is None for r in plan),
@@ -153,18 +155,30 @@ def pick_tool_set(inv: dict) -> tuple[str, list[dict], list[str]]:
 
 
 # ------------------------------------------------------------------ both
-def select(inv: dict, *, name: str = "auto", source: str | None = None, base=compose.DEFAULT_BASE) -> dict:
+def select(
+    inv: dict,
+    *,
+    shop: str | None = None,
+    name: str = "auto",
+    source: str | None = None,
+    base=compose.DEFAULT_BASE,
+) -> dict:
     """Picks, reasons, tool plan, uncut features and the composed profile for a feature inventory."""
-    machine, m_reasons = pick_machine(inv)
-    tool_set, plan, t_reasons = pick_tool_set(inv)
+    machine, m_reasons = pick_machine(inv, shop)
+    tool_set, plan, t_reasons = pick_tool_set(inv, shop)
     profile = None
     if machine:
+        what = (
+            f"shop {shop} presets (see each preset's source)"
+            if shop
+            else "generic presets (typical catalog values, not a real shop)"
+        )
         src = source or (
-            f"Auto-selected presets for {inv['model']['path']} (typical catalog values, not a real "
-            "shop); materials and costing from the base profile"
+            f"Auto-selected from {what} for {inv['model']['path']}; materials and costing from the base profile"
         )
         profile = compose.compose([machine], tool_set, name=name, source=src, base=base)
     return {
+        "shop": shop,
         "machine": machine,
         "tool_set": tool_set,
         "reasons": m_reasons + t_reasons,
@@ -177,11 +191,12 @@ def select(inv: dict, *, name: str = "auto", source: str | None = None, base=com
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("features", help="features.json from `cnc-dfm probe`")
+    ap.add_argument("--shop", help=f"pick only from one shop's presets: {', '.join(compose.shops())}")
     ap.add_argument("--name", default="auto", help="name of the composed profile")
     ap.add_argument("--out", help="write the composed profile here (YAML)")
     ap.add_argument("--json", action="store_true", help="print the whole result as JSON")
     a = ap.parse_args(argv)
-    res = select(json.loads(Path(a.features).read_text(encoding="utf-8")), name=a.name)
+    res = select(json.loads(Path(a.features).read_text(encoding="utf-8")), shop=a.shop, name=a.name)
     if a.json:
         print(json.dumps(res, indent=2, ensure_ascii=False))
     else:
