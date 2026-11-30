@@ -72,3 +72,14 @@ def test_shared_profiles_and_auto_select():
     auto = checks.check(code, {**new_shop(), "profile": "auto:cmu-techspark"}, "Aluminum 6061", lambda n: None)
     assert auto["shop_note"].startswith("Shop auto-selected: techspark-")
     assert "error" in checks.check(code, {**new_shop(), "profile": "nope"}, "Aluminum 6061", lambda n: None)
+
+
+def test_report_lists_user_items_and_keeps_the_notice():
+    """user_items is the notice's "need a person" list, one string per item; the notice text is unchanged."""
+    code = SAMPLES["motor_plate"]["code"]
+    rep = stub.analyze(code, stub.load_part(code), new_shop())
+    items = rep["user_items"]
+    assert items and all(isinstance(i, str) for i in items)
+    assert any("; " in i for i in items)   # why the notice can't be split on "; "
+    # the UI cuts exactly this text out of the notice when it shows the list
+    assert f"{len(items)} items the validator couldn't settle need a person: " + "; ".join(items) in rep["notice"]

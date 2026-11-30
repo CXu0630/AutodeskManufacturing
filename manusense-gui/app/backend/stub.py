@@ -88,6 +88,8 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
     return {
         **base,
         "notice": " ".join(notices) or None,
+        # The same items as the notice's "N items ... need a person: a; b" text, one string each (they contain "; ").
+        "user_items": list(res.get("user_items") or []),
         "bbox_mm": part.bbox,
         "verdict": res.get("verdict"),
         "reviewed": res.get("reviewed", False),

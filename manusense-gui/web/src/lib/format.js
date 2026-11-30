@@ -7,8 +7,6 @@ export const aiCost = (u) => (u?.cost_usd == null ? null : u.cost_usd < 0.01 ? '
 // "GPT-5 · 6 calls · 12.3k in · 4.5k out · $0.08 to generate"
 export const usageLine = (u) => !u ? '' : [modelName(u.model), `${u.calls} call${u.calls === 1 ? '' : 's'}`,
   `${kTok(u.input_tokens)} in`, `${kTok(u.output_tokens)} out`, aiCost(u) ? `${aiCost(u)} to generate` : u.price_note].join(' · ')
-// "12.3k in · 4.5k out"
-export const tokLine = (u) => `${kTok(u.input_tokens)} in · ${kTok(u.output_tokens)} out`
 // Full breakdown for a tooltip; reasoning only when the provider reports it (Claude doesn't).
 const full = (n) => Number(n).toLocaleString('en-US')
 export const usageTitle = (u) => [

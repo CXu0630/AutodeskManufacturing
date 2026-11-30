@@ -1,5 +1,6 @@
 // Issue cards (designer and machinist voices), metric strip, before/after table.
-import { aiCost, money, tokLine, usageTitle } from '../lib/format'
+import { useState } from 'react'
+import { aiCost, kTok, money, usageTitle } from '../lib/format'
 
 const VERDICT = { confirm: ['Shop confirms', 'high'], handle: ['Shop can handle it', 'ok'], discuss: ['Shop wants to discuss', 'info'] }
 
@@ -116,6 +117,32 @@ function delta(now, was, { isMoney, unit = '' } = {}) {
   return <div className={`d ${d < 0 ? 'good' : 'bad'}`}>{txt}</div>
 }
 
+// Items the validator couldn't settle: the report's user_items list, collapsed to one line. The notice string
+// still carries them as "N items ... need a person: a; b", so that exact text is cut out and the rest (shop pick,
+// cost model) shown as before. Without the list (an older API), the notice is shown as it comes.
+export function ReportNotice({ report }) {
+  const [open, setOpen] = useState(false)
+  const items = report?.user_items || []
+  let text = report?.notice || ''
+  if (items.length) {
+    const joined = `${items.length} items the validator couldn't settle need a person: ${items.join('; ')}`
+    text = text.replace(joined, '').replace(/\s{2,}/g, ' ').trim()
+  }
+  if (!text && !items.length) return null
+  return (
+    <div className="notice">
+      {text && <div>{text}</div>}
+      {items.length > 0 && (
+        <div className={text ? 'person-items sep' : 'person-items'}>
+          {items.length} item{items.length === 1 ? '' : 's'} need{items.length === 1 ? 's' : ''} a person&apos;s judgment
+          <button className="link-btn" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Show'}</button>
+          {open && <ul>{items.map((it, i) => <li key={i}>{it}</li>)}</ul>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Metrics({ report, base, role, usage }) {
   const s = report?.summary
   if (!s) return null
@@ -123,9 +150,11 @@ export function Metrics({ report, base, role, usage }) {
   const cells = role === 'designer' ? [
     ['Unit cost', money(s.est_cost_usd), delta(s.est_cost_usd, b.est_cost_usd, { isMoney: true })],
     ['Lead time', <>{s.est_lead_days}<small>days</small></>, delta(s.est_lead_days, b.est_lead_days, { unit: ' d' })],
-    ['Open issues', <>{s.issue_count}<small>{s.high_count} high</small></>, delta(s.issue_count, b.issue_count)],
+    ['Issues', <>{s.issue_count}<small>{s.high_count} high</small></>, delta(s.issue_count, b.issue_count)],
     ['Clamps', s.clamps ?? '—', delta(s.clamps, b.clamps)],
-    ['AI cost', aiCost(usage) ?? '—', <div className="d">{usage ? tokLine(usage) : 'no generation yet'}</div>, usage && usageTitle(usage)],
+    ['AI cost', aiCost(usage) ?? '—', usage
+      ? <><div className="d tok">{kTok(usage.input_tokens)} in</div><div className="d tok">{kTok(usage.output_tokens)} out</div></>
+      : <div className="d">none yet</div>, usage && usageTitle(usage)],
   ] : [
     ['Clamps', s.clamps ?? '—', <div className="d">milling + drilling</div>],
     ['Cycle time', <>{s.cycle_min ?? '—'}<small>min</small></>, <div className="d">incl. setup</div>],

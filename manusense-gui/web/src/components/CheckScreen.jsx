@@ -5,7 +5,7 @@ import { CodeEditor } from './CodePanel'
 import { LabelRow } from './IntentPanel'
 import { labeledSets, PartHead } from './IntentScreen'
 import PartViewer from './PartViewer'
-import { CompareTable, DesignerIssue, issueAt, issueFaceColors, Metrics } from './Issues'
+import { CompareTable, DesignerIssue, issueAt, issueFaceColors, Metrics, ReportNotice } from './Issues'
 import { usageLine, usageTitle } from '../lib/format'
 
 export function BriefSummary({ brief }) {
@@ -100,7 +100,7 @@ export default function CheckScreen({ s, goIntent }) {
             <span><i style={{ background: '#2F7D57' }} />Accepted by shop</span><span><i style={{ background: '#A8BFE3' }} />Your label</span>
           </div>
           <Metrics report={rep} base={s.changed ? s.baseReport : null} role="designer" usage={s.lastUsage} />
-          {rep?.notice && <div className="notice">{rep.notice}</div>}
+          <ReportNotice report={rep} />
         </div>
 
         <div className="panel">
