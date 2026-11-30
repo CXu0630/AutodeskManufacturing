@@ -8,7 +8,7 @@ A React app for the two users of the CNC manufacturability check, on top of a Py
 ```
 web/        React app (Vite + React + react-three-fiber)    ← the UI
 app/api.py  FastAPI: build, analyze, fix, fix_all, taxonomy  ← the only thing the UI talks to
-app/backend/  geometry, topology (picking + re-matching), intent rules, stub analyzer, cost (team cost model), shop, samples
+app/backend/  geometry, topology (picking + re-matching), intent rules, analyzer (`stub.py`), checks (team validator, `checks.py`), cost (team cost model), shop, samples
 app/app.py  old Gradio prototype (kept as a fallback, see below)
 ```
 
@@ -68,11 +68,11 @@ The API is stateless: the browser sends everything each time. To plug in the rea
 | --- | --- |
 | Role screen, designer two-step flow, machinist view, notes and verdicts | Working |
 | Face / edge / point picking, labels, part brief, labels shown to the machinist | Working |
-| Locked labels block conflicting fixes; label re-matching after rebuild | Working (stub knows which faces each fix changes) |
-| Manufacturability checks | **Stub**: 5 rules over the 2 sample parts |
-| Fix proposals | **Rule-based** one-parameter change; LLM proposer planned |
+| Locked labels block conflicting fixes; label re-matching after rebuild | Re-matching working. Blocking applies only to stub fixes, and the validator suggests none, so no fix is blocked now. Labels aren't sent to the validator as critical features yet |
+| Manufacturability checks | **Validator** (`../validator`, `backend/checks.py`): the full CNC milling ruleset, deterministic steps only (no agent review), on any part. Identical findings are merged into one card ("4 places"). Items the validator can't settle are listed in the notice. The Machinist screen's tools and axes are used; its min wall / min drill / drill depth limits aren't, because thresholds belong in rule overrides (D-33), so the ruleset's limits apply |
+| Fix proposals | **None**: the validator says what and why, never how. The designer agent (`../designer`) is not connected yet |
 | Cost | **Cost model** (`../cost-model`, rule estimator) with `../shops/fabricad.yaml` rates: per piece, aluminium and steel only. The Machinist screen's rate fields aren't used yet. Fix savings = cost model on the fixed code minus now |
-| Lead time | **Stub**: 5 days + the largest per-issue delay from the stub rules. The cost model has no lead time |
+| Lead time | **Placeholder**: 5 days. Nothing predicts lead time |
 | Point labels, envelope, priorities | Captured and passed along; not enforced by the stub |
 | Multi-user | One browser session; designer and machinist switch roles |
 
