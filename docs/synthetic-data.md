@@ -145,6 +145,7 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
   | price error max | 18 / 84 / 124% | 82 / 84 / 82% |
 
   The face-type drop at 10k is real (about 10 points, every seed); direction gains 1–2 points. Counts show no difference between sizes and none beats the rule estimator. The 18% worst price error of 3k seed 0 was luck: most runs have one part off by 80% or more. Train on about 3k parts until the templates match FabriCAD's proportions more closely.
+- **The large price errors are two cheap shafts** (samples 14 and 15: price 5, one keyway, no drilling). Any invented drilling step doubles their price. Sample 15's solid has a sealed internal void (two shells) shaped like a groove, which the model reads as a countersunk hole: a FabriCAD geometry defect, not a template gap. On sample 14 the model calls the plain convex end section of the shaft a threaded hole; synthetic shafts almost always have holes in their ends. The rule estimator gets both right.
 
 ## Not generated yet
 
