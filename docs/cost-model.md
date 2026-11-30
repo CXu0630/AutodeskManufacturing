@@ -45,7 +45,8 @@ Zenodo's preview refuses the MachinePlan zip (too many files). To look inside wi
 | `synth.py` | Synthetic parts → the same graphs, labels known by construction ([`synthetic-data.md`](synthetic-data.md)) |
 | `model.py` | `OpsModel` (encoder and heads), `collate` (batching), `decode` (outputs → features and counts). Torch only |
 | `train.py` | Training and evaluation against the rule baseline |
-| `modal_app.py` | Modal: upload, graph building (CPU), training (GPU) |
+| `modal_app.py` | Modal: upload, graph building (CPU), training (GPU), and the hosted prediction API (`cost-api`) |
+| `cost_client.py` | Standalone client for the hosted API: STEP or CadQuery script → the same JSON. Standard library only (CadQuery scripts are exported locally, so those need `cadquery`) |
 
 Run with the repo venv (CadQuery 2.5.2) from `cost-model/`. An estimate takes 0.4–1.5 s per part on a laptop CPU; `validate.py` covers the whole preview in about 15 s.
 
@@ -78,6 +79,25 @@ python predict.py examples/bracket.py --material steel --threads 10,10 [--model 
 Learned models return the same `steps[]` and totals. Their `features[]` entries are `type` (a `vocab.py` feature type), `process`, `direction` and `face_ids`: indices into the part's `Shape.Faces()` order. They also return `count_head` (raw rates) and `rule_baseline` (the rule estimator's counts and cost for the same part). Cutting time per process always comes from the rule estimator's geometry, since the model doesn't predict volumes.
 
 Example (`bracket.py`, steel, two M10): milling has 2 features from +z and +x, so 2 clamps, €7.16. Drilling has 6 holes from +z and −y, so 2 clamps, €6.57. Total €13.73, 24.7 min.
+
+## Hosted API
+
+`POST /predict` at `https://gcx-15701--cost-api.us-east.modal.run`, behind the conversion service's API keys (`X-API-Key`; issued with `cadena-cadquery-conversion/keys.py`, revoked the same way). Deploy with `modal deploy cost-model/modal_app.py`.
+
+```
+export CADENA_API_KEY=...   # see cadena_client.py SETUP for setting it without shell history
+python cost-model/cost_client.py --check
+python cost-model/cost_client.py part.step --material steel --threads 10,10 [--model rule|learned|RUN] [--stock LxWxH] [--shop shops/x.yaml]
+```
+
+From Python: `from cost_client import predict_cost; predict_cost("part.step", "steel", model="learned")`.
+
+- The server takes STEP only (up to 50 MB). It never runs CadQuery scripts: `cost_client.py` exports them to STEP on the caller's machine.
+- `model`: `rule` (default), `learned` (the checkpoint named by `LEARNED_RUN` in `modal_app.py`, now `synth-v5-3k`; `--check` shows it), or any run under `runs/` on the `cost-model-data` volume.
+- `shop`: an optional shop profile (YAML or JSON text), checked against `shop_profile/1`; default `shops/fabricad.yaml`.
+- The result is `predict.py`'s JSON with USD added, `model.path` cut to the run name.
+- Each key's daily limit applies to predictions too, counted separately from conversion jobs (`cost:<key hash>:<day>` in `cadena-api-usage`). A request is counted once the STEP and shop profile have been read.
+- One request per container (OCC isn't thread-safe), at most 2 containers, CPU only. About 8–10 s per request when warm.
 
 ## Shop profile
 
@@ -209,6 +229,7 @@ The primary direction of a feature is the opening with the largest area (for a t
 
 - **Checkpoint args must be plain types.** `predict.py` loads with `weights_only=True`, which rejects a `pathlib.Path`. `train.py` saves every argument that is a path as a string.
 - **Booleans run on the calling thread.** CadQuery runs them on OpenCascade's thread pool by default, and on macOS some curved-surface intersections overflow those threads' small stacks (SIGBUS, at random). `approach.py`, imported by the estimator, `dataset.py` and `synth.py`, turns that off.
+- **No `from __future__ import annotations` in `modal_app.py`.** It turns the endpoint's type hints into strings, and FastAPI can't resolve `UploadFile`, which is imported inside `web()`. The container crash-looped at startup and requests hung with no error.
 - **Don't use `Shape.BoundingBox()`.** CadQuery's box uses the shape's triangulation once it has one, and estimating tessellates the part. A second `predict()` on the same shape got a stock 0.018 mm taller, a 72 mm³ slab from −Z, and an extra milling feature and clamp (+$2). Use `approach.bbox()`, which is exact.
 - **MPS has no `scatter_reduce` amax.** Per-part max pooling loops over the graphs in a batch instead.
 - **Keep CadQuery out of the training image.** `model.py`, `train.py`, `pricing.py` and `vocab.py` import only torch and numpy. The feature vocabulary lives in `vocab.py`, not `dataset.py`.

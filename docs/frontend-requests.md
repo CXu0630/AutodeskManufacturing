@@ -46,9 +46,10 @@ res = predict(part.shape, material="aluminium", model="rule", shop=None, threads
 
 Or on the command line, as JSON: `python cost-model/predict.py part.py --material aluminium [--model ...] [--out res.json]`.
 
+- **Without the cost model's packages:** the hosted API returns the same JSON from a STEP export, behind the same `CADENA_API_KEY` as conversion: `predict_cost(step_path, material, model=...)` from `cost-model/cost_client.py` ([`cost-model.md`](cost-model.md), Hosted API). Local `predict()` is faster and needs no network.
 - **Pass the shape you already have** (`geo.Part.shape`). The geometry isn't rebuilt, and `face_ids` in the output refer to that shape's `Faces()` order, which `geometry.py` also uses.
 - **Material:** a `materials[].name` from the shop profile, or an alias (`steel`, `aluminium`, `aluminum`) matched by tag. A material needs removal rates in the profile to be priced, and the trained model accepts only steel and aluminium.
-- **Model:** `model="rule"` is the default and the one to use for now. It needs no torch, takes about 0.4 s and is validated on FabriCAD. A checkpoint path such as `runs/<run>/best.pt` switches to the trained model (needs torch 2.5.1, about 1.4 s). Make the model a server setting, not something the designer picks. The current checkpoint is trained only on the 30 preview parts.
+- **Model:** `model="rule"` is the default and the one to use for now. It needs no torch, takes about 0.4 s and is validated on FabriCAD. A checkpoint path such as `runs/<run>/best.pt` switches to the trained model (needs torch 2.5.1, about 1.4 s). Make the model a server setting, not something the designer picks. The current checkpoint is `synth-v5-3k` (synthetic parts; [`synthetic-data.md`](synthetic-data.md)); the rule estimator still matches FabriCAD better on counts and price.
 - **Threads:** sizes aren't in the geometry. If the UI collects them (e.g. "M5 × 4"), pass `threads_mm=[5, 5, 5, 5]`. Otherwise holes are priced as plain, which is slightly low.
 - **Stock:** optional `cq.Shape`; the default is the part's bounding box.
 - **Cache it by code,** as `api.py` already does for parts (`lru_cache` on `_part`). `/api/fix_all` re-analyzes up to six times per call.

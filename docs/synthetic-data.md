@@ -134,6 +134,18 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
   | price error max | 32% | 18% | 82% | 15% |
 
   Matching face make-up lifted face type from about 50% to 86%. Direction improves with data; face type at 10k drops 15 points, beyond seed noise, so the extra synthetic data may push the model away from FabriCAD's proportions. The rule estimator is still as good or better on counts and price (16 milling, 24 drilling steps: one step is 4–6 points).
+- **v5 seeds 0, 1, 2 at 3k and 10k** (FabriCAD test):
+
+  | | 3k | 10k |
+  | --- | --- | --- |
+  | machined face type | 87 / 87 / 85% | 71 / 76 / 81% |
+  | face direction | 91 / 91 / 93% | 94 / 93 / 93% |
+  | milling features / clamps exact | 100 / 88 / 81%, 62 / 62 / 69% | 88 / 94 / 88%, 69 / 62 / 69% |
+  | drilling features / clamps exact | 88 / 88 / 75%, 83% all | 92 / 88 / 88%, 83 / 88 / 79% |
+  | price error max | 18 / 84 / 124% | 82 / 84 / 82% |
+
+  The face-type drop at 10k is real (about 10 points, every seed); direction gains 1–2 points. Counts show no difference between sizes and none beats the rule estimator. The 18% worst price error of 3k seed 0 was luck: most runs have one part off by 80% or more. Train on about 3k parts until the templates match FabriCAD's proportions more closely.
+- **The large price errors are two cheap shafts** (samples 14 and 15: price 5, one keyway, no drilling). Any invented drilling step doubles their price. Sample 15's solid has a sealed internal void (two shells) shaped like a groove, which the model reads as a countersunk hole: a FabriCAD geometry defect, not a template gap. On sample 14 the model calls the plain convex end section of the shaft a threaded hole; synthetic shafts almost always have holes in their ends. The rule estimator gets both right.
 
 ## Not generated yet
 
