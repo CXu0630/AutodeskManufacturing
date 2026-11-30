@@ -15,7 +15,7 @@ export default function App() {
   return (
     <div className="shell">
       <TopBar role={role} setRole={setRole} step={step} setStep={setStep}
-        intentCount={s.intents.length} openIssues={s.report?.summary?.issue_count} />
+        intentCount={s.intents.length} openIssues={s.report?.summary?.issue_count} aiTotal={s.aiTotal} />
       {role === 'designer' && step === 'intent' && <IntentScreen s={s} goCheck={() => setStep('check')} />}
       {role === 'designer' && step === 'check' && <CheckScreen s={s} goIntent={() => setStep('intent')} />}
       {role === 'machinist' && <MachinistScreen s={s} />}

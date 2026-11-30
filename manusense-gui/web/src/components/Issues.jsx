@@ -1,5 +1,5 @@
 // Issue cards (designer and machinist voices), metric strip, before/after table.
-import { money } from '../lib/format'
+import { aiCost, money } from '../lib/format'
 
 const VERDICT = { confirm: ['Shop confirms', 'high'], handle: ['Shop can handle it', 'ok'], discuss: ['Shop wants to discuss', 'info'] }
 
@@ -116,7 +116,7 @@ function delta(now, was, { isMoney, unit = '' } = {}) {
   return <div className={`d ${d < 0 ? 'good' : 'bad'}`}>{txt}</div>
 }
 
-export function Metrics({ report, base, role }) {
+export function Metrics({ report, base, role, usage }) {
   const s = report?.summary
   if (!s) return null
   const b = base?.summary || {}
@@ -125,6 +125,7 @@ export function Metrics({ report, base, role }) {
     ['Lead time', <>{s.est_lead_days}<small>days</small></>, delta(s.est_lead_days, b.est_lead_days, { unit: ' d' })],
     ['Open issues', <>{s.issue_count}<small>{s.high_count} high</small></>, delta(s.issue_count, b.issue_count)],
     ['Clamps', s.clamps ?? '—', delta(s.clamps, b.clamps)],
+    ['AI cost', aiCost(usage) ?? '—', <div className="d">{!usage ? 'no generation yet' : aiCost(usage) ? `last · ${usage.calls} calls` : usage.price_note}</div>],
   ] : [
     ['Clamps', s.clamps ?? '—', <div className="d">milling + drilling</div>],
     ['Cycle time', <>{s.cycle_min ?? '—'}<small>min</small></>, <div className="d">incl. setup</div>],

@@ -93,9 +93,10 @@ class OpenAIProposer(AgentBase):
 
     def _count_usage(self, usage) -> None:
         if usage is None:
+            self.calls += 1
             return
         self._count(
-            input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
-            cached_tokens=getattr(usage.input_tokens_details, "cached_tokens", 0),
-            reasoning_tokens=getattr(usage.output_tokens_details, "reasoning_tokens", 0),
+            input_tokens=getattr(usage, "input_tokens", 0), output_tokens=getattr(usage, "output_tokens", 0),
+            cached_tokens=getattr(getattr(usage, "input_tokens_details", None), "cached_tokens", 0),
+            reasoning_tokens=getattr(getattr(usage, "output_tokens_details", None), "reasoning_tokens", 0),
         )

@@ -1,4 +1,6 @@
 // Brand mark, start screen, top bar, section header.
+import { money } from '../lib/format'
+
 export function Mark({ size = 22 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#18191B" strokeWidth="1.2" aria-hidden>
@@ -45,7 +47,7 @@ export function RoleScreen({ onPick }) {
   )
 }
 
-export function TopBar({ role, setRole, step, setStep, intentCount, openIssues }) {
+export function TopBar({ role, setRole, step, setStep, intentCount, openIssues, aiTotal }) {
   return (
     <div className="topbar">
       <div className="brand"><Mark /><span className="word">MANU&#8209;SENSE</span><span className="ctx">CNC manufacturability check</span></div>
@@ -64,6 +66,11 @@ export function TopBar({ role, setRole, step, setStep, intentCount, openIssues }
         <button className={role === 'designer' ? 'on' : ''} onClick={() => setRole('designer')}>Designer</button>
         <button className={role === 'machinist' ? 'on' : ''} onClick={() => setRole('machinist')}>Machinist</button>
       </div>
+      {aiTotal?.runs > 0 && (
+        <span className="ai-total" title="LLM generations since this page loaded">
+          AI {money(aiTotal.usd)} · {aiTotal.runs} run{aiTotal.runs === 1 ? '' : 's'}{aiTotal.unpriced ? ` · ${aiTotal.unpriced} unpriced` : ''}
+        </span>
+      )}
     </div>
   )
 }

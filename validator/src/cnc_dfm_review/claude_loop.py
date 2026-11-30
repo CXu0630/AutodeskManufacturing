@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import anthropic
 
-from .agent import SUBMIT, TOOLS, ReviewError, log_event
+from .agent import SUBMIT, TOOLS, ReviewError, add_usage, log_event
 
 MODEL = "claude-opus-5-5"
 CLAUDE_TOOLS = [{**t, "eager_input_streaming": True} for t in TOOLS]
 
 
-def run(s, system: str, briefing: str, client=None, model=None, effort="high", max_turns=30, log=None) -> dict:
+def run(s, system: str, briefing: str, client=None, model=None, effort="high", max_turns=30, log=None,
+        usage=None) -> dict:
     client = client or anthropic.Anthropic()
     messages = [{"role": "user", "content": briefing}]
     nudges = 0
@@ -33,6 +34,9 @@ def run(s, system: str, briefing: str, client=None, model=None, effort="high", m
             raise ReviewError(f"Anthropic API error {err.status_code}: {err.message}") from err
         except anthropic.APIConnectionError as err:
             raise ReviewError(f"cannot reach the Anthropic API: {err}") from err
+        u = getattr(msg, "usage", None)
+        add_usage(usage, **{k: getattr(u, k, 0) for k in ("input_tokens", "output_tokens", "cache_read_input_tokens",
+                                                            "cache_creation_input_tokens")})
         log_event(log, {"turn": turn, "stop_reason": msg.stop_reason,
                         "text": [b.text for b in msg.content if b.type == "text"]})
         if msg.stop_reason == "refusal":

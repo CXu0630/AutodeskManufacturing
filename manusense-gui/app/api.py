@@ -8,6 +8,7 @@ with each call. The pipeline (validator, designer agent, cost model) lives in ba
 """
 from __future__ import annotations
 
+import hashlib
 import os
 from functools import lru_cache
 
@@ -16,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import checks, designer, stub, topology
+from backend import checks, designer, llm_usage, stub, topology
 from backend.intent import taxonomy
 from backend.samples import SAMPLES
 from backend.shop import new_shop
@@ -37,20 +38,44 @@ def _mesh(code: str):
     return topology.mesh_payload(part) if part.status == "ok" else None
 
 
-def _analyze(body: dict, code: str | None = None, review: bool = False) -> dict:
+def _analyze(body: dict, code: str | None = None, review: bool = False, usage: dict | None = None) -> dict:
     code = code if code is not None else body.get("code", "")
     return stub.analyze(code, _part(code), body.get("shop") or new_shop(), None,
-                        body.get("verdicts") or {}, body.get("intents") or [], body.get("material"), review)
+                        body.get("verdicts") or {}, body.get("intents") or [], body.get("material"), review, usage)
 
 
-def _propose(body: dict, issue_ids: list[str] | None = None) -> dict:
-    """The designer agent's change (slow, paid: an LLM session). 502 with the reason when there is none."""
+def _metered(endpoint: str, body: dict, card_ids: list[str], run):
+    """Run one LLM generation, run(usage dict) -> result. Returns (result, usage block) and logs a CSV row,
+    also when the generation fails after making API calls (it was still paid for)."""
+    raw: dict = {}
+    code = body.get("code", "")
+    request_id = "gui-" + hashlib.sha1(code.encode()).hexdigest()[:12]   # the validator's and designer's id
+
+    def record(outcome: str) -> dict | None:
+        usage = llm_usage.block(raw)
+        if usage:
+            llm_usage.log(endpoint, body.get("part") or "", request_id, card_ids, usage, outcome)
+        return usage
+
+    try:
+        out = run(raw)
+    except Exception:
+        record("error")
+        raise
+    return out, record("ok")
+
+
+def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str] | None = None) -> dict:
+    """The designer agent's change (slow, paid: an LLM session) plus its usage block. 502 with the reason when
+    there is none."""
     shop = body.get("shop") or new_shop()
     try:
-        return designer.propose(body["code"], shop, body.get("material") or shop["material"],
-                                designer.notes(body.get("intents"), body.get("brief")), issue_ids)
+        out, usage = _metered(endpoint, body, card_ids, lambda raw: designer.propose(
+            body["code"], shop, body.get("material") or shop["material"],
+            designer.notes(body.get("intents"), body.get("brief")), issue_ids, usage=raw))
     except designer.FixError as e:
         raise HTTPException(502, str(e)) from e
+    return {**out, "usage": usage}
 
 
 # ------------------------------------------------------------------ reference data
@@ -99,11 +124,13 @@ def analyze(body: dict = Body(...)):
 
 @app.post("/api/review")
 def review(body: dict = Body(...)):
-    """Analyze plus the validator's LLM review (DFM_PROVIDER: openai or claude). Slow, paid; on demand."""
+    """Analyze plus the validator's LLM review (DFM_PROVIDER: openai or claude): {report, usage}. Slow, paid;
+    on demand."""
     from cnc_dfm_review import ReviewError
 
     try:
-        return {"report": _analyze(body, review=True)}
+        report, usage = _metered("review", body, [], lambda raw: _analyze(body, review=True, usage=raw))
+        return {"report": report, "usage": usage}
     except ReviewError as e:
         raise HTTPException(502, f"Validator review failed: {e}") from e
 
@@ -117,21 +144,21 @@ def fix_costs(body: dict = Body(...)):
 
 @app.post("/api/fix")
 def fix(body: dict = Body(...)):
-    """The designer agent's change for one issue card: {code, proposal}."""
+    """The designer agent's change for one issue card: {code, proposal, usage}."""
     iss = next((i for i in _analyze(body)["issues"] if i["id"] == body.get("issue_id")), None)
     if not iss:
         raise HTTPException(404, "Issue not found")
-    return _propose(body, iss["rule_issue_ids"])
+    return _propose(body, "fix", [iss["id"]], iss["rule_issue_ids"])
 
 
 @app.post("/api/fix_all")
 def fix_all(body: dict = Body(...)):
-    """The designer agent's change for every open issue the shop hasn't accepted: {code, applied, proposal}.
+    """The designer agent's change for every open issue the shop hasn't accepted: {code, applied, proposal, usage}.
     One proposal answers the whole brief (fixes interact); the UI re-analyzes the new code."""
     todo = [i for i in _analyze(body)["issues"] if i.get("shop_verdict") != "handle"]
     if not todo:
-        return {"code": body.get("code", ""), "applied": [], "proposal": None}
-    out = _propose(body, [x for i in todo for x in i["rule_issue_ids"]])
+        return {"code": body.get("code", ""), "applied": [], "proposal": None, "usage": None}
+    out = _propose(body, "fix_all", [i["id"] for i in todo], [x for i in todo for x in i["rule_issue_ids"]])
     edit = (out["proposal"].get("code_edit") or {}).get("issue_ids", [])
     done = set(edit) | {x for c in out["proposal"]["changes"] for x in c["issue_ids"]}
     return {**out, "applied": [i["check"] for i in todo if done & set(i["rule_issue_ids"])]}

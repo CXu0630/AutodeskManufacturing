@@ -159,11 +159,13 @@ class Session:
 
 
 def review(req: dict, ctx, inv: dict, results: dict, provider: str = "openai", client=None, model: str | None = None,
-           effort: str = "high", max_turns: int = 30, log: Path | None = None) -> dict:
+           effort: str = "high", max_turns: int = 30, log: Path | None = None, usage: dict | None = None) -> dict:
     """review.json for one iteration (schemas/review.schema.json), validated.
 
     provider "openai" (Responses API, gpt-5, OPENAI_API_KEY) or "claude" (Messages API, claude-opus-5-5,
     ANTHROPIC_API_KEY or `ant auth login`).
+    usage: optional dict the loop adds token counts to, summed over every API call (see add_usage); filled in
+    even when the review fails.
     """
     if provider == "openai":
         from .openai_loop import run
@@ -174,11 +176,22 @@ def review(req: dict, ctx, inv: dict, results: dict, provider: str = "openai", c
     s = Session(req, ctx, inv)
     source = Path(req["model"]["path"]).read_text(encoding="utf-8")
     return run(s, system_prompt(), _briefing(req, inv, results, source), client=client, model=model, effort=effort,
-               max_turns=max_turns, log=log)
+               max_turns=max_turns, log=log, usage=usage)
 
 
 def system_prompt() -> str:
     return SYSTEM + _skill()
+
+
+def add_usage(acc: dict | None, **tokens) -> None:
+    """Add one API call to a caller's usage dict: "calls" += 1 and each token count (None or missing = 0).
+    Keys are the provider's own: OpenAI input_tokens (includes cached_tokens), output_tokens (includes
+    reasoning_tokens); Claude input_tokens, cache_read_input_tokens, cache_creation_input_tokens, output_tokens."""
+    if acc is None:
+        return
+    acc["calls"] = acc.get("calls", 0) + 1
+    for k, v in tokens.items():
+        acc[k] = acc.get(k, 0) + (v or 0)
 
 
 def log_event(path: Path | None, record: dict) -> None:

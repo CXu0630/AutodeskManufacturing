@@ -156,12 +156,13 @@ def _issue(iss: dict, faces: dict[str, list[int]], code_line) -> dict:
     }
 
 
-def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = False) -> dict:
+def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = False, usage: dict | None = None) -> dict:
     """One validator iteration on the part, with files in tmp (kept while the caller works in it).
 
     {"request", "inventory", "report", "brief", "shop_note"}; raises ModelError if the part doesn't build,
     ShopError if the chosen shop can't check it.
     review=True adds the validator's LLM review step (cnc_dfm_review, on PROVIDER; slow, paid).
+    usage: optional dict that gets the review's provider, model, calls and token counts (backend/llm_usage.py).
     """
     model = tmp / "part.py"
     model.write_text(code, encoding="utf-8")
@@ -186,19 +187,32 @@ def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = Fal
         # needs `validator[review]` and the provider's key
         from cnc_dfm_review import review as llm_review
 
-        rev = llm_review(req, ctx, inv, results, provider=PROVIDER)
+        if usage is not None:
+            usage.update(provider=PROVIDER, model=review_model())
+        rev = llm_review(req, ctx, inv, results, provider=PROVIDER, usage=usage)
     report, brief, _ = build_report(req, ctx, inv, results, rev, None)
     return {"request": req, "inventory": inv, "report": report, "brief": brief, "shop_note": note}
 
 
-def check(code: str, shop: dict, material: str, code_line, review: bool = False) -> dict:
+def review_model() -> str | None:
+    """The model the validator review runs on PROVIDER (its loop's default; the GUI passes none)."""
+    if PROVIDER == "claude":
+        from cnc_dfm_review.claude_loop import MODEL
+    elif PROVIDER == "openai":
+        from cnc_dfm_review.openai_loop import MODEL
+    else:
+        return None
+    return MODEL
+
+
+def check(code: str, shop: dict, material: str, code_line, review: bool = False, usage: dict | None = None) -> dict:
     """{"issues": [...UI issues], "verdict", "user_items": [summaries]} or {"error": message}.
 
     code_line(name) -> line number of a model parameter, for the UI's "Code line N".
     """
     with tempfile.TemporaryDirectory() as tmp:
         try:
-            run = validate(code, shop, material, Path(tmp), review)
+            run = validate(code, shop, material, Path(tmp), review, usage)
         except (ModelError, ShopError) as e:
             return {"error": str(e)}
     inv, report = run["inventory"], run["report"]

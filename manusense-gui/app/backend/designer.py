@@ -36,8 +36,13 @@ def notes(intents: list[dict], brief: dict | None) -> str:
     return "\n".join(lines) or "none given"
 
 
-def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: list[str] | None = None) -> dict:
-    """{"code": new script, "proposal": designer_proposal/0 dict}. issue_ids limits the work to those issues."""
+def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: list[str] | None = None,
+            usage: dict | None = None) -> dict:
+    """{"code": new script, "proposal": designer_proposal/0 dict}. issue_ids limits the work to those issues.
+
+    usage: optional dict that gets the proposer's provider, model, calls and token counts (backend/llm_usage.py),
+    also when it fails.
+    """
     with tempfile.TemporaryDirectory() as tmp:
         try:
             run = checks.validate(code, shop, material, Path(tmp))
@@ -53,6 +58,7 @@ def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: 
         if not work.actionable or not work.issues:
             raise FixError(f"Nothing for the designer to fix (validator status: {brief['status']}).")
         params = current_parameters(req, Path("."))
+        agent = None
         try:
             agent = proposer.PROPOSERS[checks.PROVIDER](brief=brief, notes=intent_notes, log_dir=LOGS / req["request_id"],
                                                  model=None, effort="high", max_turns=40, runs_dir=runs)
@@ -60,6 +66,10 @@ def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: 
             guard.check(prop, work, params, code, req["model"]["entrypoint"])
         except (ProposerError, guard.GuardError) as err:
             raise FixError(str(err)) from err
+        finally:
+            if usage is not None and agent is not None:
+                usage.update(getattr(agent, "usage", {}), provider=checks.PROVIDER, model=getattr(agent, "model", None),
+                             calls=getattr(agent, "calls", 0))
     if prop.empty:
         raise FixError("The designer proposed no change: " + "; ".join(prop.unresolved or ["no reason given"]))
     return {"code": prop.code_edit.source if prop.code_edit else code, "proposal": prop.to_dict(code, "part.py")}

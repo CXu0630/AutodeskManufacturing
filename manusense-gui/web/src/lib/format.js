@@ -1,5 +1,12 @@
 // Small display helpers shared by the screens.
 export const money = (v) => v == null ? '—' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const kTok = (n) => (n >= 1000 ? `${+(n / 1000).toFixed(1)}k` : String(n))
+const modelName = (m) => (m?.startsWith('gpt') ? m.toUpperCase() : m || 'LLM')
+// The cost of one LLM generation (an API usage block): "$0.08", "<$0.01", or null when the model isn't priced.
+export const aiCost = (u) => (u?.cost_usd == null ? null : u.cost_usd < 0.01 ? '<$0.01' : money(u.cost_usd))
+// "GPT-5 · 6 calls · 12.3k in · 4.5k out · $0.08 to generate"
+export const usageLine = (u) => !u ? '' : [modelName(u.model), `${u.calls} call${u.calls === 1 ? '' : 's'}`,
+  `${kTok(u.input_tokens)} in`, `${kTok(u.output_tokens)} out`, aiCost(u) ? `${aiCost(u)} to generate` : u.price_note].join(' · ')
 export const num = (v) => (typeof v === 'number' ? +v.toFixed(3) + '' : String(v))
 
 const AX = ['X', 'Y', 'Z']

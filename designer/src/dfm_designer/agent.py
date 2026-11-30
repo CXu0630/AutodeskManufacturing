@@ -219,6 +219,7 @@ class AgentBase:
         self.brief = brief
         self.runs_dir = Path(runs_dir)  # holds runs/<id>/iter-<n>/report.json, the iteration being answered
         self.usage = dict.fromkeys(self.usage_keys, 0)
+        self.calls = 0  # API responses in this run; usage is summed over them
 
     def start(self, request: dict, work: WorkList, parameters: dict, model_source: str) -> tuple[Workspace, str, bytes]:
         """Workspace, briefing text and the first render."""
@@ -283,6 +284,7 @@ class AgentBase:
     # --- bookkeeping -------------------------------------------------------------------------------------------
 
     def _count(self, **amounts) -> None:
+        self.calls += 1
         for k, v in amounts.items():
             self.usage[k] = self.usage.get(k, 0) + (v or 0)
 

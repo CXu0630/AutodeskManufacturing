@@ -60,10 +60,25 @@ Options marked *checked* are enforced: a fix that would change a locked face or 
 | `POST /api/build {code, intents}` | Run CadQuery; return faces, edges and points for picking, plus re-matched intent targets |
 | `POST /api/analyze {code, base_code, shop, intents, verdicts, material}` | Issue report (+ rev A report) with the part's cost; fixes marked `cost_pending` |
 | `POST /api/fix_costs {same body}` | `{impacts: {issue id: USD or null}}`: each fix's cost change. Slow (a rebuild and a cost-model run per fix), so the UI calls it after analyze and shows "estimating…" meanwhile |
-| `POST /api/review {same body}` | Analyze plus the validator's LLM review on `DFM_PROVIDER`. Slow and paid, so on demand only; 502 with the reason if it fails |
-| `POST /api/fix {..., brief, issue_id}` / `POST /api/fix_all {..., brief}` | The designer agent's change for one card or every open card: `{code, proposal}` (+ `applied`). Minutes and paid; 502 with the reason (no key, nothing to fix, guard rejection) |
+| `POST /api/review {same body}` | Analyze plus the validator's LLM review on `DFM_PROVIDER`: `{report, usage}`. Slow and paid, so on demand only; 502 with the reason if it fails |
+| `POST /api/fix {..., brief, issue_id}` / `POST /api/fix_all {..., brief}` | The designer agent's change for one card or every open card: `{code, proposal, usage}` (+ `applied`). Minutes and paid; 502 with the reason (no key, nothing to fix, guard rejection) |
 
-The API is stateless: the browser sends everything each time. To plug in the real pipeline (Victor's generator, Perrin's validator, Chloe's converter), replace the calls inside `backend/`. The UI and the endpoints stay the same.
+The API is stateless: the browser sends everything each time.
+
+### LLM usage and cost
+
+Each generation (`/api/fix`, `/api/fix_all`, `/api/review`) returns a `usage` block, summed over every API call it made, or `null` when it made none:
+
+```json
+{"provider": "openai", "model": "gpt-5", "calls": 6, "input_tokens": 12300, "cached_input_tokens": 8000,
+ "output_tokens": 4500, "reasoning_tokens": 3000, "cost_usd": 0.051375, "price_note": null}
+```
+
+- `input_tokens` includes `cached_input_tokens`; `output_tokens` includes `reasoning_tokens`. Cost = (input − cached) × input price + cached × cached price + output × output price.
+- Claude: `input_tokens` = input + cache reads + cache writes, `cached_input_tokens` = cache reads, `reasoning_tokens` = `null` (thinking is billed inside output and not reported apart).
+- Prices are in `app/backend/llm_pricing.py`, each with its source URL and the date checked. A model not in the table gets `cost_usd: null` and `price_note: "price not in table"` (today: `claude-opus-5-5`). Add a price only from the provider's page.
+- Every generation that made API calls, including failed ones (502), appends a row to `runs/llm_usage.csv` (git-ignored): timestamp, endpoint, part, request id, issue card ids, outcome, then the usage fields.
+- The UI shows the last generation under the status line and in the *AI cost* metric, and the total since the page loaded in the top bar. Failed generations count only in the CSV. To plug in the real pipeline (Victor's generator, Perrin's validator, Chloe's converter), replace the calls inside `backend/`. The UI and the endpoints stay the same.
 
 ## Working vs placeholder
 

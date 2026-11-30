@@ -6,6 +6,7 @@ import { LabelRow } from './IntentPanel'
 import { labeledSets, PartHead } from './IntentScreen'
 import PartViewer from './PartViewer'
 import { CompareTable, DesignerIssue, issueAt, issueFaceColors, Metrics } from './Issues'
+import { usageLine } from '../lib/format'
 
 export function BriefSummary({ brief }) {
   return (
@@ -35,6 +36,7 @@ export default function CheckScreen({ s, goIntent }) {
   const [sel, setSel] = useState(null)
   const [note, setNote] = useState('')
   const [msg, setMsg] = useState('')
+  const [usage, setUsage] = useState(null)   // shown under the status line after a generation
   const rep = s.report
   const issues = rep?.issues || []
   const focus = issues.find((i) => i.id === sel) || null
@@ -45,21 +47,21 @@ export default function CheckScreen({ s, goIntent }) {
   const applyOne = async () => {
     const target = focus || issues.find((i) => i.suggested_fix && !i.suggested_fix.blocked_by_intent)
     if (!target) return
-    setMsg('')
-    try { const p = await s.applyFix(target.id); setSel(null); setMsg(`Applied to ${target.id}: ${proposalText(p)}`) }
+    setMsg(''); setUsage(null)
+    try { const r = await s.applyFix(target.id); setSel(null); setUsage(r.usage); setMsg(`Applied to ${target.id}: ${proposalText(r.proposal)}`) }
     catch (e) { setMsg(`No change applied: ${e.message}`) }
   }
   const applyAll = async () => {
-    setMsg('')
+    setMsg(''); setUsage(null)
     try {
-      const r = await s.applyAll(); setSel(null)
+      const r = await s.applyAll(); setSel(null); setUsage(r.usage)
       setMsg(r.proposal ? `Addressed ${r.applied.length} flag${r.applied.length === 1 ? '' : 's'}: ${proposalText(r.proposal)}`
         : 'Nothing left to fix: every open flag is accepted by the shop.')
     } catch (e) { setMsg(`No change applied: ${e.message}`) }
   }
   const review = async () => {
-    setMsg('')
-    try { await s.reviewNow(); setMsg('Reviewed by the validator agent: judgment calls settled where the evidence allowed.') }
+    setMsg(''); setUsage(null)
+    try { const r = await s.reviewNow(); setUsage(r.usage); setMsg('Reviewed by the validator agent: judgment calls settled where the evidence allowed.') }
     catch (e) { setMsg(e.message) }
   }
   const send = () => {
@@ -97,7 +99,7 @@ export default function CheckScreen({ s, goIntent }) {
             <span><i style={{ background: '#D9480F' }} />High</span><span><i style={{ background: '#E8A317' }} />Medium</span>
             <span><i style={{ background: '#2F7D57' }} />Accepted by shop</span><span><i style={{ background: '#A8BFE3' }} />Your label</span>
           </div>
-          <Metrics report={rep} base={s.changed ? s.baseReport : null} role="designer" />
+          <Metrics report={rep} base={s.changed ? s.baseReport : null} role="designer" usage={s.lastUsage} />
           {rep?.notice && <div className="notice">{rep.notice}</div>}
         </div>
 
@@ -124,6 +126,7 @@ export default function CheckScreen({ s, goIntent }) {
               </div>
               {s.busy && BUSY[s.busy] && <div className="status-line">{BUSY[s.busy]}</div>}
               {msg && <div className="status-line">{msg}</div>}
+              {usage && <div className="usage-line">{usageLine(usage)}</div>}
               <div className="field" style={{ marginTop: 12 }}>
                 <span className="label">Note to the machinist · {focus ? focus.id : 'select an issue'}</span>
                 <textarea className="textarea" rows={2} value={note} onChange={(e) => setNote(e.target.value)}

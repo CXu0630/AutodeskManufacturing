@@ -7,14 +7,15 @@ import json
 
 import openai
 
-from .agent import SUBMIT, TOOLS, ReviewError, log_event
+from .agent import SUBMIT, TOOLS, ReviewError, add_usage, log_event
 
 MODEL = "gpt-5"
 FUNCTIONS = [{"type": "function", "name": t["name"], "description": t["description"],
               "parameters": t["input_schema"], "strict": False} for t in TOOLS]
 
 
-def run(s, system: str, briefing: str, client=None, model=None, effort="high", max_turns=30, log=None) -> dict:
+def run(s, system: str, briefing: str, client=None, model=None, effort="high", max_turns=30, log=None,
+        usage=None) -> dict:
     try:
         client = client or openai.OpenAI()
     except openai.OpenAIError as err:  # raised when OPENAI_API_KEY is not set
@@ -35,6 +36,10 @@ def run(s, system: str, briefing: str, client=None, model=None, effort="high", m
         except openai.APIConnectionError as err:
             raise ReviewError(f"cannot reach the OpenAI API: {err}") from err
         previous = resp.id
+        u = getattr(resp, "usage", None)
+        add_usage(usage, input_tokens=getattr(u, "input_tokens", 0), output_tokens=getattr(u, "output_tokens", 0),
+                  cached_tokens=getattr(getattr(u, "input_tokens_details", None), "cached_tokens", 0),
+                  reasoning_tokens=getattr(getattr(u, "output_tokens_details", None), "reasoning_tokens", 0))
         msgs = [c for o in resp.output if o.type == "message" for c in o.content]
         log_event(log, {"turn": turn, "status": resp.status,
                         "text": [c.text for c in msgs if c.type == "output_text"]})

@@ -45,12 +45,13 @@ def load_part(code: str) -> geo.Part:
 
 def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = None,
             verdicts: dict | None = None, intents: list[dict] | None = None, material: str | None = None,
-            review: bool = False) -> dict:
+            review: bool = False, usage: dict | None = None) -> dict:
     """Return the issue report (see the handoff doc for the JSON contract).
 
     Checks come from the validator (backend/checks.py); cost from the cost model (backend/cost.py).
     material: the designer's material; defaults to the shop's.
     review: also run the validator's LLM review on checks.PROVIDER (slow, paid; raises ReviewError).
+    usage: optional dict that gets the review's token counts (backend/llm_usage.py).
     """
     locked, verdicts = locked or [], verdicts or {}
     material = material or shop["material"]
@@ -59,7 +60,7 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
         return {**base, "message": part.message, "summary": None, "issues": []}
 
     notices = []
-    res = checks.check(code, shop, material, lambda name: param_line(code, name), review)
+    res = checks.check(code, shop, material, lambda name: param_line(code, name), review, usage)
     if "error" in res:
         notices.append(f"Validator could not check the part: {res['error']}")
     issues = res.get("issues", [])

@@ -38,6 +38,8 @@ export function useManuSense() {
   const [verdicts, setVerdicts] = useState({})
   const [thread, setThread] = useState({})
   const [busy, setBusy] = useState('')
+  const [lastUsage, setLastUsage] = useState(null)    // usage block of the last LLM generation
+  const [aiTotal, setAiTotal] = useState({ runs: 0, usd: 0, unpriced: 0 })   // since the page loaded
   const intentsRef = useRef(intents)
   intentsRef.current = intents
 
@@ -110,30 +112,46 @@ export function useManuSense() {
     }
   }, [builtCode, originalCode, baseMesh])
 
-  // ---------------------------------------------------------------- fixes (designer agent: minutes, paid)
+  // ---------------------------------------------------------------- LLM generations (minutes, paid)
+  const sampleLabel = boot?.samples.find((s) => s.key === sampleKey)?.label || 'Custom part'
+
+  // Keep each generation's token use and cost (r.usage, null when no API call was made).
+  const metered = useCallback((r) => {
+    if (r?.usage) {
+      const u = r.usage
+      setLastUsage(u)
+      setAiTotal((t) => ({ runs: t.runs + 1, usd: t.usd + (u.cost_usd ?? 0), unpriced: t.unpriced + (u.cost_usd == null ? 1 : 0) }))
+    }
+    return r
+  }, [])
+
   const applyFix = useCallback(async (issueId) => {
     setBusy('fix')
     try {
-      const r = await api.fix({ ...body, brief, issue_id: issueId })
+      const r = metered(await api.fix({ ...body, brief, issue_id: issueId, part: sampleLabel }))
       setCode(r.code); await build(r.code)
-      return r.proposal
+      return r
     } finally { setBusy('') }
-  }, [body, brief, build])
+  }, [body, brief, build, metered, sampleLabel])
 
   const applyAll = useCallback(async () => {
     setBusy('fixall')
     try {
-      const r = await api.fixAll({ ...body, brief })
+      const r = metered(await api.fixAll({ ...body, brief, part: sampleLabel }))
       if (r.proposal) { setCode(r.code); await build(r.code) }
       return r
     } finally { setBusy('') }
-  }, [body, brief, build])
+  }, [body, brief, build, metered, sampleLabel])
 
   // The validator's LLM review (OpenAI or Claude, set on the server), on demand: analyze alone stays instant.
   const reviewNow = useCallback(async () => {
     setBusy('review')
-    try { setReport((await api.review(body)).report) } finally { setBusy('') }
-  }, [body])
+    try {
+      const r = metered(await api.review({ ...body, part: sampleLabel }))
+      setReport(r.report)
+      return r
+    } finally { setBusy('') }
+  }, [body, metered, sampleLabel])
 
   const resetToRevA = useCallback(async () => {
     setCode(originalCode); await build(originalCode)
@@ -156,13 +174,11 @@ export function useManuSense() {
 
   const saveShop = useCallback((s) => { setShop(s); setShopSaved(true) }, [])
 
-  const sampleLabel = boot?.samples.find((s) => s.key === sampleKey)?.label || 'Custom part'
-
   return {
     boot, shop, shopSaved, saveShop, sampleKey, sampleLabel, loadSample,
     code, setCode, originalCode, builtCode, build, building, buildError, mesh, baseMesh,
     intents, addIntent, updateIntent, removeIntent, brief, setBrief,
-    report, baseReport, applyFix, applyAll, reviewNow, resetToRevA, busy,
+    report, baseReport, applyFix, applyAll, reviewNow, resetToRevA, busy, lastUsage, aiTotal,
     verdicts, setVerdict, thread, postNote,
     changed: builtCode && originalCode && builtCode !== originalCode,
   }
