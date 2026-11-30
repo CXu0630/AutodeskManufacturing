@@ -78,7 +78,7 @@ Each generation (`/api/fix`, `/api/fix_all`, `/api/review`) returns a `usage` bl
 - Claude: `input_tokens` = input + cache reads + cache writes, `cached_input_tokens` = cache reads, `reasoning_tokens` = `null` (thinking is billed inside output and not reported apart).
 - Prices are in `app/backend/llm_pricing.py`, each with its source URL and the date checked. A model not in the table gets `cost_usd: null` and `price_note: "price not in table"` (today: `claude-opus-5-5`). Add a price only from the provider's page.
 - Every generation that made API calls, including failed ones (502), appends a row to `runs/llm_usage.csv` (git-ignored): timestamp, endpoint, part, request id, issue card ids, outcome, then the usage fields.
-- The UI shows the last generation under the status line and in the *AI cost* metric, and the total since the page loaded in the top bar. Failed generations count only in the CSV. To plug in the real pipeline (Victor's generator, Perrin's validator, Chloe's converter), replace the calls inside `backend/`. The UI and the endpoints stay the same.
+- The UI shows the last generation under the status line (it stays until the next generation, also when the fix clears every card) and in the *AI cost* metric (price, then tokens in and out), and the cost, runs and tokens since the page loaded in the top bar. Hover any of them for the full breakdown. Failed generations count only in the CSV. To plug in the real pipeline (Victor's generator, Perrin's validator, Chloe's converter), replace the calls inside `backend/`. The UI and the endpoints stay the same.
 
 ## Working vs placeholder
 

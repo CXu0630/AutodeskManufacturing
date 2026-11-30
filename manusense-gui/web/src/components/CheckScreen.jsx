@@ -6,7 +6,7 @@ import { LabelRow } from './IntentPanel'
 import { labeledSets, PartHead } from './IntentScreen'
 import PartViewer from './PartViewer'
 import { CompareTable, DesignerIssue, issueAt, issueFaceColors, Metrics } from './Issues'
-import { usageLine } from '../lib/format'
+import { usageLine, usageTitle } from '../lib/format'
 
 export function BriefSummary({ brief }) {
   return (
@@ -124,9 +124,14 @@ export default function CheckScreen({ s, goIntent }) {
                   {rep?.reviewed ? 'Reviewed by the validator agent' : 'Review with the validator agent'}
                 </button>
               </div>
-              {s.busy && BUSY[s.busy] && <div className="status-line">{BUSY[s.busy]}</div>}
-              {msg && <div className="status-line">{msg}</div>}
-              {usage && <div className="usage-line">{usageLine(usage)}</div>}
+            </>
+          )}
+          {/* Outside the card list's block: a fix that clears every card must not hide its own result. */}
+          {s.busy && BUSY[s.busy] && <div className="status-line">{BUSY[s.busy]}</div>}
+          {msg && <div className="status-line">{msg}</div>}
+          {usage && <div className="usage-line" title={usageTitle(usage)}>{usageLine(usage)}</div>}
+          {issues.length > 0 && (
+            <>
               <div className="field" style={{ marginTop: 12 }}>
                 <span className="label">Note to the machinist · {focus ? focus.id : 'select an issue'}</span>
                 <textarea className="textarea" rows={2} value={note} onChange={(e) => setNote(e.target.value)}

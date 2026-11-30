@@ -1,5 +1,5 @@
 // Issue cards (designer and machinist voices), metric strip, before/after table.
-import { aiCost, money } from '../lib/format'
+import { aiCost, money, tokLine, usageTitle } from '../lib/format'
 
 const VERDICT = { confirm: ['Shop confirms', 'high'], handle: ['Shop can handle it', 'ok'], discuss: ['Shop wants to discuss', 'info'] }
 
@@ -125,7 +125,7 @@ export function Metrics({ report, base, role, usage }) {
     ['Lead time', <>{s.est_lead_days}<small>days</small></>, delta(s.est_lead_days, b.est_lead_days, { unit: ' d' })],
     ['Open issues', <>{s.issue_count}<small>{s.high_count} high</small></>, delta(s.issue_count, b.issue_count)],
     ['Clamps', s.clamps ?? '—', delta(s.clamps, b.clamps)],
-    ['AI cost', aiCost(usage) ?? '—', <div className="d">{!usage ? 'no generation yet' : aiCost(usage) ? `last · ${usage.calls} calls` : usage.price_note}</div>],
+    ['AI cost', aiCost(usage) ?? '—', <div className="d">{usage ? tokLine(usage) : 'no generation yet'}</div>, usage && usageTitle(usage)],
   ] : [
     ['Clamps', s.clamps ?? '—', <div className="d">milling + drilling</div>],
     ['Cycle time', <>{s.cycle_min ?? '—'}<small>min</small></>, <div className="d">incl. setup</div>],
@@ -134,7 +134,7 @@ export function Metrics({ report, base, role, usage }) {
   ]
   return (
     <div className="metrics">
-      {cells.map(([k, v, d]) => <div key={k}><div className="label">{k}</div><div className="v">{v}</div>{d}</div>)}
+      {cells.map(([k, v, d, title]) => <div key={k} title={title || undefined}><div className="label">{k}</div><div className="v">{v}</div>{d}</div>)}
     </div>
   )
 }

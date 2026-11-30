@@ -39,7 +39,7 @@ export function useManuSense() {
   const [thread, setThread] = useState({})
   const [busy, setBusy] = useState('')
   const [lastUsage, setLastUsage] = useState(null)    // usage block of the last LLM generation
-  const [aiTotal, setAiTotal] = useState({ runs: 0, usd: 0, unpriced: 0 })   // since the page loaded
+  const [aiTotal, setAiTotal] = useState({ runs: 0, usd: 0, unpriced: 0, tokIn: 0, tokOut: 0 })   // since the page loaded
   const intentsRef = useRef(intents)
   intentsRef.current = intents
 
@@ -120,7 +120,10 @@ export function useManuSense() {
     if (r?.usage) {
       const u = r.usage
       setLastUsage(u)
-      setAiTotal((t) => ({ runs: t.runs + 1, usd: t.usd + (u.cost_usd ?? 0), unpriced: t.unpriced + (u.cost_usd == null ? 1 : 0) }))
+      setAiTotal((t) => ({
+        runs: t.runs + 1, usd: t.usd + (u.cost_usd ?? 0), unpriced: t.unpriced + (u.cost_usd == null ? 1 : 0),
+        tokIn: t.tokIn + u.input_tokens, tokOut: t.tokOut + u.output_tokens,
+      }))
     }
     return r
   }, [])

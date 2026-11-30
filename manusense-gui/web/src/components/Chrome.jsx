@@ -1,5 +1,5 @@
 // Brand mark, start screen, top bar, section header.
-import { money } from '../lib/format'
+import { kTok, money } from '../lib/format'
 
 export function Mark({ size = 22 }) {
   return (
@@ -67,8 +67,8 @@ export function TopBar({ role, setRole, step, setStep, intentCount, openIssues, 
         <button className={role === 'machinist' ? 'on' : ''} onClick={() => setRole('machinist')}>Machinist</button>
       </div>
       {aiTotal?.runs > 0 && (
-        <span className="ai-total" title="LLM generations since this page loaded">
-          AI {money(aiTotal.usd)} · {aiTotal.runs} run{aiTotal.runs === 1 ? '' : 's'}{aiTotal.unpriced ? ` · ${aiTotal.unpriced} unpriced` : ''}
+        <span className="ai-total" title={`LLM generations since this page loaded\n${aiTotal.tokIn.toLocaleString('en-US')} tokens in · ${aiTotal.tokOut.toLocaleString('en-US')} out${aiTotal.unpriced ? `\n${aiTotal.unpriced} run(s) on a model with no price: not in the $ total` : ''}`}>
+          AI {money(aiTotal.usd)} · {aiTotal.runs} run{aiTotal.runs === 1 ? '' : 's'} · {kTok(aiTotal.tokIn + aiTotal.tokOut)} tok{aiTotal.unpriced ? ` · ${aiTotal.unpriced} unpriced` : ''}
         </span>
       )}
     </div>
