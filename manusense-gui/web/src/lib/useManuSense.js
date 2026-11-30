@@ -70,8 +70,8 @@ export function useManuSense() {
 
   useEffect(() => {
     (async () => {
-      const [samples, taxonomy, defShop] = await Promise.all([api.samples(), api.taxonomy(), api.defaultShop()])
-      setBoot({ samples, taxonomy }); setShop(defShop)
+      const [samples, taxonomy, defShop, shops] = await Promise.all([api.samples(), api.taxonomy(), api.defaultShop(), api.shops()])
+      setBoot({ samples, taxonomy, shops }); setShop(defShop)
       await loadSample('sensor_bracket', samples)
     })().catch((e) => setBuildError(`Cannot reach the API: ${e.message}`))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps

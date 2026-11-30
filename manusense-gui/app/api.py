@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import designer, stub, topology
+from backend import checks, designer, stub, topology
 from backend.intent import taxonomy
 from backend.samples import SAMPLES
 from backend.shop import new_shop
@@ -62,6 +62,12 @@ def samples():
 @app.get("/api/taxonomy")
 def get_taxonomy():
     return taxonomy()
+
+
+@app.get("/api/shops")
+def shops():
+    """Shop profiles in ../shops/ and the auto-select choices, for the Machinist screen."""
+    return checks.profiles()
 
 
 @app.get("/api/shop/default")

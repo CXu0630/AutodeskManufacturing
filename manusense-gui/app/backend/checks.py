@@ -7,8 +7,10 @@ Its report is the source of truth; this module only adapts it (docs/conflicts.md
 from __future__ import annotations
 
 import ast
+import copy
 import hashlib
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -22,6 +24,7 @@ from cnc_dfm.report import build as build_report
 
 from .shop import end_mills
 
+SHOPS = Path(__file__).resolve().parents[3] / "shops"   # shared shop profiles (docs/shop-profile.md)
 # LLM provider for both agents (validator review, designer): openai (OPENAI_API_KEY) or claude (ANTHROPIC_API_KEY).
 PROVIDER = os.environ.get("DFM_PROVIDER", "openai")
 SEVERITY = {"blocking": "high", "major": "medium", "minor": "medium"}   # the UI styles only high and medium
@@ -60,6 +63,69 @@ def shop_profile(shop: dict, material: str) -> dict:
     }
 
 
+class ShopError(ValueError):
+    """The chosen shop can't check this part (unknown profile, or no preset machine fits)."""
+
+
+def _presets():
+    """Gwen's preset tools (shops/presets/; a script folder, not a package)."""
+    if str(SHOPS / "presets") not in sys.path:
+        sys.path.insert(0, str(SHOPS / "presets"))
+    import auto_select
+    import compose
+    import pipeline
+
+    return auto_select, compose, pipeline
+
+
+def profiles() -> list[dict]:
+    """The Machinist screen's choices: each shops/*.yaml, and auto-selection from generic or one shop's presets."""
+    out = []
+    for f in sorted(SHOPS.glob("*.yaml")):
+        p = contracts.load_validated(f, "shop_profile")
+        out.append({"id": f.stem, "kind": "profile", "name": p["name"], "description": p.get("description", ""),
+                    "machines": [m["name"] for m in p["machines"]]})
+    _, compose, _ = _presets()
+    out.append({"id": "auto", "kind": "auto", "name": "Auto-select (generic presets)",
+                "description": "Machine and tool set picked for each part from typical catalog presets, not a real shop.",
+                "machines": []})
+    out += [{"id": f"auto:{s}", "kind": "auto", "name": f"Auto-select from {s} presets",
+             "description": f"Machine and tool set picked for each part from {s}'s own presets.", "machines": []}
+            for s in compose.shops()]
+    return out
+
+
+def _shop(shop: dict, material: str, req: dict, tmp: Path) -> tuple[str, str, str | None]:
+    """(shop profile path, machine name, note for the designer) for the Machinist screen's choice.
+
+    shop["profile"]: None = the form's own fields; "<stem>" = shops/<stem>.yaml; "auto" or "auto:<shop>" =
+    shops/presets/auto_select on this part, as shops/presets/pipeline.py does (pre-select probe, then pick).
+    """
+    choice = shop.get("profile")
+    if not choice:
+        path = tmp / "shop.yaml"
+        path.write_text(yaml.safe_dump(shop_profile(shop, material), sort_keys=False), encoding="utf-8")
+        return str(path), shop["machine"], None
+    if not choice.startswith("auto"):
+        path = SHOPS / f"{choice}.yaml"
+        if not path.exists():
+            raise ShopError(f"no shop profile shops/{choice}.yaml")
+        names = [m["name"] for m in contracts.load_validated(path, "shop_profile")["machines"]]
+        return str(path), shop["machine"] if shop.get("machine") in names else names[0], None
+    auto_select, compose, pipeline = _presets()
+    pre = pipeline.preselect_request(req)
+    picked = auto_select.select(probe(pre, vrequest.resolve(pre)), shop=choice.partition(":")[2] or None,
+                                name=f"auto-{req['request_id']}")
+    if not picked["machine"]:
+        raise ShopError("No preset machine can take this part: " + "; ".join(picked["reasons"]))
+    path = tmp / "shop.auto.yaml"
+    path.write_text(compose.dump(picked["profile"]), encoding="utf-8")
+    uncut = [f"{u['feature_id']} ({u['need']})" for u in picked["uncut"]]
+    note = (f"Shop auto-selected: {picked['machine']} with tool set {picked['tool_set']}."
+            + (f" No preset tool cuts: {'; '.join(uncut)}." if uncut else ""))
+    return str(path), picked["machine"], note
+
+
 def _num(v):
     return f"{v:g}" if isinstance(v, (int, float)) and not isinstance(v, bool) else ("—" if v is None else str(v))
 
@@ -93,20 +159,25 @@ def _issue(iss: dict, faces: dict[str, list[int]], code_line) -> dict:
 def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = False) -> dict:
     """One validator iteration on the part, with files in tmp (kept while the caller works in it).
 
-    {"request", "inventory", "report", "brief"}; raises ModelError if the part doesn't build.
+    {"request", "inventory", "report", "brief", "shop_note"}; raises ModelError if the part doesn't build,
+    ShopError if the chosen shop can't check it.
     review=True adds the validator's LLM review step (cnc_dfm_review, on PROVIDER; slow, paid).
     """
-    model, prof = tmp / "part.py", tmp / "shop.yaml"
+    model = tmp / "part.py"
     model.write_text(code, encoding="utf-8")
-    prof.write_text(yaml.safe_dump(shop_profile(shop, material), sort_keys=False), encoding="utf-8")
-    req = contracts.validate({
+    req = {
         "schema": "validation_request/1", "request_id": "gui-" + hashlib.sha1(code.encode()).hexdigest()[:12],
         "iteration": 1, "previous_report": None,
         "model": {"path": str(model), "entrypoint": entrypoint(code), "parameters": {}, "units": "mm"},
-        "context": {"shop_profile": str(prof), "material": {"class": "metal", "detail": material},
-                    "machine": {"name": shop["machine"]}},
+        # Tags given here, so the designer's material needn't be named in the profile (FabriCAD's are German).
+        "context": {"material": {"class": "metal", "detail": material, "tags": _tags(material)},
+                    "machine": {"config": "3-axis"}},
         "critical_features": [],
-    }, "validation_request", "GUI request")
+    }
+    prof, machine, note = _shop(shop, material, req, tmp)
+    req = copy.deepcopy(req)
+    req["context"].update(shop_profile=prof, machine={"name": machine})
+    req = contracts.validate(req, "validation_request", "GUI request")
     ctx = vrequest.resolve(req)
     inv = probe(req, ctx)
     results = evaluate_request(req, ctx, inv)
@@ -117,7 +188,7 @@ def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = Fal
 
         rev = llm_review(req, ctx, inv, results, provider=PROVIDER)
     report, brief, _ = build_report(req, ctx, inv, results, rev, None)
-    return {"request": req, "inventory": inv, "report": report, "brief": brief}
+    return {"request": req, "inventory": inv, "report": report, "brief": brief, "shop_note": note}
 
 
 def check(code: str, shop: dict, material: str, code_line, review: bool = False) -> dict:
@@ -128,7 +199,7 @@ def check(code: str, shop: dict, material: str, code_line, review: bool = False)
     with tempfile.TemporaryDirectory() as tmp:
         try:
             run = validate(code, shop, material, Path(tmp), review)
-        except ModelError as e:
+        except (ModelError, ShopError) as e:
             return {"error": str(e)}
     inv, report = run["inventory"], run["report"]
     faces = {f["feature_id"]: f.get("faces") or [] for f in inv["features"]}
@@ -152,4 +223,5 @@ def check(code: str, shop: dict, material: str, code_line, review: bool = False)
         "verdict": report["verdict"],
         "user_items": [u["summary"] for u in report["user_items"]],
         "reviewed": review,
+        "shop_note": run["shop_note"],
     }

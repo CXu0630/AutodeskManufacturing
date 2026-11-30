@@ -21,9 +21,33 @@ function ShopPanel({ s }) {
     <div className="field"><span className="label">{label}</span>
       <input className="input mono" type="number" step={step} value={d[key]} onChange={(e) => set({ [key]: Number(e.target.value) })} /></div>
   )
+  // A shared shop profile (../shops/*.yaml) or auto-selection replaces the form's machine and tools.
+  const choice = (s.boot?.shops || []).find((p) => p.id === d.profile)
+  const pickProfile = (id) => {
+    const p = (s.boot?.shops || []).find((x) => x.id === id)
+    set(p ? { profile: id, name: p.name, machine: p.machines[0] || 'auto-selected per part' } : { profile: null })
+  }
   return (
     <div className="panel">
       <Sec no="01" title="Your shop" aside="Designers are checked against this" />
+      <div className="field"><span className="label">Shop profile</span>
+        <select className="select" value={d.profile || ''} onChange={(e) => pickProfile(e.target.value)}>
+          <option value="">Custom (this form)</option>
+          {(s.boot?.shops || []).map((p) => <option key={p.id} value={p.id}>{p.kind === 'profile' ? `shops/${p.id}.yaml` : p.name}</option>)}
+        </select>
+        {choice && <p className="hint" style={{ margin: '6px 0 0' }}>{choice.description}</p>}
+      </div>
+      {choice ? (
+        <>
+          {choice.machines.length > 0 && (
+            <div className="field"><span className="label">Machine</span>
+              <select className="select" value={d.machine} onChange={(e) => set({ machine: e.target.value })}>
+                {choice.machines.map((m) => <option key={m}>{m}</option>)}</select></div>
+          )}
+          <div className="field"><span className="label">Material</span>
+            <select className="select" value={d.material} onChange={(e) => set({ material: e.target.value })}>{MATERIALS.map((m) => <option key={m}>{m}</option>)}</select></div>
+        </>
+      ) : (<>
       <div className="row">
         <div className="field"><span className="label">Shop</span><input className="input" value={d.name} onChange={(e) => set({ name: e.target.value })} /></div>
         <div className="field"><span className="label">Machine</span><input className="input" value={d.machine} onChange={(e) => set({ machine: e.target.value })} /></div>
@@ -53,6 +77,7 @@ function ShopPanel({ s }) {
         <button className="btn small ghost" style={{ marginTop: 6, width: 'fit-content' }}
           onClick={() => set({ tools: [...d.tools, [`T0${d.tools.length + 1}`, 'Flat end mill', 4, 16]] })}>+ Add tool</button>
       </div>
+      </>)}
       <button className="btn primary wide" onClick={() => { s.saveShop(d); setSaved(true) }}>Save shop profile</button>
       {saved && <div className="status-line">Saved. Designers are now checked against these limits.</div>}
     </div>

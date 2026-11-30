@@ -72,6 +72,8 @@ Or on the command line, as JSON: `python cost-model/predict.py part.py --materia
 
 The validator and the cost model share one YAML format, `shop_profile/1` ([`shop-profile.md`](shop-profile.md); files in `shops/`, default `shops/fabricad.yaml`). The GUI's machinist form edits its own dict with different keys.
 
+**Done in part:** the Machinist screen can pick a shared profile from `shops/` or auto-selection (`/api/shops`, `shop.profile`; see the GUI README). Its *Custom* form still edits the GUI's own dict.
+
 **Request:** serve `shops/<shop>.yaml` from `/api/shop/default` (as JSON) and have the Machinist screen edit that. Because the API is stateless and the browser sends the shop with each call, validate what it sends on the server before using it, with `jsonschema` against the same schema, or by writing it out and loading it with `cnc_dfm.contracts.load_validated(path, "shop_profile")`. The schema rejects unknown keys. Any GUI-only key it really needs goes into the schema, following "Adding a consumer" in `shop-profile.md`. Shop limits such as minimum wall are thresholds, so they belong in the shop's rule override files, not the profile (D-33; [`conflicts.md`](conflicts.md) C-02).
 
 Where the GUI's current keys go:

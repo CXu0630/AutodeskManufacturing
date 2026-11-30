@@ -63,6 +63,8 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
     if "error" in res:
         notices.append(f"Validator could not check the part: {res['error']}")
     issues = res.get("issues", [])
+    if res.get("shop_note"):
+        notices.append(res["shop_note"])
     if res.get("user_items"):
         notices.append(f"{len(res['user_items'])} items the validator couldn't settle need a person: "
                        + "; ".join(res["user_items"]))

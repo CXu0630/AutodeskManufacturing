@@ -56,7 +56,7 @@ Options marked *checked* are enforced: a fix that would change a locked face or 
 
 | Endpoint | Does |
 | --- | --- |
-| `GET /api/samples`, `/api/taxonomy`, `/api/shop/default` | Reference data |
+| `GET /api/samples`, `/api/taxonomy`, `/api/shop/default`, `/api/shops` | Reference data. `/api/shops`: each `../shops/*.yaml` profile with its machines, plus the auto-select choices |
 | `POST /api/build {code, intents}` | Run CadQuery; return faces, edges and points for picking, plus re-matched intent targets |
 | `POST /api/analyze {code, base_code, shop, intents, verdicts, material}` | Issue report (+ rev A report) with the part's cost; fixes marked `cost_pending` |
 | `POST /api/fix_costs {same body}` | `{impacts: {issue id: USD or null}}`: each fix's cost change. Slow (a rebuild and a cost-model run per fix), so the UI calls it after analyze and shows "estimating…" meanwhile |
@@ -72,9 +72,9 @@ The API is stateless: the browser sends everything each time. To plug in the rea
 | Role screen, designer two-step flow, machinist view, notes and verdicts | Working |
 | Face / edge / point picking, labels, part brief, labels shown to the machinist | Working |
 | Locked labels block conflicting fixes; label re-matching after rebuild | Re-matching working. Blocking applies only to stub fixes, and the validator suggests none, so no fix is blocked now. Labels aren't sent to the validator as critical features yet |
-| Manufacturability checks | **Validator** (`../validator`, `backend/checks.py`): the full CNC milling ruleset, deterministic steps on every analyze; the LLM review (`DFM_PROVIDER`) runs from the "Review with the validator agent" button. Identical findings are merged into one card ("4 places"). Items the validator can't settle are listed in the notice. The Machinist screen's tools and axes are used; its min wall / min drill / drill depth limits aren't, because thresholds belong in rule overrides (D-33), so the ruleset's limits apply |
+| Manufacturability checks | **Validator** (`../validator`, `backend/checks.py`): the full CNC milling ruleset, deterministic steps on every analyze; the LLM review (`DFM_PROVIDER`) runs from the "Review with the validator agent" button. Identical findings are merged into one card ("4 places"). Items the validator can't settle are listed in the notice. The Machinist screen's **Shop profile** picks what the part is checked against (`shop.profile`): *Custom* (the form's machine, axes and tools, converted to a profile; its min wall / min drill / drill depth limits aren't used, because thresholds belong in rule overrides, D-33), a shared profile `../shops/<id>.yaml` with one of its machines, or *Auto-select* (`../shops/presets/auto_select.py` picks a machine and tool set per part from generic or one shop's presets; the pick and any feature no preset tool cuts are in the notice). Custom is the default |
 | Fix proposals | **Designer agent** (`../designer`, `backend/designer.py`, on `DFM_PROVIDER`: OpenAI by default, or Claude): an LLM answers the validator's brief with a whole-script code edit, checked by the designer's guard and rebuilt before it reaches the editor. The status line shows its reasons and trade-offs. Intents go to it as notes only: nothing blocks a fix that moves a labelled face, and labels aren't critical features yet. Fixes have no cost shown in advance |
-| Cost | **Cost model** (`../cost-model`, rule estimator) with `../shops/fabricad.yaml` rates: per piece, aluminium and steel only. The Machinist screen's rate fields aren't used yet. Fix savings = cost model on the fixed code minus now |
+| Cost | **Cost model** (`../cost-model`, rule estimator) with `../shops/fabricad.yaml` rates: per piece, aluminium and steel only. The Machinist screen's rate fields aren't used, and neither is a chosen profile's `costing` (the shared profiles all copy FabriCAD's today). Fix savings = cost model on the fixed code minus now |
 | Lead time | **Placeholder**: 5 days. Nothing predicts lead time |
 | Point labels, envelope, priorities | Captured and passed along; not enforced by the stub |
 | Multi-user | One browser session; designer and machinist switch roles |

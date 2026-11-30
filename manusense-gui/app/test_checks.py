@@ -60,3 +60,15 @@ def test_fix_returns_the_guarded_code_edit(monkeypatch):
     assert "CORNER_R = 2.0" in out["code"] and "+CORNER_R = 2.0" in out["proposal"]["code_edit"]["diff"]
     after = checks.check(out["code"], new_shop(), "Aluminum 6061", lambda n: None)
     assert not any(i["check"] == "F-02.2" for i in after["issues"])
+
+
+def test_shared_profiles_and_auto_select():
+    code = SAMPLES["motor_plate"]["code"]
+    ids = {p["id"] for p in checks.profiles()}
+    assert {"fabricad", "cmu-techspark", "auto", "auto:cmu-techspark"} <= ids
+    named = checks.check(code, {**new_shop(), "profile": "cmu-techspark", "machine": "techspark-haas-vf2"},
+                         "Aluminum 6061", lambda n: None)
+    assert any(i["check"] == "H-01" for i in named["issues"])        # the profile's drill catalog is used
+    auto = checks.check(code, {**new_shop(), "profile": "auto:cmu-techspark"}, "Aluminum 6061", lambda n: None)
+    assert auto["shop_note"].startswith("Shop auto-selected: techspark-")
+    assert "error" in checks.check(code, {**new_shop(), "profile": "nope"}, "Aluminum 6061", lambda n: None)

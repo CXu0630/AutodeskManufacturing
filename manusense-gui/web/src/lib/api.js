@@ -15,6 +15,7 @@ export const api = {
   samples: () => req('/api/samples'),
   taxonomy: () => req('/api/taxonomy'),
   defaultShop: () => req('/api/shop/default'),
+  shops: () => req('/api/shops'),
   build: (code, intents) => req('/api/build', { code, intents }),
   analyze: (body) => req('/api/analyze', body),
   fixCosts: (body) => req('/api/fix_costs', body),

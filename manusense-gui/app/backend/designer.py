@@ -39,7 +39,10 @@ def notes(intents: list[dict], brief: dict | None) -> str:
 def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: list[str] | None = None) -> dict:
     """{"code": new script, "proposal": designer_proposal/0 dict}. issue_ids limits the work to those issues."""
     with tempfile.TemporaryDirectory() as tmp:
-        run = checks.validate(code, shop, material, Path(tmp))
+        try:
+            run = checks.validate(code, shop, material, Path(tmp))
+        except (checks.ModelError, checks.ShopError) as err:
+            raise FixError(f"The validator could not check the part: {err}") from err
         req, brief = run["request"], run["brief"]
         runs = Path(tmp) / "runs"   # the designer compares candidates with this iteration's report
         (runs / req["request_id"] / "iter-1").mkdir(parents=True)
