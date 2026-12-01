@@ -75,8 +75,7 @@ def _metered(endpoint: str, body: dict, card_ids: list[str], run):
     return out, record("ok")
 
 
-def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str] | None = None,
-             llm: dict | None = None) -> dict:
+def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str] | None, llm: dict) -> dict:
     """The designer agent's change (slow, paid: an LLM session) plus its usage block. 502 with the reason when
     there is none."""
     shop = body.get("shop") or new_shop()
@@ -115,14 +114,6 @@ def default_shop():
 def shop_defaults():
     """What an unset Machinist field means: the ruleset's limits and the cost profile's rates (USD)."""
     return {"limits": checks.limits(), "pricing": cost.defaults(), "materials": cost.MATERIALS}
-
-
-@app.get("/api/status")
-def status():
-    """Which paid services the server has its own keys for (per provider), so the UI can disable what would fail
-    unless the user has added a key."""
-    return {"ai": designer.available(), "ai_by_provider": {p: designer.available(p) for p in keys.PROVIDERS},
-            "convert": convert.available()}
 
 
 # ------------------------------------------------------------------ file upload
@@ -170,13 +161,13 @@ def analyze(body: dict = Body(...)):
 
 @app.post("/api/review")
 def review(request: Request, body: dict = Body(...)):
-    """Analyze plus the validator's LLM review (DFM_PROVIDER: openai or claude): {report, usage}. Slow, paid;
+    """Analyze plus the validator's LLM review on the user's provider and key: {report, usage}. Slow, paid;
     on demand."""
     from cnc_dfm_review import ReviewError
 
+    llm = _keys(keys.llm, request.headers)
     try:
-        report, usage = _metered("review", body, [], lambda raw: _analyze(body, review=True, usage=raw,
-                                                                          llm=_keys(keys.llm, request.headers)))
+        report, usage = _metered("review", body, [], lambda raw: _analyze(body, review=True, usage=raw, llm=llm))
         return {"report": report, "usage": usage}
     except ReviewError as e:
         raise HTTPException(502, f"Validator review failed: {e}") from e
@@ -192,23 +183,25 @@ def fix_costs(body: dict = Body(...)):
 @app.post("/api/fix")
 def fix(request: Request, body: dict = Body(...)):
     """The designer agent's change for one issue card: {code, proposal, usage}."""
+    llm = _keys(keys.llm, request.headers)
     iss = next((i for i in _analyze(body)["issues"] if i["id"] == body.get("issue_id")), None)
     if not iss:
         raise HTTPException(404, "Issue not found")
     if not iss["rule_issue_ids"]:
         raise HTTPException(400, "The agent fixes manufacturability rules; this whole-part problem needs a change by hand.")
-    return _propose(body, "fix", [iss["id"]], iss["rule_issue_ids"], _keys(keys.llm, request.headers))
+    return _propose(body, "fix", [iss["id"]], iss["rule_issue_ids"], llm)
 
 
 @app.post("/api/fix_all")
 def fix_all(request: Request, body: dict = Body(...)):
     """The designer agent's change for every open issue the shop hasn't accepted: {code, applied, proposal, usage}.
     One proposal answers the whole brief (fixes interact); the UI re-analyzes the new code."""
+    llm = _keys(keys.llm, request.headers)
     todo = [i for i in _analyze(body)["issues"] if i.get("shop_verdict") != "handle" and i["rule_issue_ids"]]
     if not todo:
         return {"code": body.get("code", ""), "applied": [], "proposal": None, "usage": None}
     out = _propose(body, "fix_all", [i["id"] for i in todo], [x for i in todo for x in i["rule_issue_ids"]],
-                   _keys(keys.llm, request.headers))
+                   llm)
     edit = (out["proposal"].get("code_edit") or {}).get("issue_ids", [])
     done = set(edit) | {x for c in out["proposal"]["changes"] for x in c["issue_ids"]}
     return {**out, "applied": [i["check"] for i in todo if done & set(i["rule_issue_ids"])]}

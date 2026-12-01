@@ -20,7 +20,6 @@ export const api = {
   defaultShop: () => req('/api/shop/default'),
   shops: () => req('/api/shops'),
   shopDefaults: () => req('/api/shop/defaults'),
-  status: () => req('/api/status'),
   convertStart: (name, data) => req('/api/convert', { name, data }, keyHeaders('cadena')),
   convertPoll: (jobId) => req(`/api/convert/${encodeURIComponent(jobId)}`, undefined, keyHeaders('cadena')),
   build: (code, intents) => req('/api/build', { code, intents }),

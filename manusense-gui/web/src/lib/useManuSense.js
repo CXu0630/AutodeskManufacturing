@@ -110,9 +110,9 @@ export function useManuSense() {
 
   useEffect(() => {
     (async () => {
-      const [samples, taxonomy, defShop, shops, shopDefaults, status] = await Promise.all([
-        api.samples(), api.taxonomy(), api.defaultShop(), api.shops(), api.shopDefaults(), api.status()])
-      setBoot({ samples, taxonomy, shops, shopDefaults, status })
+      const [samples, taxonomy, defShop, shops, shopDefaults] = await Promise.all([
+        api.samples(), api.taxonomy(), api.defaultShop(), api.shops(), api.shopDefaults()])
+      setBoot({ samples, taxonomy, shops, shopDefaults })
       const saved = loadSaved()
       if (!saved?.code) { setShop(defShop); return loadSample('sensor_bracket', samples) }
       // Pick up where this browser left off (a reload used to lose everything).
@@ -300,12 +300,10 @@ export function useManuSense() {
 
   const saveShop = useCallback((s) => { setShop(s); setShopSaved(true) }, [])
 
-  // Paid services work with the server's own key or one the user added. provider: the user's pick, else the server's.
-  const st = boot?.status
-  const provider = keys.provider || st?.ai?.provider || 'openai'
-  const serverAi = st?.ai_by_provider?.[provider] || st?.ai
-  const aiReady = { ok: !!keys.llm || !!serverAi?.ok, provider, message: serverAi?.message }
-  const convertReady = { ok: !!keys.cadena || !!st?.convert?.ok, message: st?.convert?.message }
+  // Paid services run only on the user's own keys (the server has none), billed to them.
+  const aiReady = { ok: !!keys.llm, provider: keys.provider || 'openai',
+    message: 'AI fixes and reviews need your API key: add it under "API keys" in the top bar. Until then, fix the part by hand using each card.' }
+  const convertReady = { ok: !!keys.cadena }
 
   // A report made for an earlier build is never shown: its face ids and verdict belong to another part.
   const current = !!builtCode && reportCode === builtCode

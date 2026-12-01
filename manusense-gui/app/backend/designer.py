@@ -2,13 +2,11 @@
 
 GUI scripts are module-level (`part = ...`), so the designer has no parameters to change and proposes a code
 edit: the whole new script. The guard checks it and the candidate must build before it comes back.
-Provider: checks.PROVIDER (DFM_PROVIDER: openai by default, needs OPENAI_API_KEY; or claude, ANTHROPIC_API_KEY).
+Provider and key: the user's, from the UI (backend/keys.py): OpenAI or Claude.
 """
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -20,18 +18,6 @@ from dfm_designer.model import current_parameters
 from . import checks
 
 LOGS = Path(tempfile.gettempdir()) / "manusense_designer"   # log.jsonl and every image the model saw, per request
-
-
-def available(p: str = checks.PROVIDER) -> dict:
-    """{"ok", "provider", "message"}: whether the server has credentials for provider p (the UI can also send its
-    own key, backend/keys.py). Best effort: a Claude login made with `ant auth login` is assumed to work when the
-    `ant` CLI is installed."""
-    ok = bool(os.environ.get("OPENAI_API_KEY")) if p == "openai" else \
-        bool(os.environ.get("ANTHROPIC_API_KEY") or shutil.which("ant")) if p == "claude" else False
-    need = {"openai": "OPENAI_API_KEY", "claude": "ANTHROPIC_API_KEY or `ant auth login`"}.get(p, f"a known DFM_PROVIDER, not {p!r}")
-    return {"ok": ok, "provider": p,
-            "message": None if ok else f"AI fixes and reviews need an API key: add yours under \"API keys\" in the top "
-                                       f"bar, or set {need} on the server. Until then, fix the part by hand using each card."}
 
 
 class FixError(RuntimeError):
@@ -55,9 +41,9 @@ def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: 
     """{"code": new script, "proposal": designer_proposal/0 dict}. issue_ids limits the work to those issues.
 
     usage: optional dict that gets the proposer's provider, model, calls and token counts (backend/llm_usage.py),
-    also when it fails. llm: {"provider", "client"} from the UI's API keys (backend/keys.py); None = the server's.
+    also when it fails. llm: {"provider", "client"} from the UI's API keys (backend/keys.py).
     """
-    provider, client = (llm or {}).get("provider") or checks.PROVIDER, (llm or {}).get("client")
+    provider, client = llm["provider"], llm["client"]
     with tempfile.TemporaryDirectory() as tmp:
         try:
             run = checks.validate(code, shop, material, Path(tmp))

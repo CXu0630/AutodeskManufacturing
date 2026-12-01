@@ -9,7 +9,6 @@ from __future__ import annotations
 import ast
 import copy
 import hashlib
-import os
 import sys
 import tempfile
 from functools import lru_cache
@@ -27,8 +26,6 @@ from .shop import end_mills
 
 SHOPS = Path(__file__).resolve().parents[3] / "shops"   # shared shop profiles (docs/shop-profile.md)
 RULES = SHOPS.parent / "validator" / "rules" / "cnc_milling_rules.yaml"
-# LLM provider for both agents (validator review, designer): openai (OPENAI_API_KEY) or claude (ANTHROPIC_API_KEY).
-PROVIDER = os.environ.get("DFM_PROVIDER", "openai")
 SEVERITY = {"blocking": "high", "major": "medium", "minor": "medium"}   # the UI styles only high and medium
 TOO = {">=": "too small", ">": "too small", "<=": "too large", "<": "too large"}
 
@@ -232,8 +229,8 @@ def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = Fal
 
     {"request", "inventory", "report", "brief", "shop_note"}; raises ModelError if the part doesn't build,
     ShopError if the chosen shop can't check it.
-    review=True adds the validator's LLM review step (cnc_dfm_review, on PROVIDER; slow, paid).
-    llm: {"provider", "client"} from the UI's API keys (backend/keys.py); None = PROVIDER and the environment.
+    review=True adds the validator's LLM review step (cnc_dfm_review; slow, paid) on
+    llm: {"provider", "client"} from the user's API keys (backend/keys.py).
     usage: optional dict that gets the review's provider, model, calls and token counts (backend/llm_usage.py).
     """
     model = tmp / "part.py"
@@ -259,7 +256,7 @@ def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = Fal
         # needs `validator[review]` and the provider's key
         from cnc_dfm_review import review as llm_review
 
-        provider, client = (llm or {}).get("provider") or PROVIDER, (llm or {}).get("client")
+        provider, client = llm["provider"], llm["client"]
         if usage is not None:
             usage.update(provider=provider, model=review_model(provider))
         rev = llm_review(req, ctx, inv, results, provider=provider, client=client, usage=usage)
@@ -267,7 +264,7 @@ def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = Fal
     return {"request": req, "inventory": inv, "report": report, "brief": brief, "shop_note": note}
 
 
-def review_model(provider: str = PROVIDER) -> str | None:
+def review_model(provider: str) -> str | None:
     """The model the validator review runs on a provider (its loop's default; the GUI passes none)."""
     if provider == "claude":
         from cnc_dfm_review.claude_loop import MODEL

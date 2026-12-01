@@ -61,7 +61,7 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
 
     Checks come from the validator (backend/checks.py); cost from the cost model (backend/cost.py).
     material: the designer's material (the brief's).
-    review: also run the validator's LLM review on checks.PROVIDER (slow, paid; raises ReviewError).
+    review: also run the validator's LLM review on `llm` (slow, paid; raises ReviewError).
     usage: optional dict that gets the review's token counts (backend/llm_usage.py).
     llm: the review's provider and client from the UI's API keys (backend/keys.py), or None.
     quantity: the job size the price is quoted for. envelope_mm: the designer's max size.

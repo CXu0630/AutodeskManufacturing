@@ -12,7 +12,6 @@ Test parts: ../usability/test-parts (00_clean_plate, 01_sharp_corners, 02_thin_w
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import socket
 import subprocess
@@ -226,14 +225,10 @@ try:
         fix = page.get_by_role("button", name=re.compile("Ask the agent to fix"))
         check("two bodies: the agent can't be asked to fix it", fix.is_disabled())
 
-        # 11. Without an AI key the AI buttons are off and say why (with a key: on).
-        ai = json.loads(urllib.request.urlopen(url + "/api/status").read())["ai"]
+        # 11. Without the user's AI key the AI buttons are off and say why.
         allfix = page.get_by_role("button", name="Fix all with the designer agent")
-        if ai["ok"]:
-            check("AI key set: Fix all is enabled", allfix.is_enabled())
-        else:
-            check("no AI key: Fix all is disabled with the reason", allfix.is_disabled()
-                  and "need an API key" in panel(page, "What the shop will flag"))
+        check("no AI key: Fix all is disabled with the reason", allfix.is_disabled()
+              and "need your API key" in panel(page, "What the shop will flag"))
 
         # 12. Export: a Markdown report downloads.
         go_step1(page); paste(page, corners); click_check(page); to_check(page)
@@ -270,26 +265,25 @@ try:
         check("reload: the shop limit and the verdict are kept", "hole diameter too small" not in t.lower() and "shop confirms" in t.lower(), flat(t))
 
         # 15. API keys typed into the UI: a key enables the AI buttons; a wrong one fails in red, and the key stays
-        # out of saved work and exports. Skipped when the server has its own AI key.
-        if not ai["ok"]:
-            page.get_by_role("button", name=re.compile("^API keys")).click()
-            fake = "sk-test-" + "x" * 40
-            page.locator(".modal .field", has_text="API key").first.locator("input").fill(fake)
-            shot(page, "15_keys_dialog")
-            page.get_by_role("button", name="Save").click()
-            allfix = page.get_by_role("button", name="Fix all with the designer agent")
-            check("user key: Fix all is enabled", allfix.is_enabled())
-            allfix.click()
-            page.wait_for_selector(".status-line.err", timeout=120_000); shot(page, "15_bad_key")
-            err = page.locator(".status-line.err").inner_text()
-            check("user key: a rejected key fails in red, without the key", "rejected" in err and fake not in err, flat(err))
-            stored = page.evaluate("() => JSON.stringify({...localStorage}) + JSON.stringify({...sessionStorage})")
-            check("user key: kept for this tab only, not with the saved work",
-                  fake not in page.evaluate("() => localStorage.getItem('manusense.v1') || ''")
-                  and fake not in page.evaluate("() => localStorage.getItem('manusense.keys') || ''") and fake in stored)
-            with page.expect_download() as dl:
-                page.get_by_role("button", name="data (JSON)").click()
-            check("user key: not in the JSON export", fake not in Path(dl.value.path()).read_text())
+        # out of saved work and exports.
+        page.get_by_role("button", name=re.compile("^API keys")).click()
+        fake = "sk-test-" + "x" * 40
+        page.locator(".modal .field", has_text="API key").first.locator("input").fill(fake)
+        shot(page, "15_keys_dialog")
+        page.get_by_role("button", name="Save").click()
+        allfix = page.get_by_role("button", name="Fix all with the designer agent")
+        check("user key: Fix all is enabled", allfix.is_enabled())
+        allfix.click()
+        page.wait_for_selector(".status-line.err", timeout=120_000); shot(page, "15_bad_key")
+        err = page.locator(".status-line.err").inner_text()
+        check("user key: a rejected key fails in red, without the key", "rejected" in err and fake not in err, flat(err))
+        stored = page.evaluate("() => JSON.stringify({...localStorage}) + JSON.stringify({...sessionStorage})")
+        check("user key: kept for this tab only, not with the saved work",
+              fake not in page.evaluate("() => localStorage.getItem('manusense.v1') || ''")
+              and fake not in page.evaluate("() => localStorage.getItem('manusense.keys') || ''") and fake in stored)
+        with page.expect_download() as dl:
+            page.get_by_role("button", name="data (JSON)").click()
+        check("user key: not in the JSON export", fake not in Path(dl.value.path()).read_text())
 
         browser.close()
 finally:

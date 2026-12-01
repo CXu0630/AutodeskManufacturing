@@ -1,21 +1,19 @@
-"""API keys typed into the UI ("API keys" in the top bar), per request.
+"""API keys typed into the UI ("API keys" in the top bar), per request. The only keys the GUI uses.
 
 The browser keeps them and sends them as headers on the paid calls only: X-LLM-Provider (openai or claude),
 X-LLM-Key, X-Cadena-Key. They're used to build that request's client and then dropped: never stored, logged or
-echoed back. Without a header, the server's environment applies (OPENAI_API_KEY, ANTHROPIC_API_KEY, CADENA_API_KEY).
+echoed back. The server's environment keys are never used, so every run is billed to the user who started it.
 """
 from __future__ import annotations
 
 import re
-
-from . import checks
 
 PROVIDERS = ("openai", "claude")
 _KEY = re.compile(r"[\x21-\x7e]{8,400}")   # printable ASCII, no spaces: anything else isn't a key
 
 
 class KeyError_(ValueError):
-    """A header that can't be a key; the message never contains it."""
+    """A missing key, or a header that can't be a key; the message never contains it."""
 
 
 def _clean(value: str | None) -> str | None:
@@ -28,13 +26,12 @@ def _clean(value: str | None) -> str | None:
 
 
 def llm(headers) -> dict:
-    """{"provider", "client"}: the UI's provider and a client on its key, or the server's provider and None (the
-    loops then build their own client from the environment)."""
+    """{"provider", "client"}: the user's provider (OpenAI by default) and a client on their key."""
     p = (headers.get("x-llm-provider") or "").strip().lower()
-    provider = p if p in PROVIDERS else checks.PROVIDER
+    provider = p if p in PROVIDERS else "openai"
     key = _clean(headers.get("x-llm-key"))
     if not key:
-        return {"provider": provider, "client": None}
+        raise KeyError_('AI fixes and reviews need your API key: add it under "API keys" in the top bar.')
     if provider == "claude":
         import anthropic
         return {"provider": provider, "client": anthropic.Anthropic(api_key=key)}
@@ -42,5 +39,8 @@ def llm(headers) -> dict:
     return {"provider": provider, "client": openai.OpenAI(api_key=key)}
 
 
-def cadena(headers) -> str | None:
-    return _clean(headers.get("x-cadena-key"))
+def cadena(headers) -> str:
+    key = _clean(headers.get("x-cadena-key"))
+    if not key:
+        raise KeyError_('Converting CAD and mesh files needs your conversion key: add it under "API keys" in the top bar.')
+    return key

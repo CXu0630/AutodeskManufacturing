@@ -7,7 +7,7 @@ import csv
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import checks, llm_usage
+from backend import llm_usage
 from backend.llm_pricing import cost_usd
 from backend.samples import SAMPLES
 from backend.shop import new_shop
@@ -65,9 +65,10 @@ def test_csv_header_once_and_rows(tmp_path):
 def api(monkeypatch, tmp_path):
     import api as api_module
 
-    monkeypatch.setattr(checks, "PROVIDER", "openai")
     monkeypatch.setattr(llm_usage, "CSV", tmp_path / "llm_usage.csv")
-    return TestClient(api_module.app), tmp_path / "llm_usage.csv"
+    # The user's key, as the UI sends it (backend/keys.py); the scripted agents never use it.
+    client = TestClient(api_module.app, headers={"X-LLM-Provider": "openai", "X-LLM-Key": "sk-test-" + "x" * 40})
+    return client, tmp_path / "llm_usage.csv"
 
 
 def scripted_designer(monkeypatch, fail=False):

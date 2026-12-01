@@ -1,10 +1,9 @@
 """Upload a CAD or mesh file and get a CadQuery program: the team conversion service (cadena-cadquery-conversion,
-CADENA on Modal) through its client. Needs a key: the UI's (X-Cadena-Key) or CADENA_API_KEY. A job takes ~30 s warm, ~2 min cold; the UI polls.
+CADENA on Modal) through its client. Needs the user's key from the UI (backend/keys.py). A job takes ~30 s warm, ~2 min cold; the UI polls.
 """
 from __future__ import annotations
 
 import base64
-import os
 import re
 import sys
 import tempfile
@@ -20,15 +19,7 @@ class ConvertError(RuntimeError):
     """The file was rejected or the conversion failed; the message says why."""
 
 
-def available() -> dict:
-    """Whether the server has a key; the UI can also send its own (backend/keys.py)."""
-    ok = bool(os.environ.get(cc.KEY_ENV, "").strip())
-    return {"ok": ok, "formats": sorted(cc.SUFFIXES),
-            "message": None if ok else "Converting CAD and mesh files needs a conversion key: add yours under "
-                                       "\"API keys\" in the top bar. CadQuery .py files open without it."}
-
-
-def start(name: str, data_b64: str, api_key: str | None = None) -> str:
+def start(name: str, data_b64: str, api_key: str) -> str:
     """Submit the file; returns the job id."""
     suffix = Path(name).suffix.lower()
     if suffix not in cc.SUFFIXES:
@@ -45,7 +36,7 @@ def start(name: str, data_b64: str, api_key: str | None = None) -> str:
             raise ConvertError(str(e)) from e
 
 
-def poll(job_id: str, api_key: str | None = None) -> dict:
+def poll(job_id: str, api_key: str) -> dict:
     """The job's status; with the program (`code`) and the deviation report once done."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", job_id):   # it goes into the service URL with our key
         raise ConvertError("bad job id")
