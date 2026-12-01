@@ -109,3 +109,15 @@ def step_price(process: str, n_features: int, clamps: int, feature_cut_min: floa
     machine = p["machine_rate_per_h"] / 60 * cut
     return {"cut_min": round(cut, 3), "time_min": round(time, 3), "cost": round(personnel + machine, 2),
             "breakdown": {"personnel": round(personnel, 2), "machine": round(machine, 2)}}
+
+
+# What a FabriCAD-convention price leaves out; reported with every result so it isn't read as a quote.
+EXCLUDES = ["programming", "stock material", "deburring and finishing", "special tooling",
+            "quantity (price is per piece; setup is not spread over a batch)"]
+
+
+def minimum_step(shop: dict) -> dict:
+    """The floor when no feature is recognised: one milling setup and clamp, no cutting
+    (facing the stock is the least any machined part needs)."""
+    return {"process": "milling", "features": 0, "clamps": 1, "directions": ["+z"], "minimum": True,
+            **step_price("milling", 0, 1, 0.0, shop)}

@@ -66,6 +66,8 @@ Or on the command line, as JSON: `python cost-model/predict.py part.py --materia
 | `suggested_fix.cost_impact_usd` | difference of `total_cost_usd` | Run `predict()` on the fixed code and subtract, instead of a hand-set penalty |
 | Cost breakdown (new) | `steps[]` | Per process: `features`, `clamps`, `directions`, `time_min`, `cost_usd`, `breakdown_usd` (personnel / machine) |
 | Notes (new) | `assumptions[]` | Show them, e.g. "stock = bounding box", "no threaded holes" |
+| Not priced (new) | `not_priced[]` | Show next to the price when non-empty (undercut, turned part, floor price): the price is incomplete |
+| Excludes (new) | `excludes[]` | Show under the price ("excludes programming, stock material, …"), so it isn't read as a shop quote |
 | Face highlight (new) | `features[].face_ids` (learned models) | Faces of each predicted feature. The rule model gives `centroid` instead |
 
 ## 3. Shop profile: one shared file

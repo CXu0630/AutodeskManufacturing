@@ -48,7 +48,7 @@ Zenodo's preview refuses the MachinePlan zip (too many files). To look inside wi
 | `modal_app.py` | Modal: upload, graph building (CPU), training (GPU), and the hosted prediction API (`cost-api`) |
 | `cost_client.py` | Standalone client for the hosted API: STEP or CadQuery script → the same JSON. Standard library only (CadQuery scripts are exported locally, so those need `cadquery`) |
 
-Run with the repo venv (CadQuery 2.5.2) from `cost-model/`. An estimate takes 0.4–1.5 s per part on a laptop CPU; `validate.py` covers the whole preview in about 15 s.
+Run with the repo venv (CadQuery 2.5.2) from `cost-model/`. An estimate takes 0.4–2 s per part on a laptop CPU; `validate.py` covers the whole preview in about 50 s (the undercut check is most of it).
 
 ## Usage
 
@@ -69,10 +69,12 @@ python predict.py examples/bracket.py --material steel --threads 10,10 [--model 
 
 | Field | Contents |
 | --- | --- |
-| `steps[]` | One entry per process (`milling`, `drilling`): `features`, `clamps`, `directions` (one clamp per direction), `cut_min`, `time_min`, `cost` and `breakdown` (personnel/machine) in the profile's currency |
+| `steps[]` | One entry per process (`milling`, `drilling`): `features`, `clamps`, `directions` (one clamp per direction), `cut_min`, `time_min`, `cost` and `breakdown` (personnel/machine) in the profile's currency. `minimum: true` marks the floor step |
 | `features[]` | One entry per feature: `kind` (`hole`/`milling`), `volume_mm3`, `primary` approach direction, all `directions`, `width_mm`, `depth_mm`, `tool_mm`, `cut_min`, `centroid` |
 | Totals | `total_time_min`, `currency`, `total_cost`, `removed_mm3`, `stock_mm` |
 | `assumptions[]` | Defaults that were applied, e.g. stock = bounding box, no threads |
+| `not_priced[]` | Work this part needs that the price leaves out: undercuts, a turned part priced as milling, or "no machined feature recognised" when the price is the floor. Empty when none |
+| `excludes[]` | What the FabriCAD convention never prices: programming, stock material, deburring, special tooling, quantity. Same on every result; show it next to the price |
 | USD | `cost_usd` and `breakdown_usd` per step, `total_cost_usd`, and the `usd_rate` used: the profile's (set by hand) or `--usd-rate` |
 | `model` | Which model ran: `kind` (`rule`/`untrained`/`checkpoint`), checkpoint path and size, `counts` |
 
@@ -111,6 +113,8 @@ Rates, times, tools and removal rates come from a YAML shop profile (`--shop`; d
 4. For each feature, the openings (faces not touching the part) give the approach directions. The primary direction is the largest opening. Clamps per process = distinct primary directions.
 5. **Tool size:** the largest standard tool no bigger than the feature width. That is the bore for holes, and the narrowest extent across the approach direction for milling, capped at 40 mm. Cutting time = volume / removal rate for that tool and material.
 6. Price each step with the formulas below.
+7. **Not priced:** a region is an undercut when more than 2% of its volume (and over 1 mm³) is out of reach of every opening face swept straight into it along its normal (closed T-slots, dovetails, grooves inside a bore). A part looks turned when convex cylinders and cones on one axis make up more than half its surface area and the largest spans the bounding box across that axis. Both are listed in `not_priced` and priced as straight-in milling. A through dovetail is not flagged: it is reachable from its open ends.
+8. **Floor:** with no feature recognised (a plain block, a part drawn in metres), the price is one milling setup and clamp with no cutting, €4.92 with the FabriCAD profile, never 0.
 
 It finds holes and pockets with its own rules, separately from the validator's recognisers, so the same recognition runs twice per part and the two can disagree ([`conflicts.md`](conflicts.md) C-13).
 
@@ -233,6 +237,8 @@ The primary direction of a feature is the opening with the largest area (for a t
 - **Don't use `Shape.BoundingBox()`.** CadQuery's box uses the shape's triangulation once it has one, and estimating tessellates the part. A second `predict()` on the same shape got a stock 0.018 mm taller, a 72 mm³ slab from −Z, and an extra milling feature and clamp (+$2). Use `approach.bbox()`, which is exact.
 - **MPS has no `scatter_reduce` amax.** Per-part max pooling loops over the graphs in a batch instead.
 - **Keep CadQuery out of the training image.** `model.py`, `train.py`, `pricing.py` and `vocab.py` import only torch and numpy. The feature vocabulary lives in `vocab.py`, not `dataset.py`.
+- **The undercut check's booleans can fail** (OCC returns a null shape on some welded FabriCAD regions) and once crashed `validate.py`. `_hidden_mm3` returns None then and nothing is flagged; never let it break a price.
+- **Welded-sample results depend on run order.** Sample 81 gave 5 milling and 11 drilling features after the rest of the preview in one process, but 4 and 5 when run alone (shapes are cached and tessellated across segments). Compare unwelded numbers only, or run a sample alone.
 - **Welded segments can give empty removed volumes,** and `distance()` on an empty shape raises. `dataset.py` skips them; those segments are flagged `welded`.
 - **Poisson NLL with `log_input=True` drops the constant term,** so the count loss (and the total) goes negative. That's expected.
 

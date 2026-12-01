@@ -13,6 +13,8 @@ Prices are in the shop profile's currency (`cost`, `total_cost`) with USD alongs
 profile's `costing.usd_rate` (USD per unit, set by hand) unless --usd-rate is given.
 Learned models predict features and clamps; cutting time per process comes from the
 rule estimator's geometry (volume / removal rate), as in training evaluation.
+`not_priced` lists work the price leaves out (undercuts, turned parts, the floor when nothing is
+recognised); `excludes` what the FabriCAD convention never prices (programming, material, ...).
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ import cadquery as cq
 
 from approach import bbox
 from estimate import estimate
-from pricing import DEFAULT_SHOP, load_shop, model_material, resolve_material, step_price
+from pricing import DEFAULT_SHOP, load_shop, minimum_step, model_material, resolve_material, step_price
 
 PROCS = ("milling", "drilling")
 
@@ -113,6 +115,10 @@ def predict(part: cq.Shape, material: str, model: str = "rule", stock: cq.Shape 
                           "directions": [] if counts == "head" else
                               sorted({f["direction"] for f in dec["features"] if f["process"] == p}),
                           **r})
+    not_priced = [x for x in est.not_priced if not x.startswith("no machined feature")]
+    if not steps:
+        steps.append(minimum_step(shop))
+        not_priced.append("no machined feature predicted: price is the minimum, one setup and clamp")
     assumptions = [a for a in est.assumptions if "no opening" not in a]
     assumptions.append("cutting time per process from the rule estimator's geometry")
     if info["kind"] == "untrained":
@@ -130,6 +136,8 @@ def predict(part: cq.Shape, material: str, model: str = "rule", stock: cq.Shape 
         "rule_baseline": {"steps": {s.process: {"features": s.features, "clamps": s.clamps, "cost": s.cost}
                                     for s in est.steps}, "total_cost": est.total_cost},
         "assumptions": assumptions,
+        "not_priced": not_priced,
+        "excludes": est.excludes,
     }
 
 
