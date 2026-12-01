@@ -35,7 +35,7 @@ cd manusense-gui/app && uvicorn api:app --reload --port 8000     # tab 1: API
 cd manusense-gui/web && npm run dev                              # tab 2: open http://localhost:5173
 ```
 
-Without a key the matching buttons are disabled and say why (`/api/status`); everything else works.
+Server keys are optional: each user can add their own under **API keys** in the top bar (AI provider and key, conversion key). The browser keeps them for the tab, or on the computer if "Remember" is ticked, and sends them only on the paid calls as headers (`X-LLM-Provider`, `X-LLM-Key`, `X-Cadena-Key`). The server builds that request's client from them and keeps nothing (`backend/keys.py`). They're never in the saved work or an export. A user's key takes precedence over the server's. Without either, the matching buttons are disabled and say why (`/api/status`); everything else works.
 
 **After UI changes**, click through the app in headless Chrome (stale results, failed builds, pasted parts, file open, quote, whole-part checks, machinist limits and verdicts, export, reload; needs `pip install playwright`, Google Chrome, a built `web/dist` and `../usability/test-parts`): `python click_through.py` starts its own API and exits 1 on a FAIL. `--shots <dir>` saves screenshots.
 
@@ -67,7 +67,7 @@ Options marked *checked* are enforced: a fix that would change a locked face or 
 | --- | --- |
 | `GET /api/samples`, `/api/taxonomy`, `/api/shop/default`, `/api/shops` | Reference data. `/api/shops`: each `../shops/*.yaml` profile with its machines, plus the auto-select choices |
 | `GET /api/shop/defaults` | What an empty Machinist field means: the ruleset's limits, the cost profile's rates and stock prices (USD), the materials |
-| `GET /api/status` | `{ai: {ok, provider, message}, convert: {ok, formats, message}}`: whether the paid services have credentials here |
+| `GET /api/status` | `{ai, ai_by_provider, convert}`, each `{ok, message}`: whether the server has its own key for the paid services |
 | `POST /api/convert {name, data: base64}` → `GET /api/convert/{job_id}` | Upload a CAD or mesh file to the conversion service; poll until `status` is `done` (with `code` and the deviation `report`) or `failed`. ~30 s warm, ~2 min cold |
 | `POST /api/build {code, intents}` | Run CadQuery; return faces, edges and points for picking, plus re-matched intent targets |
 | `POST /api/analyze {code, base_code, shop, intents, verdicts, material, quantity, envelope}` | Issue report (+ rev A report) with the part's shop quote at `quantity`. `verdicts` are keyed by each card's `key` (rule id, title, measured value), so cards of one rule are answered apart |
@@ -113,6 +113,7 @@ Each generation (`/api/fix`, `/api/fix_all`, `/api/review`) returns a `usage` bl
 `app/app.py` still runs (`python app.py`) and uses the same backend, but it has no design-intent screen. Keep it until the team is happy with the React app, then delete `app/app.py` and `app/ui/`.
 
 ## Pitfalls
+- **Keys in headers go over plain HTTP.** Fine on 127.0.0.1; if the app is ever served to other machines, put it behind HTTPS first, or the keys cross the network readable.
 
 - **CadQuery 2.5.2 segfaults on import if the `vtk` package is also installed.** The macOS `cadquery-ocp` 7.7.2 wheel ships its own VTK in `vtkmodules/`; a separate `vtk` (e.g. 9.6.2, left over from a CadQuery 2.8 venv) overwrites it. Fix: `pip uninstall vtk cadquery-ocp-proxy && pip install --force-reinstall --no-deps cadquery-ocp==7.7.2`.
 - **A converted file is not the original.** CADENA reconstructs the shape; small holes are the usual loss. Over ~1 mm deviation the notice says so; the checks and price are for the reconstruction.

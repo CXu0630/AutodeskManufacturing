@@ -12,12 +12,12 @@ import hashlib
 import os
 from functools import lru_cache
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import checks, convert, cost, designer, llm_usage, stub, topology
+from backend import checks, convert, cost, designer, keys, llm_usage, stub, topology
 from backend.intent import taxonomy
 from backend.samples import SAMPLES
 from backend.shop import new_shop
@@ -25,6 +25,14 @@ from backend.shop import new_shop
 app = FastAPI(title="Manu-Sense API", version="0.2")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
+
+
+def _keys(fn, headers):
+    """keys.llm or keys.cadena on a request's headers; 400 (without the key) when a header can't be a key."""
+    try:
+        return fn(headers)
+    except keys.KeyError_ as e:
+        raise HTTPException(400, str(e)) from None
 
 
 @lru_cache(maxsize=64)
@@ -38,11 +46,12 @@ def _mesh(code: str):
     return topology.mesh_payload(part) if part.status == "ok" else None
 
 
-def _analyze(body: dict, code: str | None = None, review: bool = False, usage: dict | None = None) -> dict:
+def _analyze(body: dict, code: str | None = None, review: bool = False, usage: dict | None = None,
+             llm: dict | None = None) -> dict:
     code = code if code is not None else body.get("code", "")
     return stub.analyze(code, _part(code), body.get("shop") or new_shop(), None,
                         body.get("verdicts") or {}, body.get("intents") or [], body.get("material"), review, usage,
-                        int(body.get("quantity") or 1), body.get("envelope"))
+                        int(body.get("quantity") or 1), body.get("envelope"), llm)
 
 
 def _metered(endpoint: str, body: dict, card_ids: list[str], run):
@@ -66,14 +75,15 @@ def _metered(endpoint: str, body: dict, card_ids: list[str], run):
     return out, record("ok")
 
 
-def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str] | None = None) -> dict:
+def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str] | None = None,
+             llm: dict | None = None) -> dict:
     """The designer agent's change (slow, paid: an LLM session) plus its usage block. 502 with the reason when
     there is none."""
     shop = body.get("shop") or new_shop()
     try:
         out, usage = _metered(endpoint, body, card_ids, lambda raw: designer.propose(
             body["code"], shop, body.get("material") or stub.DEFAULT_MATERIAL,
-            designer.notes(body.get("intents"), body.get("brief")), issue_ids, usage=raw))
+            designer.notes(body.get("intents"), body.get("brief")), issue_ids, usage=raw, llm=llm))
     except designer.FixError as e:
         raise HTTPException(502, str(e)) from e
     return {**out, "usage": usage}
@@ -109,25 +119,29 @@ def shop_defaults():
 
 @app.get("/api/status")
 def status():
-    """Which paid services this server can use, so the UI can disable what would fail."""
-    return {"ai": designer.available(), "convert": convert.available()}
+    """Which paid services the server has its own keys for (per provider), so the UI can disable what would fail
+    unless the user has added a key."""
+    return {"ai": designer.available(), "ai_by_provider": {p: designer.available(p) for p in keys.PROVIDERS},
+            "convert": convert.available()}
 
 
 # ------------------------------------------------------------------ file upload
 @app.post("/api/convert")
-def convert_start(body: dict = Body(...)):
+def convert_start(request: Request, body: dict = Body(...)):
     """Start converting an uploaded CAD or mesh file ({name, data: base64}) to CadQuery: {job_id}."""
+    key = _keys(keys.cadena, request.headers)
     try:
-        return {"job_id": convert.start(body.get("name") or "", body.get("data") or "")}
+        return {"job_id": convert.start(body.get("name") or "", body.get("data") or "", key)}
     except convert.ConvertError as e:
         raise HTTPException(400, str(e)) from e
 
 
 @app.get("/api/convert/{job_id}")
-def convert_status(job_id: str):
+def convert_status(job_id: str, request: Request):
     """{status: queued|running|done|failed, stage, error, code, report}."""
+    key = _keys(keys.cadena, request.headers)
     try:
-        return convert.poll(job_id)
+        return convert.poll(job_id, key)
     except convert.ConvertError as e:
         raise HTTPException(502, str(e)) from e
 
@@ -155,13 +169,14 @@ def analyze(body: dict = Body(...)):
 
 
 @app.post("/api/review")
-def review(body: dict = Body(...)):
+def review(request: Request, body: dict = Body(...)):
     """Analyze plus the validator's LLM review (DFM_PROVIDER: openai or claude): {report, usage}. Slow, paid;
     on demand."""
     from cnc_dfm_review import ReviewError
 
     try:
-        report, usage = _metered("review", body, [], lambda raw: _analyze(body, review=True, usage=raw))
+        report, usage = _metered("review", body, [], lambda raw: _analyze(body, review=True, usage=raw,
+                                                                          llm=_keys(keys.llm, request.headers)))
         return {"report": report, "usage": usage}
     except ReviewError as e:
         raise HTTPException(502, f"Validator review failed: {e}") from e
@@ -175,24 +190,25 @@ def fix_costs(body: dict = Body(...)):
 
 
 @app.post("/api/fix")
-def fix(body: dict = Body(...)):
+def fix(request: Request, body: dict = Body(...)):
     """The designer agent's change for one issue card: {code, proposal, usage}."""
     iss = next((i for i in _analyze(body)["issues"] if i["id"] == body.get("issue_id")), None)
     if not iss:
         raise HTTPException(404, "Issue not found")
     if not iss["rule_issue_ids"]:
         raise HTTPException(400, "The agent fixes manufacturability rules; this whole-part problem needs a change by hand.")
-    return _propose(body, "fix", [iss["id"]], iss["rule_issue_ids"])
+    return _propose(body, "fix", [iss["id"]], iss["rule_issue_ids"], _keys(keys.llm, request.headers))
 
 
 @app.post("/api/fix_all")
-def fix_all(body: dict = Body(...)):
+def fix_all(request: Request, body: dict = Body(...)):
     """The designer agent's change for every open issue the shop hasn't accepted: {code, applied, proposal, usage}.
     One proposal answers the whole brief (fixes interact); the UI re-analyzes the new code."""
     todo = [i for i in _analyze(body)["issues"] if i.get("shop_verdict") != "handle" and i["rule_issue_ids"]]
     if not todo:
         return {"code": body.get("code", ""), "applied": [], "proposal": None, "usage": None}
-    out = _propose(body, "fix_all", [i["id"] for i in todo], [x for i in todo for x in i["rule_issue_ids"]])
+    out = _propose(body, "fix_all", [i["id"] for i in todo], [x for i in todo for x in i["rule_issue_ids"]],
+                   _keys(keys.llm, request.headers))
     edit = (out["proposal"].get("code_edit") or {}).get("issue_ids", [])
     done = set(edit) | {x for c in out["proposal"]["changes"] for x in c["issue_ids"]}
     return {**out, "applied": [i["check"] for i in todo if done & set(i["rule_issue_ids"])]}

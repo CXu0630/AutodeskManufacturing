@@ -56,13 +56,14 @@ def load_part(code: str) -> geo.Part:
 def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = None,
             verdicts: dict | None = None, intents: list[dict] | None = None, material: str | None = None,
             review: bool = False, usage: dict | None = None, quantity: int = 1,
-            envelope_mm: list | None = None) -> dict:
+            envelope_mm: list | None = None, llm: dict | None = None) -> dict:
     """Return the issue report (see the handoff doc for the JSON contract).
 
     Checks come from the validator (backend/checks.py); cost from the cost model (backend/cost.py).
     material: the designer's material (the brief's).
     review: also run the validator's LLM review on checks.PROVIDER (slow, paid; raises ReviewError).
     usage: optional dict that gets the review's token counts (backend/llm_usage.py).
+    llm: the review's provider and client from the UI's API keys (backend/keys.py), or None.
     quantity: the job size the price is quoted for. envelope_mm: the designer's max size.
     verdicts: the machinist's call per card key (rule id + title), so two cards of one rule are answered apart.
     """
@@ -73,7 +74,7 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
         return {**base, "message": part.message, "summary": None, "issues": []}
 
     notices = []
-    res = checks.check(code, shop, material, lambda name: param_line(code, name), review, usage, quantity)
+    res = checks.check(code, shop, material, lambda name: param_line(code, name), review, usage, quantity, llm)
     if "error" in res:
         notices.append(f"Validator could not check the part: {res['error']}")
     issues = sanity.check(part, envelope_mm, checks.machine_travel(shop)) + res.get("issues", [])

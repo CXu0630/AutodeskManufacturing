@@ -57,3 +57,15 @@ def test_quote_follows_quantity_and_shop_rates():
     assert dear["est_cost_usd"] > one["est_cost_usd"]
     for m in ("Stainless 304", "Delrin (POM)"):
         assert analyze(code, material=m)["summary"]["est_cost_usd"]
+
+
+def test_user_keys_are_used_and_never_echoed():
+    code = (PARTS / "01_sharp_corners.py").read_text()
+    body = {"code": code, "shop": client.get("/api/shop/default").json()}
+    bad = client.post("/api/fix_all", json=body, headers={"X-LLM-Key": "not a key\n"})
+    assert bad.status_code == 400 and "not a key" not in bad.text
+    fake = "sk-test-" + "x" * 40   # a well-formed key OpenAI rejects: one cheap 401, no generation
+    r = client.post("/api/fix_all", json=body, headers={"X-LLM-Provider": "openai", "X-LLM-Key": fake})
+    assert r.status_code == 502 and "rejected" in r.json()["detail"] and fake not in r.text
+    r = client.post("/api/convert", json={"name": "a.stl", "data": "c29saWQ="}, headers={"X-Cadena-Key": "cdn_" + "x" * 40})
+    assert r.status_code == 400 and "cdn_xxxx" not in r.text

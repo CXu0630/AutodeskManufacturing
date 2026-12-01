@@ -2,6 +2,7 @@
 // The backend is stateless: every call sends code, shop, intents and verdicts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from './api'
+import { loadKeys, saveKeys } from './keys'
 
 const SAVE_KEY = 'manusense.v1'   // this browser's work: code, labels, brief, verdicts, notes, shop, AI log
 const CAD = /\.(step|stp|iges|igs|stl|obj|ply|off|glb|3mf)$/i
@@ -63,6 +64,7 @@ export function useManuSense() {
   const [converting, setConverting] = useState(null)  // {name, stage} while a CAD file converts
   const [fileNote, setFileNote] = useState('')        // how the last opened file was read (conversion deviation)
   const pendingName = useRef('')
+  const [keys, setKeysState] = useState(loadKeys)     // the user's API keys (lib/keys.js); never saved with the work
   const intentsRef = useRef(intents)
   intentsRef.current = intents
   const newPartRef = useRef(false)                    // the editor's whole text was replaced by a paste
@@ -298,13 +300,20 @@ export function useManuSense() {
 
   const saveShop = useCallback((s) => { setShop(s); setShopSaved(true) }, [])
 
+  // Paid services work with the server's own key or one the user added. provider: the user's pick, else the server's.
+  const st = boot?.status
+  const provider = keys.provider || st?.ai?.provider || 'openai'
+  const serverAi = st?.ai_by_provider?.[provider] || st?.ai
+  const aiReady = { ok: !!keys.llm || !!serverAi?.ok, provider, message: serverAi?.message }
+  const convertReady = { ok: !!keys.cadena || !!st?.convert?.ok, message: st?.convert?.message }
+
   // A report made for an earlier build is never shown: its face ids and verdict belong to another part.
   const current = !!builtCode && reportCode === builtCode
 
   return {
     boot, shop, shopSaved, saveShop, sampleKey, sampleLabel, loadSample,
     code, setCode, originalCode, builtCode, build, building, buildError, mesh, baseMesh, checkPart,
-    openFile, converting, fileNote, aiLog, undoAi,
+    openFile, converting, fileNote, aiLog, undoAi, keys, setKeys: (k) => setKeysState(saveKeys(k)), aiReady, convertReady,
     markNewPart: () => { newPartRef.current = true },
     intents, addIntent, updateIntent, removeIntent, brief, setBrief,
     report: current ? report : null, baseReport: current ? baseReport : null, analyzeError,

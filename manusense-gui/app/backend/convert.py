@@ -1,5 +1,5 @@
 """Upload a CAD or mesh file and get a CadQuery program: the team conversion service (cadena-cadquery-conversion,
-CADENA on Modal) through its client. Needs CADENA_API_KEY. A job takes ~30 s warm, ~2 min cold; the UI polls.
+CADENA on Modal) through its client. Needs a key: the UI's (X-Cadena-Key) or CADENA_API_KEY. A job takes ~30 s warm, ~2 min cold; the UI polls.
 """
 from __future__ import annotations
 
@@ -21,13 +21,14 @@ class ConvertError(RuntimeError):
 
 
 def available() -> dict:
+    """Whether the server has a key; the UI can also send its own (backend/keys.py)."""
     ok = bool(os.environ.get(cc.KEY_ENV, "").strip())
     return {"ok": ok, "formats": sorted(cc.SUFFIXES),
-            "message": None if ok else f"Converting CAD and mesh files needs {cc.KEY_ENV} on the server. "
-                                       "CadQuery .py files open without it."}
+            "message": None if ok else "Converting CAD and mesh files needs a conversion key: add yours under "
+                                       "\"API keys\" in the top bar. CadQuery .py files open without it."}
 
 
-def start(name: str, data_b64: str) -> str:
+def start(name: str, data_b64: str, api_key: str | None = None) -> str:
     """Submit the file; returns the job id."""
     suffix = Path(name).suffix.lower()
     if suffix not in cc.SUFFIXES:
@@ -39,17 +40,17 @@ def start(name: str, data_b64: str) -> str:
         path = Path(tmp) / f"upload{suffix}"   # not the user's file name: it goes to the service
         path.write_bytes(data)
         try:
-            return cc.submit(path)
+            return cc.submit(path, api_key)
         except cc.ConversionError as e:
             raise ConvertError(str(e)) from e
 
 
-def poll(job_id: str) -> dict:
+def poll(job_id: str, api_key: str | None = None) -> dict:
     """The job's status; with the program (`code`) and the deviation report once done."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", job_id):   # it goes into the service URL with our key
         raise ConvertError("bad job id")
     try:
-        job = cc.status(job_id)
+        job = cc.status(job_id, api_key)
     except cc.ConversionError as e:
         raise ConvertError(str(e)) from e
     out = {"status": job["status"], "stage": job.get("stage"), "error": job.get("error")}

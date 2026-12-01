@@ -34,7 +34,7 @@ export default function CodePanel({ s }) {
   const dirty = s.code !== s.builtCode
   const file = useRef(null)
   const [drag, setDrag] = useState(false)
-  const conv = s.boot?.status?.convert
+  const conv = s.boot && s.convertReady
   const open = (f) => { if (f && !s.converting) s.openFile(f) }
   return (
     <div className={`panel ${drag ? 'drop' : ''}`}
@@ -46,7 +46,7 @@ export default function CodePanel({ s }) {
         <div className="row" style={{ alignItems: 'center' }}>
           <button className="btn" disabled={!!s.converting || s.building} onClick={() => file.current?.click()}>Open file…</button>
           <input ref={file} type="file" accept={ACCEPT} hidden onChange={(e) => { open(e.target.files?.[0]); e.target.value = '' }} />
-          <span className="hint">CadQuery .py, or STEP / IGES / STL / OBJ{conv && !conv.ok ? ' (CAD conversion isn\'t set up here)' : ', converted to CadQuery'}</span>
+          <span className="hint">CadQuery .py, or STEP / IGES / STL / OBJ{conv && !conv.ok ? ' (add a conversion key under API keys to convert CAD files)' : ', converted to CadQuery'}</span>
         </div>
         {s.converting && <div className="status-line busy">Converting {s.converting.name} to CadQuery: {s.converting.stage}… (about 30 s, up to 2 min if the service is idle)</div>}
         {s.fileNote && <div className="notice" style={{ marginTop: 8 }}>{s.fileNote}</div>}

@@ -1,6 +1,6 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
 (usability/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
-verdicts, AI buttons without a key, export and reload (sections 8-14). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+verdicts, AI buttons without a key, export, reload and API keys typed into the UI (sections 8-15). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
@@ -233,7 +233,7 @@ try:
             check("AI key set: Fix all is enabled", allfix.is_enabled())
         else:
             check("no AI key: Fix all is disabled with the reason", allfix.is_disabled()
-                  and "aren't set up on this server" in panel(page, "What the shop will flag"))
+                  and "need an API key" in panel(page, "What the shop will flag"))
 
         # 12. Export: a Markdown report downloads.
         go_step1(page); paste(page, corners); click_check(page); to_check(page)
@@ -268,6 +268,28 @@ try:
               == (args.parts / "04_small_deep_hole.py").read_text())
         page.locator(".stepper button", has_text="Check & fix").click(); t = to_check(page)
         check("reload: the shop limit and the verdict are kept", "hole diameter too small" not in t.lower() and "shop confirms" in t.lower(), flat(t))
+
+        # 15. API keys typed into the UI: a key enables the AI buttons; a wrong one fails in red, and the key stays
+        # out of saved work and exports. Skipped when the server has its own AI key.
+        if not ai["ok"]:
+            page.get_by_role("button", name=re.compile("^API keys")).click()
+            fake = "sk-test-" + "x" * 40
+            page.locator(".modal .field", has_text="API key").first.locator("input").fill(fake)
+            shot(page, "15_keys_dialog")
+            page.get_by_role("button", name="Save").click()
+            allfix = page.get_by_role("button", name="Fix all with the designer agent")
+            check("user key: Fix all is enabled", allfix.is_enabled())
+            allfix.click()
+            page.wait_for_selector(".status-line.err", timeout=120_000); shot(page, "15_bad_key")
+            err = page.locator(".status-line.err").inner_text()
+            check("user key: a rejected key fails in red, without the key", "rejected" in err and fake not in err, flat(err))
+            stored = page.evaluate("() => JSON.stringify({...localStorage}) + JSON.stringify({...sessionStorage})")
+            check("user key: kept for this tab only, not with the saved work",
+                  fake not in page.evaluate("() => localStorage.getItem('manusense.v1') || ''")
+                  and fake not in page.evaluate("() => localStorage.getItem('manusense.keys') || ''") and fake in stored)
+            with page.expect_download() as dl:
+                page.get_by_role("button", name="data (JSON)").click()
+            check("user key: not in the JSON export", fake not in Path(dl.value.path()).read_text())
 
         browser.close()
 finally:

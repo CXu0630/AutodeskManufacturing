@@ -22,16 +22,16 @@ from . import checks
 LOGS = Path(tempfile.gettempdir()) / "manusense_designer"   # log.jsonl and every image the model saw, per request
 
 
-def available() -> dict:
-    """{"ok", "provider", "message"}: whether checks.PROVIDER has credentials here. Best effort: a Claude login made
-    with `ant auth login` is assumed to work when the `ant` CLI is installed."""
-    p = checks.PROVIDER
+def available(p: str = checks.PROVIDER) -> dict:
+    """{"ok", "provider", "message"}: whether the server has credentials for provider p (the UI can also send its
+    own key, backend/keys.py). Best effort: a Claude login made with `ant auth login` is assumed to work when the
+    `ant` CLI is installed."""
     ok = bool(os.environ.get("OPENAI_API_KEY")) if p == "openai" else \
         bool(os.environ.get("ANTHROPIC_API_KEY") or shutil.which("ant")) if p == "claude" else False
     need = {"openai": "OPENAI_API_KEY", "claude": "ANTHROPIC_API_KEY or `ant auth login`"}.get(p, f"a known DFM_PROVIDER, not {p!r}")
     return {"ok": ok, "provider": p,
-            "message": None if ok else f"AI fixes and reviews aren't set up on this server (it needs {need}). "
-                                       "Fix the part by hand using each card."}
+            "message": None if ok else f"AI fixes and reviews need an API key: add yours under \"API keys\" in the top "
+                                       f"bar, or set {need} on the server. Until then, fix the part by hand using each card."}
 
 
 class FixError(RuntimeError):
@@ -51,12 +51,13 @@ def notes(intents: list[dict], brief: dict | None) -> str:
 
 
 def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: list[str] | None = None,
-            usage: dict | None = None) -> dict:
+            usage: dict | None = None, llm: dict | None = None) -> dict:
     """{"code": new script, "proposal": designer_proposal/0 dict}. issue_ids limits the work to those issues.
 
     usage: optional dict that gets the proposer's provider, model, calls and token counts (backend/llm_usage.py),
-    also when it fails.
+    also when it fails. llm: {"provider", "client"} from the UI's API keys (backend/keys.py); None = the server's.
     """
+    provider, client = (llm or {}).get("provider") or checks.PROVIDER, (llm or {}).get("client")
     with tempfile.TemporaryDirectory() as tmp:
         try:
             run = checks.validate(code, shop, material, Path(tmp))
@@ -78,7 +79,7 @@ def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: 
         params = current_parameters(req, Path("."))
         agent = None
         try:
-            agent = proposer.PROPOSERS[checks.PROVIDER](brief=brief, notes=intent_notes, log_dir=LOGS / req["request_id"],
+            agent = proposer.PROPOSERS[provider](client=client, brief=brief, notes=intent_notes, log_dir=LOGS / req["request_id"],
                                                  model=None, effort="high", max_turns=40, runs_dir=runs)
             prop = agent.propose(req, work, params, code)
             guard.check(prop, work, params, code, req["model"]["entrypoint"])
@@ -86,7 +87,7 @@ def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: 
             raise FixError(str(err)) from err
         finally:
             if usage is not None and agent is not None:
-                usage.update(getattr(agent, "usage", {}), provider=checks.PROVIDER, model=getattr(agent, "model", None),
+                usage.update(getattr(agent, "usage", {}), provider=provider, model=getattr(agent, "model", None),
                              calls=getattr(agent, "calls", 0))
     if prop.empty:
         raise FixError("The designer proposed no change: " + "; ".join(prop.unresolved or ["no reason given"]))

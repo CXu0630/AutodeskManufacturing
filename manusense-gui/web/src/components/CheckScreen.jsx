@@ -62,8 +62,8 @@ export default function CheckScreen({ s, goIntent }) {
   const labeled = useMemo(() => labeledSets(s.intents), [s.intents])
   const tax = s.boot?.taxonomy
   const open = rep?.summary?.issue_count
-  const ai = s.boot?.status?.ai
-  const noAi = ai && !ai.ok
+  const ai = s.aiReady
+  const noAi = !!s.boot && !ai.ok
   const fixable = (i) => i.suggested_fix && !i.suggested_fix.blocked_by_intent
 
   const applyOne = async () => {
