@@ -30,8 +30,8 @@ const isClick = (e) => (e.delta ?? 0) < 5
 // Shift or Cmd/Ctrl adds to the selection (labels on several faces at once).
 const adds = (e) => !!(e.nativeEvent?.shiftKey || e.nativeEvent?.metaKey || e.nativeEvent?.ctrlKey || e.shiftKey || e.metaKey || e.ctrlKey)
 
-// ghost: draw this face translucent (the part's shell in Ghosted view), so flagged faces inside show.
-function Face({ face, color, pickable, onPick, setHover, ghost }) {
+// opacity < 1: Ghosted view, like Rhino's: every face shaded but translucent, edges drawn on top.
+function Face({ face, color, pickable, onPick, setHover, opacity = 1 }) {
   const geom = useMemo(() => {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(face.positions, 3))
@@ -49,15 +49,17 @@ function Face({ face, color, pickable, onPick, setHover, ghost }) {
     <mesh geometry={geom} {...handlers}>
       <meshStandardMaterial color={color} roughness={0.78} metalness={0.02} side={THREE.DoubleSide}
         polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1}
-        transparent={ghost} opacity={ghost ? 0.13 : 1} depthWrite={!ghost} />
+        transparent={opacity < 1} opacity={opacity} depthWrite={opacity === 1} />
     </mesh>
   )
 }
 
-function Edge({ edge, style, pickable, onPick, setHover }) {
+// onTop: drawn over the faces (Ghosted view), so edges behind other faces still show.
+function Edge({ edge, style, pickable, onPick, setHover, onTop }) {
   return (
     <group>
-      <Line points={edge.points} color={style.color} lineWidth={style.width} transparent opacity={style.opacity} />
+      <Line points={edge.points} color={style.color} lineWidth={style.width} transparent opacity={style.opacity}
+        depthTest={!onTop} renderOrder={onTop ? 10 : 0} />
       {pickable && (
         <Line points={edge.points} lineWidth={14} transparent opacity={0} depthWrite={false}
           onClick={(e) => { if (!isClick(e)) return; e.stopPropagation(); onPick({ type: 'edge', id: edge.id }, adds(e)) }}
@@ -77,9 +79,9 @@ function Edge({ edge, style, pickable, onPick, setHover }) {
  *  selected    {type, id} | null
  *  also        [{type, id}] more selected entities (shift-click)
  *  onPick      ({type,id}, additive) => void
- *  ghostable   show the Ghosted toggle (default; every viewer has it): the part turns translucent and every
- *              coloured face (flagged, labelled, selected) stays solid, so ones hidden inside the part (an
- *              undercut's groove, a deep slot's floor) can be seen
+ *  ghostable   show the Ghosted toggle (default; every viewer has it). Ghosted works like Rhino's display mode:
+ *              every face shaded at about half opacity (coloured ones a little stronger) and all edges drawn on
+ *              top, so hidden faces and edges (an undercut's groove, a deep slot's floor) can be read
  */
 export default function PartViewer({ mesh, mode = 'view', faceColors = {}, labeled, selected, also = [], onPick = () => {},
   frameKey, height = 440, children, loading, showLabels = true, ghostable = true }) {
@@ -105,7 +107,7 @@ export default function PartViewer({ mesh, mode = 'view', faceColors = {}, label
     if (isSel('edge', id)) return { color: C.select, width: 4, opacity: 1 }
     if (isHov('edge', id)) return { color: C.select, width: 3, opacity: 0.85 }
     if (showLabels && lab.edge.has(id)) return { color: C.edgeLabel, width: 2.6, opacity: 1 }
-    return { color: C.edge, width: 1, opacity: mode === 'edge' ? 0.8 : ghost ? 0.3 : 0.5 }
+    return { color: C.edge, width: 1, opacity: mode === 'edge' || ghost ? 0.8 : 0.5 }
   }
 
   return (
@@ -122,10 +124,10 @@ export default function PartViewer({ mesh, mode = 'view', faceColors = {}, label
           <Frame bounds={mesh.bounds} frameKey={frameKey} />
           {mesh.faces.map((f) => (
             <Face key={f.id} face={f} color={faceColor(f.id)} pickable={pickFaces} onPick={onPick} setHover={setHover}
-              ghost={ghost && [C.base, C.hover, '#BDC1C0'].includes(faceColor(f.id))} />
+              opacity={!ghost ? 1 : [C.base, C.hover, '#BDC1C0'].includes(faceColor(f.id)) ? 0.4 : 0.7} />
           ))}
           {mesh.edges.map((e) => (
-            <Edge key={e.id} edge={e} style={edgeStyle(e.id)} pickable={mode === 'edge'} onPick={onPick} setHover={setHover} />
+            <Edge key={e.id} edge={e} style={edgeStyle(e.id)} pickable={mode === 'edge'} onPick={onPick} setHover={setHover} onTop={ghost} />
           ))}
           {(mode === 'point' || (showLabels && lab.point.size > 0)) && mesh.vertices.map((v) => {
             const on = isSel('point', v.id), hv = isHov('point', v.id), tagged = lab.point.has(v.id)
@@ -146,7 +148,7 @@ export default function PartViewer({ mesh, mode = 'view', faceColors = {}, label
       {loading && <div className="loading">Building part…</div>}
       {ghostable && mesh && (
         <button className={`btn small ghost-btn ${ghost ? 'on' : ''}`} aria-pressed={ghost} onClick={() => setGhost(!ghost)}
-          title="Ghosted view: the part turns translucent so flagged or labelled faces inside it (hidden grooves, deep floors) show">
+          title="Ghosted view: faces shaded half-transparent with every edge drawn, so hidden features (grooves, deep floors) show">
           {ghost ? 'Ghosted: on' : 'Ghosted'}</button>
       )}
       {children}
