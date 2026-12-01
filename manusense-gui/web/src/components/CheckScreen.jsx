@@ -45,11 +45,18 @@ export function AiChange({ s }) {
   )
 }
 
-const BUSY = {
-  fix: 'The designer agent is working on a change (it inspects the part and re-checks candidates; a few minutes)…',
-  fixall: 'The designer agent is working on a change (it inspects the part and re-checks candidates; a few minutes)…',
+// A fix is the whole pipeline: the validator agent reviews this version (unless it already has), then the designer
+// agent works from that review (app/api.py _propose).
+const BUSY = (job, reviewed) => ({
+  fix: reviewed ? 'The designer agent is working from the validator agent\'s review (a few minutes)…'
+    : 'The validator agent reviews the part, then the designer agent fixes it (several minutes)…',
   review: 'The validator agent is reviewing the results (cross-checks and judgment calls; up to a few minutes)…',
-}
+}[job === 'fixall' ? 'fix' : job])
+
+// What the review step did, for the status line after a fix.
+const reviewNote = (r) => (!r?.review ? '' : r.review === 'ran' ? ' (Based on the validator agent\'s review, run first.)'
+  : r.review === 'reused' ? ' (Based on the validator agent\'s earlier review of this version.)'
+    : ` (The validator agent's review failed, so the designer worked from the automatic checks: ${r.review.replace(/^failed: /, '')})`)
 
 export default function CheckScreen({ s, goIntent }) {
   const [sel, setSel] = useState(null)
@@ -69,7 +76,7 @@ export default function CheckScreen({ s, goIntent }) {
   const [fixing, setFixing] = useState(null)   // the card whose own fix is running
   const applyOne = async (target) => {
     setMsg(null); setUsage(null); setFixing(target.id)
-    try { const r = await s.applyFix(target.id); setSel(null); setUsage(r.usage); setMsg({ text: `Applied to ${target.id}: ${proposalText(r.proposal)}` }) }
+    try { const r = await s.applyFix(target.id); setSel(null); setUsage(r.usage); setMsg({ text: `Applied to ${target.id}: ${proposalText(r.proposal)}${reviewNote(r)}` }) }
     catch (e) { setMsg({ text: `No change applied to ${target.id}: ${e.message}`, err: true }) }
     finally { setFixing(null) }
   }
@@ -80,8 +87,8 @@ export default function CheckScreen({ s, goIntent }) {
     setMsg(null); setUsage(null)
     try {
       const r = await s.applyAll(); setSel(null); setUsage(r.usage)
-      setMsg({ text: r.proposal ? `Addressed ${r.applied.length} flag${r.applied.length === 1 ? '' : 's'}: ${proposalText(r.proposal)}`
-        : 'Nothing left for the agent: every open flag is accepted by the shop or needs a change by hand.' })
+      setMsg({ text: (r.proposal ? `Addressed ${r.applied.length} flag${r.applied.length === 1 ? '' : 's'}: ${proposalText(r.proposal)}`
+        : 'Nothing left for the agent: every open flag is accepted by the shop, settled by the review, or needs a change by hand.') + reviewNote(r) })
     } catch (e) { setMsg({ text: `No change applied: ${e.message}`, err: true }) }
   }
   const review = async () => {
@@ -154,14 +161,14 @@ export default function CheckScreen({ s, goIntent }) {
               <div className="actions">
                 <button className="btn primary" disabled={noAi || !!s.busy || !issues.some(fixable)} onClick={applyAll}>Fix all with the designer agent</button>
                 <button className="btn" disabled={noAi || !!s.busy || rep?.reviewed} onClick={review}>
-                  {rep?.reviewed ? 'Reviewed by the validator agent' : 'Review with the validator agent'}
+                  {rep?.reviewed ? 'Reviewed by the validator agent' : 'Review only (no fix)'}
                 </button>
               </div>
             </>
           )}
           {/* Outside the card list's block: a fix that clears every card must not hide its own result. */}
           {noAi && issues.length > 0 && <div className="hint" style={{ marginTop: 8 }}>{ai.message}</div>}
-          {s.busy && BUSY[s.busy] && <div className="status-line busy">{BUSY[s.busy]}</div>}
+          {s.busy && BUSY(s.busy, rep?.reviewed) && <div className="status-line busy">{BUSY(s.busy, rep?.reviewed)}</div>}
           {msg && <div className={`status-line ${msg.err ? 'err' : ''}`}>{msg.text}</div>}
           <AiChange s={s} />
           {usage && <div className="usage-line" title={usageTitle(usage)}>{usageLine(usage)}</div>}

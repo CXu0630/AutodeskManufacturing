@@ -7,7 +7,7 @@ import csv
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import llm_usage
+from backend import checks, llm_usage
 from backend.llm_pricing import cost_usd
 from backend.samples import SAMPLES
 from backend.shop import new_shop
@@ -66,12 +66,32 @@ def api(monkeypatch, tmp_path):
     import api as api_module
 
     monkeypatch.setattr(llm_usage, "CSV", tmp_path / "llm_usage.csv")
+    monkeypatch.setattr(checks, "_REVIEWED", type(checks._REVIEWED)())   # no review carried over between tests
+    scripted_review(monkeypatch, calls=0)   # a fix reviews the part first; by default that review makes no API call
     # The user's key, as the UI sends it (backend/keys.py); the scripted agents never use it.
     client = TestClient(api_module.app, headers={"X-LLM-Provider": "openai", "X-LLM-Key": "sk-test-" + "x" * 40})
     return client, tmp_path / "llm_usage.csv"
 
 
-def scripted_designer(monkeypatch, fail=False):
+def scripted_review(monkeypatch, calls=2, fail=False, seen=None):
+    """The validator agent's review: `calls` API calls, no review document (the report stays as checked)."""
+    import cnc_dfm_review
+    from cnc_dfm_review import ReviewError
+    from cnc_dfm_review.agent import add_usage
+
+    def fake_review(req, ctx, inv, results, provider="openai", usage=None, **_):
+        if seen is not None:
+            seen.append(req["request_id"])
+        for _ in range(calls):
+            add_usage(usage, input_tokens=1000, output_tokens=200, cached_tokens=500, reasoning_tokens=100)
+        if fail:
+            raise ReviewError("no accepted review within 30 turns")
+        return None
+
+    monkeypatch.setattr(cnc_dfm_review, "review", fake_review)
+
+
+def scripted_designer(monkeypatch, fail=False, briefs=None):
     """A proposer that 'made' 3 API calls, then fixes the corners (or fails)."""
     from dfm_designer import proposer
     from dfm_designer.agent import ProposerError
@@ -83,6 +103,8 @@ def scripted_designer(monkeypatch, fail=False):
             self.usage = {"input_tokens": 9000, "cached_tokens": 6000, "output_tokens": 1500, "reasoning_tokens": 900}
 
         def propose(self, req, work, params, source):
+            if briefs is not None:
+                briefs.append([i["issue_id"] for i in work.issues])
             if fail:
                 raise ProposerError("model stopped without calling submit_proposal")
             ids = [i["issue_id"] for i in work.issues]
@@ -153,3 +175,37 @@ def test_review_returns_usage(api, monkeypatch):
                             "price_note": None}
     (row,) = csv.DictReader(path.open())
     assert row["endpoint"] == "review" and row["issue_ids"] == ""
+
+
+def test_fix_reviews_first_then_reuses_the_review(api, monkeypatch):
+    """The validator agent's review is piped to the designer: a fix on an unreviewed version runs it first (its
+    usage is added in); a second fix on the same version reuses it."""
+    client, _ = api
+    seen = []
+    scripted_review(monkeypatch, calls=2, seen=seen)
+    scripted_designer(monkeypatch)
+    first = client.post("/api/fix_all", json={**BODY, "brief": {}}).json()
+    assert first["review"] == "ran" and first["usage"]["calls"] == 2 + 3 and first["usage"]["model"] == "gpt-5"
+    assert client.post("/api/analyze", json=BODY).json()["report"]["reviewed"]   # the cards are now the reviewed ones
+    again = client.post("/api/fix_all", json={**BODY, "brief": {}}).json()
+    assert again["review"] == "reused" and again["usage"]["calls"] == 3 and len(seen) == 1
+
+
+def test_designer_gets_the_reviewed_brief(api, monkeypatch):
+    """Findings the review dismissed don't reach the designer: here the review's brief has only the first issue."""
+    client, _ = api
+    scripted_designer(monkeypatch, briefs=(briefs := []))
+    client.post("/api/review", json=BODY)
+    entry = next(iter(checks._REVIEWED.values()))
+    keep = entry["brief"]["issues"][0]["issue_id"]
+    entry["brief"] = {**entry["brief"], "issues": entry["brief"]["issues"][:1]}
+    client.post("/api/fix_all", json={**BODY, "brief": {}})
+    assert briefs == [[keep]]
+
+
+def test_failed_review_falls_back_to_the_checks(api, monkeypatch):
+    client, _ = api
+    scripted_review(monkeypatch, calls=1, fail=True)
+    scripted_designer(monkeypatch)
+    r = client.post("/api/fix_all", json={**BODY, "brief": {}}).json()
+    assert r["review"].startswith("failed") and "CORNER_R = 2.0" in r["code"]

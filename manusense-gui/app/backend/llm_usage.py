@@ -42,6 +42,20 @@ def block(raw: dict) -> dict | None:
             "cost_usd": cost, "price_note": note}
 
 
+def total(*blocks: dict | None) -> dict | None:
+    """Usage blocks of one action added up (a review, then a fix); cost None if any part is unpriced."""
+    bs = [b for b in blocks if b]
+    if len(bs) < 2:
+        return bs[0] if bs else None
+    out = dict(bs[-1])
+    for k in ("calls", "input_tokens", "cached_input_tokens", "output_tokens"):
+        out[k] = sum(b[k] or 0 for b in bs)
+    out["reasoning_tokens"] = None if any(b["reasoning_tokens"] is None for b in bs) else sum(b["reasoning_tokens"] for b in bs)
+    out["cost_usd"] = None if any(b["cost_usd"] is None for b in bs) else sum(b["cost_usd"] for b in bs)
+    out["model"] = " + ".join(dict.fromkeys(b["model"] or "?" for b in bs))
+    return out
+
+
 def log(endpoint: str, part: str, request_id: str, issue_ids: list[str], usage: dict, outcome: str,
         path: Path | None = None) -> None:
     """Append one row; writes the header when the file is new."""

@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import ast
 import copy
+import hashlib
+import json
 import math
 import re
-import hashlib
 import sys
 import tempfile
+from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
 
@@ -401,13 +403,30 @@ def _group(cards: list[dict]) -> list[dict]:
     return out
 
 
+# The validator agent's reviews, per version of the part (code, shop, material, quantity): later checks of that
+# version show the reviewed cards, and the designer agent works from the reviewed brief (backend/designer.py).
+_REVIEWED: "OrderedDict[str, dict]" = OrderedDict()
+
+
+def version(code: str, shop: dict, material: str, quantity: int | None) -> str:
+    return hashlib.sha1(json.dumps([code, shop, material, quantity], sort_keys=True, default=str).encode()).hexdigest()
+
+
+def reviewed(code: str, shop: dict, material: str, quantity: int | None) -> dict | None:
+    """{"res": check() result, "brief", "report"} of this version's review, or None if it hasn't been reviewed."""
+    return _REVIEWED.get(version(code, shop, material, quantity))
+
+
 def check(code: str, shop: dict, material: str, code_line, review: bool = False, usage: dict | None = None,
           quantity: int | None = None, llm: dict | None = None) -> dict:
     """{"issues": [...UI issues], "verdict", "user_items": [summaries], "person_items", "feature_counts"} or
-    {"error": message}.
+    {"error": message}. A reviewed version returns its review's result (review=True reviews it again).
 
     code_line(name) -> line number of a model parameter, for the UI's "Code line N".
     """
+    ver = version(code, shop, material, quantity)
+    if not review and ver in _REVIEWED:
+        return copy.deepcopy(_REVIEWED[ver]["res"])
     with tempfile.TemporaryDirectory() as tmp:
         try:
             run = validate(code, shop, material, Path(tmp), review, usage, quantity, llm)
@@ -443,7 +462,7 @@ def check(code: str, shop: dict, material: str, code_line, review: bool = False,
     for f in inv["features"]:
         if f["type"] in FEATURE_KINDS:
             counts[FEATURE_KINDS[f["type"]]] = counts.get(FEATURE_KINDS[f["type"]], 0) + 1
-    return {
+    res = {
         "issues": _group(list(cards.values()) + promoted),
         "verdict": report["verdict"],
         "user_items": [u["summary"] for u in report["user_items"]],
@@ -452,3 +471,8 @@ def check(code: str, shop: dict, material: str, code_line, review: bool = False,
         "reviewed": review,
         "shop_note": run["shop_note"],
     }
+    if review:
+        _REVIEWED[ver] = {"res": copy.deepcopy(res), "brief": run["brief"], "report": report}
+        while len(_REVIEWED) > 64:
+            _REVIEWED.popitem(last=False)
+    return res

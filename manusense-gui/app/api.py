@@ -84,17 +84,40 @@ def _metered(endpoint: str, body: dict, card_ids: list[str], run):
     return out, record("ok")
 
 
-def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str] | None, llm: dict) -> dict:
-    """The designer agent's change (slow, paid: an LLM session) plus its usage block. 502 with the reason when
-    there is none."""
-    shop = body.get("shop") or new_shop()
+def _version(body: dict) -> tuple:
+    """(code, shop, material, quantity) as analyze uses them: one version of the part, for checks.reviewed."""
+    return (body.get("code", ""), body.get("shop") or new_shop(), body.get("material") or stub.DEFAULT_MATERIAL,
+            int(body.get("quantity") or 1))
+
+
+def _reviewed_first(body: dict, llm: dict) -> tuple[str, dict | None]:
+    """The validator agent's review of this version, run now unless it has one: the designer works from it.
+    ("reused" | "ran" | "failed: why", usage). A failed review doesn't stop the fix: it falls back to the automatic
+    checks, and the status says so."""
+    from cnc_dfm_review import ReviewError
+
+    if checks.reviewed(*_version(body)):
+        return "reused", None
+    try:
+        _, usage = _metered("review", body, [], lambda raw: _analyze(body, review=True, usage=raw, llm=llm))
+        return "ran", usage
+    except ReviewError as e:
+        return f"failed: {_plain(e)}", None
+
+
+def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str] | None, llm: dict,
+             reviewed: tuple[str, dict | None] | None = None) -> dict:
+    """The designer agent's change (slow, paid: an LLM session) plus its usage block, on the validator agent's review
+    of this version (run first if needed). 502 with the reason when there is none."""
+    code, shop, material, _ = _version(body)
+    review, review_usage = reviewed or _reviewed_first(body, llm)
     try:
         out, usage = _metered(endpoint, body, card_ids, lambda raw: designer.propose(
-            body["code"], shop, body.get("material") or stub.DEFAULT_MATERIAL,
-            designer.notes(body.get("intents"), body.get("brief")), issue_ids, usage=raw, llm=llm))
+            code, shop, material, designer.notes(body.get("intents"), body.get("brief")), issue_ids, usage=raw,
+            llm=llm, review=checks.reviewed(*_version(body))))
     except designer.FixError as e:
-        raise HTTPException(502, _plain(e)) from e
-    return {**out, "usage": usage}
+        raise HTTPException(502, _plain(e) + (f" (Validator review: {review}.)" if review.startswith("failed") else "")) from e
+    return {**out, "usage": llm_usage.total(review_usage, usage), "review": review}
 
 
 # ------------------------------------------------------------------ reference data
@@ -191,7 +214,8 @@ def fix_costs(body: dict = Body(...)):
 
 @app.post("/api/fix")
 def fix(request: Request, body: dict = Body(...)):
-    """The designer agent's change for one issue card: {code, proposal, usage}."""
+    """The designer agent's change for one issue card: {code, proposal, usage, review}. The card is the one the UI
+    shows; if this version hasn't been reviewed, the review runs first, and the designer works from it."""
     llm = _keys(keys.llm, request.headers)
     iss = next((i for i in _analyze(body)["issues"] if i["id"] == body.get("issue_id")), None)
     if not iss:
@@ -203,14 +227,16 @@ def fix(request: Request, body: dict = Body(...)):
 
 @app.post("/api/fix_all")
 def fix_all(request: Request, body: dict = Body(...)):
-    """The designer agent's change for every open issue the shop hasn't accepted: {code, applied, proposal, usage}.
+    """The designer agent's change for every open issue the shop hasn't accepted, after the validator agent's review:
+    {code, applied, proposal, usage, review}.
     One proposal answers the whole brief (fixes interact); the UI re-analyzes the new code."""
     llm = _keys(keys.llm, request.headers)
+    rv = _reviewed_first(body, llm)   # first, so the open cards are the reviewed ones (promoted findings included)
     todo = [i for i in _analyze(body)["issues"] if i.get("shop_verdict") != "handle" and i["rule_issue_ids"]]
     if not todo:
-        return {"code": body.get("code", ""), "applied": [], "proposal": None, "usage": None}
+        return {"code": body.get("code", ""), "applied": [], "proposal": None, "usage": rv[1], "review": rv[0]}
     out = _propose(body, "fix_all", [i["id"] for i in todo], [x for i in todo for x in i["rule_issue_ids"]],
-                   llm)
+                   llm, rv)
     edit = (out["proposal"].get("code_edit") or {}).get("issue_ids", [])
     done = set(edit) | {x for c in out["proposal"]["changes"] for x in c["issue_ids"]}
     return {**out, "applied": [i["check"] for i in todo if done & set(i["rule_issue_ids"])]}

@@ -4,9 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 
 const JOBS = {
   fix: ['The designer agent is fixing your part',
-    'It inspects the part, tries changes and re-checks each one. This may take a few minutes.'],
+    'It works from the validator agent\'s review: tries changes and re-checks each one. This may take a few minutes.'],
   fixall: ['The designer agent is fixing your part',
-    'It works through every open flag, trying changes and re-checking each one. This may take a few minutes.'],
+    'It works through every open flag from the validator agent\'s review, trying changes and re-checking each one. This may take a few minutes.'],
+  // a fix on a version not reviewed yet: the review runs first (app/api.py _propose)
+  fix_review: ['The validator agent reviews your part, then the designer agent fixes it',
+    'First the review settles the judgment calls, then the designer works from it, trying changes and re-checking each one. This may take several minutes.'],
   review: ['The validator agent is reviewing the results',
     'It cross-checks the measurements and settles the judgment calls it can. This may take a few minutes.'],
   convert: ['Converting your file to CadQuery',
@@ -16,7 +19,8 @@ const JOBS = {
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 export default function ProgressPopup({ s }) {
-  const job = s.converting ? 'convert' : JOBS[s.busy] ? s.busy : null
+  const job = s.converting ? 'convert' : (s.busy === 'fix' || s.busy === 'fixall') && !s.report?.reviewed ? 'fix_review'
+    : JOBS[s.busy] ? s.busy : null
   const [open, setOpen] = useState(false)
   const [secs, setSecs] = useState(0)
   const started = useRef(0)

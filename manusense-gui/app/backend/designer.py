@@ -37,11 +37,13 @@ def notes(intents: list[dict], brief: dict | None) -> str:
 
 
 def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: list[str] | None = None,
-            usage: dict | None = None, llm: dict | None = None) -> dict:
+            usage: dict | None = None, llm: dict | None = None, review: dict | None = None) -> dict:
     """{"code": new script, "proposal": designer_proposal/0 dict}. issue_ids limits the work to those issues.
 
     usage: optional dict that gets the proposer's provider, model, calls and token counts (backend/llm_usage.py),
     also when it fails. llm: {"provider", "client"} from the UI's API keys (backend/keys.py).
+    review: the validator agent's review of this version (checks.reviewed): the designer works from its brief and
+    report, so findings the review dismissed aren't fixed and ones it promoted are. None: the automatic checks'.
     """
     provider, client = llm["provider"], llm["client"]
     with tempfile.TemporaryDirectory() as tmp:
@@ -49,10 +51,11 @@ def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: 
             run = checks.validate(code, shop, material, Path(tmp))
         except (checks.ModelError, checks.ShopError) as err:
             raise FixError(f"The validator could not check the part: {err}") from err
-        req, brief = run["request"], run["brief"]
+        req = run["request"]   # built here: its model and shop files live in tmp
+        brief, report = (review["brief"], review["report"]) if review else (run["brief"], run["report"])
         runs = Path(tmp) / "runs"   # the designer compares candidates with this iteration's report
         (runs / req["request_id"] / "iter-1").mkdir(parents=True)
-        (runs / req["request_id"] / "iter-1" / "report.json").write_text(json.dumps(run["report"]), encoding="utf-8")
+        (runs / req["request_id"] / "iter-1" / "report.json").write_text(json.dumps(report), encoding="utf-8")
         if issue_ids:
             # Only the chosen issues: the proposer reads the brief as well as the work list, and with the full
             # brief it fixed every issue for a one-card request.
@@ -61,7 +64,8 @@ def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: 
                              "leave them as they are, even when evaluate_candidate reports them as NEW or persisting.")
         work = work_list(brief)
         if not work.actionable or not work.issues:
-            raise FixError(f"Nothing for the designer to fix (validator status: {brief['status']}).")
+            raise FixError("The validator agent's review settled this: nothing left for the designer to fix."
+                           if review and issue_ids else f"Nothing for the designer to fix (validator status: {brief['status']}).")
         params = current_parameters(req, Path("."))
         agent = None
         try:
