@@ -1,6 +1,6 @@
 # Usability tests round 2: AI fixes on
 
-The same four persona agents as [round 1](../README.md), on `pcw-zephyr` @ 990f5ed, 2026-12-01, with the designer agent and validator review enabled (OpenAI `gpt-5`). Limits: at most 3 parts and 2 AI actions each. Reports with screenshots as evidence: [Maya](maya/report.md) (designer), [Dale](dale/report.md) (job-shop lead), [Priya](priya/report.md) (student), [Rafael](rafael/report.md) (DFM engineer).
+The same four persona agents as [round 1](../round1/README.md), on `pcw-zephyr` @ 990f5ed, 2026-12-01, with the designer agent and validator review enabled (OpenAI `gpt-5`). Limits: at most 3 parts and 2 AI actions each. Reports with screenshots as evidence: [Maya](maya/report.md) (designer), [Dale](dale/report.md) (job-shop lead), [Priya](priya/report.md) (student), [Rafael](rafael/report.md) (DFM engineer).
 
 **Summary:** when the agent's change is small and on target, it is good, and its explanation is the most useful text in the app. But it ignores intent labels, changes what the part is in order to pass rules, its scope is unpredictable, and there's no diff or undo. Nobody would trust it unsupervised.
 

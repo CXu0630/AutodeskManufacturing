@@ -1,5 +1,5 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
-(usability/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
+(usability/round1/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
 verdicts, AI buttons without a key, export, reload, API keys typed into the UI, the verdict and grouped cards, removed features, the glossary,
 the check-file hand-off, multi-face labels, importing settings onto a revision and the demo's settings files (sections 8-22). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
