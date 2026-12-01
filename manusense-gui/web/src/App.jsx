@@ -12,11 +12,14 @@ export default function App() {
 
   if (!role) return <RoleScreen onPick={setRole} />
 
+  // Step 2 always checks the editor's code: build it first, stay on step 1 if that fails.
+  const goCheck = async () => { if (await s.checkPart()) setStep('check') }
+
   return (
     <div className="shell">
-      <TopBar role={role} setRole={setRole} step={step} setStep={setStep}
+      <TopBar role={role} setRole={setRole} step={step} setStep={(st) => (st === 'check' ? goCheck() : setStep(st))}
         intentCount={s.intents.length} openIssues={s.report?.summary?.issue_count} aiTotal={s.aiTotal} />
-      {role === 'designer' && step === 'intent' && <IntentScreen s={s} goCheck={() => setStep('check')} />}
+      {role === 'designer' && step === 'intent' && <IntentScreen s={s} goCheck={goCheck} />}
       {role === 'designer' && step === 'check' && <CheckScreen s={s} goIntent={() => setStep('intent')} />}
       {role === 'machinist' && <MachinistScreen s={s} />}
     </div>

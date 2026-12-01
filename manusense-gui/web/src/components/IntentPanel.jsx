@@ -220,7 +220,7 @@ export default function IntentPanel({ s, selection, setSelection, onContinue }) 
 
       <div className="next-bar">
         <span className="hint">{s.intents.length ? 'Fixes will respect these labels.' : 'You can also skip labels and check right away.'}</span>
-        <button className="btn primary" onClick={onContinue}>Check part →</button>
+        <button className="btn primary" disabled={s.building} onClick={onContinue}>{s.building ? 'Building…' : 'Check part →'}</button>
       </div>
     </div>
   )

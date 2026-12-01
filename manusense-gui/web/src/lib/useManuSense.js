@@ -35,6 +35,8 @@ export function useManuSense() {
   const [brief, setBrief] = useState(DEFAULT_BRIEF)
   const [report, setReport] = useState(null)
   const [baseReport, setBaseReport] = useState(null)
+  const [reportCode, setReportCode] = useState('')    // code the report was made for; shown only while it is builtCode
+  const [analyzeError, setAnalyzeError] = useState('')
   const [verdicts, setVerdicts] = useState({})
   const [thread, setThread] = useState({})
   const [busy, setBusy] = useState('')
@@ -92,15 +94,16 @@ export function useManuSense() {
     if (!builtCode || !shop) return
     let live = true
     const t = setTimeout(() => {
+      setAnalyzeError('')
       api.analyze(body).then((r) => {
         if (!live) return
-        setReport(r.report); setBaseReport(r.base_report || null)
+        setReport(r.report); setBaseReport(r.base_report || null); setReportCode(body.code)
         // Fix savings are slow (one rebuild + cost model run per fix): fill them in afterwards.
         if (!r.report.issues?.some((i) => i.suggested_fix?.cost_pending)) return
         api.fixCosts(body).then(({ impacts }) => {
           if (live) setReport((rep) => withImpacts(rep, impacts))
         }).catch(() => { if (live) setReport((rep) => withImpacts(rep, {})) })
-      }).catch(() => {})
+      }).catch((e) => { if (live) { setReport(null); setBaseReport(null); setAnalyzeError(e.message) } })
     }, 150)
     return () => { live = false; clearTimeout(t) }
   }, [body]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -111,6 +114,14 @@ export function useManuSense() {
       api.build(originalCode, []).then((r) => r.status === 'ok' && setBaseMesh(r.mesh)).catch(() => {})
     }
   }, [builtCode, originalCode, baseMesh])
+
+  // "Check part" checks the editor's code: build it first when it isn't the built model. False when the build
+  // fails, so the caller stays on step 1 with the error instead of checking the previous model.
+  const checkPart = useCallback(async () => {
+    if (code !== builtCode) return build(code)
+    setBuildError('')
+    return !!builtCode
+  }, [code, builtCode, build])
 
   // ---------------------------------------------------------------- LLM generations (minutes, paid)
   const sampleLabel = boot?.samples.find((s) => s.key === sampleKey)?.label || 'Custom part'
@@ -177,11 +188,15 @@ export function useManuSense() {
 
   const saveShop = useCallback((s) => { setShop(s); setShopSaved(true) }, [])
 
+  // A report made for an earlier build is never shown: its face ids and verdict belong to another part.
+  const current = !!builtCode && reportCode === builtCode
+
   return {
     boot, shop, shopSaved, saveShop, sampleKey, sampleLabel, loadSample,
-    code, setCode, originalCode, builtCode, build, building, buildError, mesh, baseMesh,
+    code, setCode, originalCode, builtCode, build, building, buildError, mesh, baseMesh, checkPart,
     intents, addIntent, updateIntent, removeIntent, brief, setBrief,
-    report, baseReport, applyFix, applyAll, reviewNow, resetToRevA, busy, lastUsage, aiTotal,
+    report: current ? report : null, baseReport: current ? baseReport : null, analyzeError,
+    applyFix, applyAll, reviewNow, resetToRevA, busy, lastUsage, aiTotal,
     verdicts, setVerdict, thread, postNote,
     changed: builtCode && originalCode && builtCode !== originalCode,
   }

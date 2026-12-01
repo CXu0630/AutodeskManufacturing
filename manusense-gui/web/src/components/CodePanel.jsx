@@ -38,7 +38,8 @@ export default function CodePanel({ s }) {
         <span className="label">CadQuery code · paste your own or edit</span>
         <CodeEditor value={s.code} onChange={s.setCode} />
       </div>
-      {s.buildError && <div className="code-err">{s.buildError}</div>}
+      {s.buildError && <div className="code-err">{s.buildError}
+        {s.builtCode && <><br />The model shown is the last successful build; fix the code before checking.</>}</div>}
       <div className="row" style={{ marginTop: 12 }}>
         <button className="btn primary" disabled={s.building || !dirty} onClick={() => s.build(s.code)}>
           {s.building ? 'Building…' : dirty ? 'Build model' : 'Model is up to date'}

@@ -105,7 +105,12 @@ export default function CheckScreen({ s, goIntent }) {
 
         <div className="panel">
           <Sec no="03" title="What the shop will flag" aside={open != null ? `${open} open` : ''} />
-          {rep && issues.length === 0 && <div className="empty good"><b>Ready for the shop</b>No manufacturability issues against this shop profile.</div>}
+          {!rep && <div className="empty">{s.analyzeError
+            ? <><b>Check failed</b>{s.analyzeError}</> : <><b>Checking this model…</b>Results appear here when the check finishes.</>}</div>}
+          {/* verdict is null when the validator could not run: no issues then means unchecked, not ready. */}
+          {rep && issues.length === 0 && (rep.verdict
+            ? <div className="empty good"><b>Ready for the shop</b>No manufacturability issues against this shop profile.</div>
+            : <div className="empty"><b>Not checked</b>The validator could not check this part; see the notice under the model.</div>)}
           <div className="issues">
             {issues.map((iss) => (
               <DesignerIssue key={iss.id} iss={iss} thread={s.thread[iss.check]} selected={sel === iss.id}
