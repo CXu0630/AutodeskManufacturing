@@ -2,7 +2,8 @@
 import { useRef } from 'react'
 import { Sec } from './Chrome'
 
-export function CodeEditor({ value, onChange, readOnly, height = 440 }) {
+// onReplace: called when a paste replaces the whole text (or fills an empty editor), i.e. a different part.
+export function CodeEditor({ value, onChange, onReplace, readOnly, height = 440 }) {
   const gutter = useRef(null)
   const lines = value.split('\n').length
   return (
@@ -10,6 +11,10 @@ export function CodeEditor({ value, onChange, readOnly, height = 440 }) {
       <div className="gutter" ref={gutter}>{Array.from({ length: lines }, (_, i) => i + 1).join('\n')}</div>
       <textarea value={value} spellCheck={false} readOnly={readOnly}
         onChange={(e) => onChange?.(e.target.value)}
+        onPaste={(e) => {
+          const t = e.target
+          if (!value.trim() || (t.selectionStart === 0 && t.selectionEnd === value.length)) onReplace?.()
+        }}
         onScroll={(e) => { if (gutter.current) gutter.current.scrollTop = e.target.scrollTop }}
         onKeyDown={(e) => {
           if (e.key === 'Tab' && !readOnly) {
@@ -31,12 +36,13 @@ export default function CodePanel({ s }) {
       <div className="field">
         <span className="label">Sample part</span>
         <select className="select" value={s.sampleKey} onChange={(e) => s.loadSample(e.target.value)}>
+          {s.sampleKey.startsWith('custom') && <option value={s.sampleKey}>{s.sampleLabel} (pasted)</option>}
           {s.boot?.samples.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
         </select>
       </div>
       <div className="field">
         <span className="label">CadQuery code · paste your own or edit</span>
-        <CodeEditor value={s.code} onChange={s.setCode} />
+        <CodeEditor value={s.code} onChange={s.setCode} onReplace={s.markNewPart} />
       </div>
       {s.buildError && <div className="code-err">{s.buildError}
         {s.builtCode && <><br />The model shown is the last successful build; fix the code before checking.</>}</div>}

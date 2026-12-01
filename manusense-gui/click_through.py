@@ -1,0 +1,199 @@
+"""Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
+(usability/README.md #1, #4, #7). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+
+    pip install playwright                       # uses the installed Google Chrome, no browser download
+    cd web && npm run build && cd ..
+    python click_through.py                      # starts the API on a free port, prints PASS/FAIL, exits 1 on a FAIL
+    python click_through.py --url http://127.0.0.1:8000 --shots /tmp/shots   # against a running API; save screenshots
+
+Test parts: ../usability/test-parts (00_clean_plate, 01_sharp_corners, 02_thin_wall), or --parts <dir>.
+"""
+from __future__ import annotations
+
+import argparse
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+ap = argparse.ArgumentParser()
+ap.add_argument("--url", help="a running API (default: start one)")
+ap.add_argument("--parts", type=Path, default=HERE.parent / "usability" / "test-parts")
+ap.add_argument("--shots", type=Path, help="save a screenshot per step here")
+args = ap.parse_args()
+
+clean, corners, thin = ((args.parts / f"{n}.py").read_text() for n in ("00_clean_plate", "01_sharp_corners", "02_thin_wall"))
+SYNTAX_ERR = clean.replace("box(80, 60, 15)", "box(80, 60, 15")              # unbalanced paren
+RUNTIME_ERR = clean.replace(".fillet(4)", ".fillet(40)")                     # BRep_API: command not done
+CORNERS_EDIT = corners.replace("import cadquery as cq", "import cadquery as cq\n# edited")
+assert SYNTAX_ERR != clean and RUNTIME_ERR != clean and CORNERS_EDIT != corners, "test parts changed: update the edits"
+results: list[bool] = []
+
+
+def check(name, ok, detail=""):
+    results.append(bool(ok))
+    print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  ({detail})" if detail else ""))
+
+
+def start_api() -> tuple[str, subprocess.Popen]:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+    proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "api:app", "--port", str(port)], cwd=HERE / "app",
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}"
+    for _ in range(120):
+        try:
+            urllib.request.urlopen(url + "/api/shop/default", timeout=1); return url, proc
+        except OSError:
+            time.sleep(0.5)
+    proc.kill(); sys.exit("API did not start")
+
+
+# ---------------------------------------------------------------- page helpers
+def shot(page, name):
+    if args.shots:
+        args.shots.mkdir(parents=True, exist_ok=True); page.screenshot(path=args.shots / f"{name}.png")
+
+
+def editor(page):                    # step 1's editable CadQuery textarea
+    return page.locator(".code:not(.readonly) textarea")
+
+
+def paste(page, code):               # a real paste over the whole text: what marks a new part
+    page.evaluate("t => navigator.clipboard.writeText(t)", code)
+    editor(page).click(); page.keyboard.press("ControlOrMeta+A"); page.keyboard.press("ControlOrMeta+V")
+    page.wait_for_function("t => document.querySelector('.code:not(.readonly) textarea').value === t", arg=code)
+
+
+def edit(page, code):                # typing changes: an edit of the same part
+    editor(page).fill(code)
+
+
+def on_check_screen(page):
+    return page.locator("text=What the shop will flag").count() > 0
+
+
+def checked_code(page):              # step 2's read-only "Current code": the code the results belong to
+    return page.locator(".code.readonly textarea").input_value()
+
+
+def panel(page, title):
+    return page.locator(".panel", has_text=title).first.inner_text()
+
+
+def wait_results(page, timeout=120):
+    """Until panel 03 shows a final state (cards, Ready, Not checked or Check failed)."""
+    end = time.time() + timeout
+    while time.time() < end:
+        t = panel(page, "What the shop will flag")
+        if "Checking this model" not in t and any(k in t for k in (" open", "Ready for the shop", "Not checked", "Check failed")):
+            return t
+        time.sleep(0.3)
+    return panel(page, "What the shop will flag")
+
+
+def wait_idle(page, timeout=120):    # no build running
+    page.wait_for_function("() => ![...document.querySelectorAll('button')].some(b => b.textContent.includes('Building'))",
+                           timeout=timeout * 1000)
+
+
+def click_check(page):
+    page.get_by_role("button", name="Check part →").click()
+
+
+def to_check(page):                  # after a Check that should succeed
+    page.locator("text=What the shop will flag").wait_for(timeout=120_000)
+    return wait_results(page)
+
+
+def go_step1(page):
+    page.locator(".stepper button", has_text="Part & intent").click(); editor(page).wait_for()
+
+
+def badge(page):                     # step 2's issue-count chip in the top bar
+    chip = page.locator(".stepper button", has_text="Check & fix").locator(".chip")
+    return chip.get_attribute("class") if chip.count() else ""
+
+
+def flat(t, n=140):
+    return t[:n].replace("\n", " | ")
+
+
+# ---------------------------------------------------------------- run
+url, proc = (args.url, None) if args.url else start_api()
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome", headless=True)
+        ctx = browser.new_context(viewport={"width": 1600, "height": 1000}, permissions=["clipboard-read", "clipboard-write"])
+        page = ctx.new_page()
+        page.goto(url)
+        page.get_by_text("Enter as designer").first.click()
+        editor(page).wait_for()
+        page.wait_for_function("() => document.querySelector('.code textarea')?.value.length > 0")   # sample loaded
+        wait_idle(page)
+        sample_title = page.locator(".part-head .name").inner_text()
+
+        # 1. Paste a new part, no Build, Check part: checks the pasted part, not the sample (#1).
+        paste(page, corners); click_check(page); t = to_check(page); shot(page, "1_pasted_unbuilt")
+        check("unbuilt paste: Check builds it and checks the pasted code", checked_code(page) == corners)
+        check("unbuilt paste: results are 01_sharp_corners'", "corner" in t.lower() and "7 open" in t, flat(t))
+
+        # 2. The pasted part is its own rev A (#4): title, max size, baseline.
+        title = page.locator(".part-head .name").first.inner_text()
+        dims = page.locator(".part-head .dims").first.inner_text().replace(" mm", "")
+        intent = panel(page, "Your intent")
+        maxsize = intent.split("Max size:")[1].split("mm")[0].strip() if "Max size:" in intent else ""
+        num = lambda s: [round(float(x), 1) for x in s.replace("×", " ").split()]
+        check("pasted part: title is not the sample's", title != sample_title, f"{title!r} vs sample {sample_title!r}")
+        check("pasted part: max size is its own bounding box", maxsize and num(maxsize) == num(dims), f"{maxsize} vs {dims}")
+        check("pasted part: it is rev A (no Before/After against the sample)",
+              "Nothing to compare yet" in panel(page, "Before / after") and "rev A" in panel(page, "Current code"))
+
+        # 3. Editing the pasted part is an edit of it, not a new part: rev A stays the pasted code.
+        go_step1(page); edit(page, CORNERS_EDIT)
+        check("unbuilt edit: step-2 badge is grey", "ghost" in badge(page), badge(page))
+        click_check(page); to_check(page); shot(page, "3_edit_of_pasted")
+        check("edit of the pasted part: compared against the pasted rev A", "edited since rev A" in panel(page, "Current code"))
+        check("after Check: step-2 badge is coloured again", badge(page) and "ghost" not in badge(page), badge(page))
+
+        # 4. Clean plate (Ready), then a syntax error: stay on step 1, no Ready (#1).
+        go_step1(page); paste(page, clean); click_check(page); t = to_check(page)
+        check("control: clean plate checks with no issue cards", "Ready for the shop" in t, flat(t))
+        go_step1(page); edit(page, SYNTAX_ERR); click_check(page); wait_idle(page); shot(page, "4_syntax_error")
+        err = page.locator(".code-err").inner_text() if page.locator(".code-err").count() else ""
+        check("syntax error: stays on step 1", not on_check_screen(page))
+        check("syntax error: error shown, says the model is the last good build", "last successful build" in err, flat(err))
+        check("syntax error: step-2 badge is grey, not a green 0", "ghost" in badge(page), badge(page))
+
+        # 5. Runtime CadQuery error (bad fillet): same.
+        edit(page, RUNTIME_ERR); click_check(page); wait_idle(page); shot(page, "5_runtime_error")
+        err = page.locator(".code-err").inner_text() if page.locator(".code-err").count() else ""
+        check("runtime error: stays on step 1", not on_check_screen(page))
+        check("runtime error: build error shown", bool(err), flat(err))
+
+        # 6. The stepper tab with broken code also stays on step 1.
+        page.locator(".stepper button", has_text="Check & fix").click(); wait_idle(page)
+        check("stepper tab with broken code: stays on step 1", not on_check_screen(page))
+
+        # 7. Stepper tab with a pasted, unbuilt part: builds and checks it, with no stale result meanwhile (#7).
+        paste(page, thin)
+        page.locator(".stepper button", has_text="Check & fix").click()
+        page.locator("text=What the shop will flag").wait_for(timeout=120_000)
+        early = panel(page, "What the shop will flag"); shot(page, "7_right_after_check")
+        check("no stale result while the new check runs", "Ready for the shop" not in early, flat(early))
+        t = wait_results(page); shot(page, "7_stepper_pasted")
+        check("stepper tab with unbuilt paste: checks the pasted code", checked_code(page) == thin)
+        check("stepper tab: results are 02_thin_wall's", "wall" in t.lower() and "5 open" in t, flat(t))
+
+        browser.close()
+finally:
+    if proc:
+        proc.terminate()
+
+print(f"\n{sum(results)}/{len(results)} passed")
+sys.exit(0 if all(results) else 1)

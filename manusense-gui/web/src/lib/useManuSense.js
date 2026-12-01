@@ -16,6 +16,7 @@ const withImpacts = (rep, impacts) => rep && {
   } : i)),
 }
 
+let nextCustom = 1   // pasted parts: custom-1, custom-2… (a new key reframes the viewers)
 let nextId = 1
 const newId = () => `I${String(nextId++).padStart(2, '0')}`
 
@@ -44,6 +45,7 @@ export function useManuSense() {
   const [aiTotal, setAiTotal] = useState({ runs: 0, usd: 0, unpriced: 0, tokIn: 0, tokOut: 0 })   // since the page loaded
   const intentsRef = useRef(intents)
   intentsRef.current = intents
+  const newPartRef = useRef(false)                    // the editor's whole text was replaced by a paste
 
   // ---------------------------------------------------------------- build
   const build = useCallback(async (src) => {
@@ -52,6 +54,15 @@ export function useManuSense() {
       const res = await api.build(src, intentsRef.current)
       if (res.status !== 'ok') { setBuildError(res.message); return false }
       setMesh(res.mesh); setBuiltCode(src)
+      // A pasted part is a new rev A: not an edit of the sample. Its title, max size, baseline and labels start
+      // fresh (the old labels point at another part's faces).
+      if (newPartRef.current) {
+        newPartRef.current = false
+        setSampleKey(`custom-${nextCustom++}`); setOriginalCode(src); setBaseMesh(null)
+        setIntents([]); intentsRef.current = []; setVerdicts({}); setThread({})
+        setBrief((b) => ({ ...DEFAULT_BRIEF, quantity: b.quantity, envelope: [...res.mesh.bbox] }))
+        return true
+      }
       // Re-attach every label to the same geometry in the rebuilt part.
       setIntents((list) => list.map((it) => {
         const m = res.matches[it.id]
@@ -65,6 +76,7 @@ export function useManuSense() {
   const loadSample = useCallback(async (key, samples) => {
     const s = (samples || boot?.samples || []).find((x) => x.key === key)
     if (!s) return
+    newPartRef.current = false
     setSampleKey(key); setCode(s.code); setOriginalCode(s.code)
     setIntents([]); setVerdicts({}); setThread({}); setReport(null); setBaseReport(null); setBaseMesh(null)
     setBrief((b) => ({ ...DEFAULT_BRIEF, quantity: b.quantity, envelope: null }))
@@ -194,6 +206,7 @@ export function useManuSense() {
   return {
     boot, shop, shopSaved, saveShop, sampleKey, sampleLabel, loadSample,
     code, setCode, originalCode, builtCode, build, building, buildError, mesh, baseMesh, checkPart,
+    markNewPart: () => { newPartRef.current = true },
     intents, addIntent, updateIntent, removeIntent, brief, setBrief,
     report: current ? report : null, baseReport: current ? baseReport : null, analyzeError,
     applyFix, applyAll, reviewNow, resetToRevA, busy, lastUsage, aiTotal,

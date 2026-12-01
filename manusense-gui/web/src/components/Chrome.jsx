@@ -47,7 +47,8 @@ export function RoleScreen({ onPick }) {
   )
 }
 
-export function TopBar({ role, setRole, step, setStep, intentCount, openIssues, aiTotal }) {
+// stale: the editor has code that isn't built, so the issue count belongs to the previous model: grey, not green/red.
+export function TopBar({ role, setRole, step, setStep, intentCount, openIssues, stale, aiTotal }) {
   return (
     <div className="topbar">
       <div className="brand"><Mark /><span className="word">MANU&#8209;SENSE</span><span className="ctx">CNC manufacturability check</span></div>
@@ -58,7 +59,8 @@ export function TopBar({ role, setRole, step, setStep, intentCount, openIssues, 
           </button>
           <span className="sep" />
           <button className={step === 'check' ? 'on' : ''} onClick={() => setStep('check')}>
-            <span className="n">2</span>Check &amp; fix{openIssues != null ? <span className={`chip ${openIssues ? 'high' : 'ok'}`}>{openIssues}</span> : null}
+            <span className="n">2</span>Check &amp; fix{openIssues != null ? <span className={`chip ${stale ? 'ghost' : openIssues ? 'high' : 'ok'}`}
+              title={stale ? 'For the last built model. Your code has changes that aren\'t checked yet.' : undefined}>{openIssues}</span> : null}
           </button>
         </div>
       )}

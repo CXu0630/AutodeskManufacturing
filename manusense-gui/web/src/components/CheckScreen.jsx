@@ -83,7 +83,7 @@ export default function CheckScreen({ s, goIntent }) {
             </div>
           </div>
           <div className="panel">
-            <Sec no="" title="Current code" aside={s.changed ? 'edited by fixes' : 'rev A'} />
+            <Sec no="" title="Current code" aside={s.changed ? 'edited since rev A' : 'rev A'} />
             <CodeEditor value={s.builtCode} readOnly height={260} />
             <p className="hint" style={{ margin: '8px 0 0' }}>Checked against <b>{s.shop?.name} · {s.shop?.machine}</b>, {s.shop?.material}{s.shopSaved ? ' · profile updated by the machinist' : ''}.</p>
           </div>

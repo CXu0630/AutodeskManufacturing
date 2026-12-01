@@ -34,6 +34,10 @@ cd manusense-gui/app && uvicorn api:app --reload --port 8000     # tab 1: API
 cd manusense-gui/web && npm run dev                              # tab 2: open http://localhost:5173
 ```
 
+**After UI changes**, click through the designer flow in headless Chrome (stale results, failed builds, pasted parts; needs `pip install playwright`, Google Chrome, a built `web/dist` and `../usability/test-parts`): `python click_through.py` starts its own API and exits 1 on a FAIL. `--shots <dir>` saves screenshots.
+
+A paste that replaces the whole editor (or fills an empty one) starts a new part: once it builds, it is rev A, titled "Custom part", with its own max size, and earlier labels, verdicts and notes are cleared. Typing changes are edits of the same part.
+
 ## Design intent: what a designer can say
 
 Each label is **selection × what must hold × how strict**, plus a free-text **why**. The vocabulary lives in one place, `app/backend/intent.py`, and is served to the UI at `/api/taxonomy`. Edit it there and the dropdowns update.
