@@ -11,3 +11,18 @@
 Rev A: 6 issues (1 high). Rev B: 0 issues, "Ready for the shop". Price $11.77 in the GUI for both (the cost model doesn't price corner radii or hole size); quote mode $97 one-off, $24 each for 10.
 
 Avoid in the demo: side holes (garbled H-10.1 "absence out of range" card), and pasting without Build (checks the previous part).
+
+## Settings to import
+
+Step 1, Design intent → **Import settings…** (made by `make_settings.py`; re-run it after changing the part):
+
+| File | Holds |
+| --- | --- |
+| `motor_mount-settings.json` | Brief (NEMA 17 mount, frame rail, qty 25, aluminium), 15 labels and the job shop below. Labels: bottom face datum and pocket floor Position fixed (Locked); the four motor holes Position and Diameter fixed (Locked); the four frame bolts Position fixed (Prefer); the sensor hole Position fixed (Locked) |
+| `shop-job-shop.json` | Custom shop: VF-2 class travel, min wall 1.0 mm, Ø3–12 end mills, $95/h machine, $65/h labour, stock prices |
+| `shop-techspark.json` | The shared `cmu-techspark` profile (VF-2) with the same rates |
+
+On rev A all 15 labels match exactly. On rev B the motor holes and pocket floor match, the sensor hole matches resized, and the four frame bolts (moved 6.7 mm by the fix) and the bottom datum (its centre shifts with them) show as moved and are left out unless ticked.
+
+Suggested flow: load rev A, import `motor_mount-settings.json`, Check part (Not ready: 1 must-fix, 2 recommended; $17.53 each for 25). Paste rev B, Build, import again to show the label matching, Check part (Ready). To compare a real shop's tools, import `shop-techspark.json` the same way, then open the Machinist view.
+

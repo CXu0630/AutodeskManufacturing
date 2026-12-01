@@ -1,0 +1,53 @@
+{
+ "schema": "manusense-settings/1",
+ "part": "Motor mount plate",
+ "shop": {
+  "name": "Demo job shop",
+  "machine": "3-axis vertical mill (VF-2 class)",
+  "axes": 3,
+  "travel_mm": [
+   762,
+   406,
+   508
+  ],
+  "min_wall_mm": 1.0,
+  "min_drill_mm": null,
+  "max_drill_depth_ratio": null,
+  "machine_rate_usd_hr": 95,
+  "labour_rate_usd_hr": 65,
+  "stock_usd_kg": {
+   "Aluminum 6061": 8.5,
+   "Aluminum 7075": 12,
+   "Steel 1018": 4,
+   "Stainless 304": 11,
+   "Delrin (POM)": 20
+  },
+  "tools": [
+   [
+    "T01",
+    "Flat end mill",
+    3,
+    12
+   ],
+   [
+    "T02",
+    "Flat end mill",
+    6,
+    24
+   ],
+   [
+    "T03",
+    "Flat end mill",
+    10,
+    35
+   ],
+   [
+    "T04",
+    "Flat end mill",
+    12,
+    40
+   ]
+  ],
+  "profile": null
+ }
+}

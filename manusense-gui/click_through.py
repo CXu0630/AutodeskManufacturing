@@ -1,7 +1,7 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
 (usability/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
 verdicts, AI buttons without a key, export, reload, API keys typed into the UI, the verdict and grouped cards, removed features, the glossary,
-the check-file hand-off, multi-face labels and importing settings onto a revision (sections 8-21). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+the check-file hand-off, multi-face labels, importing settings onto a revision and the demo's settings files (sections 8-22). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
@@ -375,6 +375,33 @@ try:
         page.get_by_role("button", name="Whole part").click()
         purpose = page.locator(".field", has_text="What is the part for").locator("textarea").input_value()
         check("import: two labels and the brief came in", labels == 2 and purpose == "Holds a NEMA 17 motor", f"{labels} labels, {purpose!r}")
+
+        # 22. The demo's settings files (usability/demo/make_settings.py) import cleanly: all 15 labels exact on rev A
+        # (two labels on one hole share its face); on rev B the moved frame bolts are found but left out, and so is the
+        # bottom datum (its centre shifts with the bolt holes in it); the resized sensor hole is kept.
+        def import_file(path):
+            page.get_by_role("button", name="Import settings…").click()
+            page.locator(".modal input[type=file]").set_input_files(str(path))
+            page.locator(".modal button", has_text="Import").wait_for(timeout=60_000)
+            rows = page.locator(".import-labels .check").all_inner_texts()
+            page.get_by_role("button", name="Import", exact=True).click()
+            return rows
+        go_step1(page); paste(page, rev_a); page.get_by_role("button", name="Build model").click(); wait_idle(page)
+        rows = import_file(demo / "motor_mount-settings.json")
+        check("demo settings on rev A: 15 labels, all exact", len(rows) == 15 and all("exact match" in r.lower() for r in rows),
+              f"{len(rows)} rows")
+        click_check(page); t = to_check(page); shot(page, "22_demo_rev_a")
+        check("demo settings on rev A: still not ready, checked against the job shop",
+              "Not ready for the shop" in t and "Demo job shop" in panel(page, "Current code"), flat(t))
+        go_step1(page); paste(page, rev_b); page.get_by_role("button", name="Build model").click(); wait_idle(page)
+        rows = import_file(demo / "motor_mount-settings.json")
+        moved = [r for r in rows if "moved" in r.lower()]
+        check("demo settings on rev B: frame bolts and datum moved, the rest match", len(moved) == 5
+              and sum("exact match" in r.lower() or "resized" in r.lower() for r in rows) == 10, f"{len(moved)} moved")
+        n = page.locator(".labels").last.locator(".lab").count()
+        check("demo settings on rev B: 10 labels imported", n == 10, str(n))
+        click_check(page); t = to_check(page); shot(page, "22_demo_rev_b")
+        check("demo settings on rev B: ready for the shop", "Ready for the shop" in t, flat(t))
 
         browser.close()
 finally:

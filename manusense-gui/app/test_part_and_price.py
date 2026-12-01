@@ -82,3 +82,13 @@ def test_only_user_keys_are_used_and_never_echoed():
     assert r.status_code == 502 and "rejected" in r.json()["detail"] and fake not in r.text
     r = client.post("/api/convert", json={"name": "a.stl", "data": "c29saWQ="}, headers={"X-Cadena-Key": "cdn_" + "x" * 40})
     assert r.status_code == 400 and "cdn_xxxx" not in r.text
+
+
+def test_two_labels_on_one_face_keep_that_face():
+    """A hole's position and diameter labels share its match (the second used to re-attach to another face)."""
+    from backend import geometry, topology
+    mesh = topology.mesh_payload(geometry.run_cadquery((PARTS / "00_clean_plate.py").read_text()))
+    hole = next(f for f in mesh["faces"] if f["fp"]["kind"] == "CYLINDER")
+    labels = [{"id": p, "target": {"type": "face", "id": hole["id"], "fp": hole["fp"]}} for p in ("pos", "dia")]
+    m = topology.match_targets(labels, mesh)
+    assert m["pos"]["id"] == m["dia"]["id"] == hole["id"] and m["dia"]["status"] == "same"

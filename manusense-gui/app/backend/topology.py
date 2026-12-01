@@ -132,10 +132,17 @@ def match_targets(intents: list[dict], payload: dict) -> dict:
     diag = _dist(lo, hi)
     out = {}
     taken: dict[str, set] = {"face": set(), "edge": set(), "point": set()}
+    # Labels on one entity (a hole's position and its diameter) share its match; without this the second label
+    # found the face taken and re-attached to another one.
+    seen: dict[tuple, dict] = {}
     for it in intents:
         tgt = it.get("target") or {}
         ttype, fp = tgt.get("type"), tgt.get("fp")
         if ttype not in pools or not fp:
+            continue
+        key = (ttype, tgt.get("id"), repr(sorted(fp.items())))
+        if key in seen:
+            out[it["id"]] = seen[key]
             continue
         best, best_s = None, None
         for ent in pools[ttype]:
@@ -145,7 +152,7 @@ def match_targets(intents: list[dict], payload: dict) -> dict:
             if s is not None and (best_s is None or s < best_s):
                 best, best_s = ent, s
         if best is None or best_s > 1.2:
-            out[it["id"]] = {"status": "lost", "id": None}
+            out[it["id"]] = seen[key] = {"status": "lost", "id": None}
             continue
         taken[ttype].add(best["id"])
         moved = _dist(fp["center"], best["fp"]["center"]) > 0.05
@@ -155,5 +162,5 @@ def match_targets(intents: list[dict], payload: dict) -> dict:
         hit = {"status": status, "id": best["id"], "fp": best["fp"]}
         if ttype == "edge":
             hit["faces"] = best.get("faces", [])
-        out[it["id"]] = hit
+        out[it["id"]] = seen[key] = hit
     return out
