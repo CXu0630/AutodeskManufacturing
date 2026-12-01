@@ -2,6 +2,8 @@
 
 Four persona agents on Manu-Sense (`pcw-zephyr` @ 990f5ed, 2026-12-01), driving the GUI in Chrome: [Maya](report-maya.md) (designer, little CNC), [Dale](report-dale.md) (job-shop lead), [Priya](report-priya.md) (student, first part), [Rafael](report-rafael.md) (senior DFM engineer). Test parts (also a regression set: re-run them after fixes): [`test-parts/`](test-parts/).
 
+**Round 2, with AI fixes on:** [`round2/`](round2/README.md).
+
 **Detection is good:** every planted defect in parts 00–09 was raised somewhere, and boundary values (Ø3.0 mm, 10×D) pass correctly. The gaps are in trusting a green light, telling the user what to change, and the price.
 
 | | Maya | Dale | Priya | Rafael |
