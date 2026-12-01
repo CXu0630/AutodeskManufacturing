@@ -1,7 +1,7 @@
 // Import settings from an earlier part: its brief, its shop settings, and its design-intent labels re-attached to
 // this part's geometry by fingerprint (topology.match_targets, as after a rebuild). Each label shows how it matched;
 // lost labels can't come in. Accepts a settings file ("Export settings") or a whole check ("data (JSON)").
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { describeTarget, targetName } from '../lib/format'
 import { propLabel, strictLabel } from './IntentPanel'
@@ -11,12 +11,14 @@ const MATCH = { same: 'exact match', reshaped: 'same place, resized', moved: 'mo
 
 const dist = (a, b) => (a && b ? Math.hypot(...a.map((v, i) => v - b[i])) : null)
 
-export default function ImportSettings({ s, onClose }) {
+// file: a settings file dropped on the Design intent panel, read at once.
+export default function ImportSettings({ s, file, onClose }) {
   const tax = s.boot?.taxonomy
   const [src, setSrc] = useState(null)     // {name, part, brief, shop, labels: [{it, m, on}]}
   const [use, setUse] = useState({ brief: true, labels: true, shop: true })
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [drag, setDrag] = useState(false)
 
   const read = async (file) => {
     setErr(''); setBusy(true)
@@ -35,6 +37,8 @@ export default function ImportSettings({ s, onClose }) {
       setUse({ brief: !!d.brief, labels: labels.some((l) => l.on), shop: !!d.shop })
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
+
+  useEffect(() => { if (file) read(file) }, [file]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const apply = () => {
     if (use.brief && src.brief) {
@@ -64,7 +68,15 @@ export default function ImportSettings({ s, onClose }) {
         <h2>Import settings</h2>
         <p className="hint">From an earlier part or revision: its part brief, shop settings and design-intent labels. Labels are
           matched to this part&apos;s geometry by shape, size and position, like after a rebuild; only ones that match can come in.</p>
-        {!src && <input type="file" accept=".json" disabled={busy} onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />}
+        {!src && !busy && (
+          <label className={`drop-zone ${drag ? 'on' : ''}`}
+            onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)}
+            onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files?.[0]; if (f) read(f) }}>
+            <b>Drop a settings file here</b> or click to choose one
+            <span className="hint">From “Export settings”, or a whole check from “data (JSON)”</span>
+            <input type="file" accept=".json" hidden onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
+          </label>
+        )}
         {busy && <div className="status-line busy">Matching labels to this part…</div>}
         {err && <div className="status-line err">{err}</div>}
         {src && (

@@ -259,6 +259,7 @@ export function useManuSense() {
       if (/\.json$/i.test(file.name)) {
         // A check exported with "data (JSON)": the whole state, so the other role can pick it up and answer.
         const d = JSON.parse(await file.text())
+        if (d.schema === 'manusense-settings/1') throw new Error(`${file.name} is a settings file: drop it on the Design intent panel, or use Import settings there.`)
         if (!d.code || !d.report) throw new Error(`${file.name}: not a Manu-Sense check file (export one with "data (JSON)").`)
         setFileNote(`Opened the check ${file.name}, exported ${String(d.exported || '').slice(0, 16).replace('T', ' ')}.`)
         return await restore({ code: d.code, originalCode: d.rev_a_code, partName: d.part, intents: d.intents, brief: d.brief,

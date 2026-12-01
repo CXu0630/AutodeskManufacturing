@@ -179,7 +179,15 @@ function Brief({ s }) {
 
 export default function IntentPanel({ s, selection, also = [], setSelection, onContinue }) {
   const [tab, setTab] = useState('label')
-  const [importing, setImporting] = useState(false)
+  const [importing, setImporting] = useState(false)   // true, or a dropped file
+  const [drag, setDrag] = useState(false)
+  // A settings file dropped anywhere on this panel opens Import settings with it; a part file opens as the part.
+  const onDrop = (e) => {
+    e.preventDefault(); setDrag(false)
+    const f = e.dataTransfer.files?.[0]
+    if (!f || s.building) return
+    if (/\.json$/i.test(f.name)) { if (s.mesh) setImporting(f) } else s.openFile(f)   // a part file: open it as the part
+  }
   const tax = s.boot?.taxonomy
   const target = useMemo(() => {
     if (!selection || !s.mesh) return null
@@ -199,16 +207,17 @@ export default function IntentPanel({ s, selection, also = [], setSelection, onC
   const briefDone = s.brief.purpose.trim().length > 0
 
   return (
-    <div className="panel sticky">
+    <div className={`panel sticky ${drag ? 'drop' : ''}`} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false) }}
+      onDragOver={(e) => { if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) { e.preventDefault(); setDrag(true) } }} onDrop={onDrop}>
       <Sec no="03" title="Design intent" aside={`${s.intents.length} label${s.intents.length === 1 ? '' : 's'}`} />
       <div className="settings-bar">
         <button className="btn" disabled={!s.mesh || s.building} onClick={() => setImporting(true)}
           title="Bring in a brief, labels and shop settings from another revision or part">↓ Import settings…</button>
         <button className="btn" disabled={!s.mesh} onClick={() => exportSettings(s)}
           title="Save this part's brief, labels and shop settings to reuse on another revision">↑ Export settings</button>
-        <span className="hint">Brief, labels and shop, from or for another revision</span>
+        <span className="hint">Brief, labels and shop, from or for another revision. Or drop a settings file on this panel.</span>
       </div>
-      {importing && <ImportSettings s={s} onClose={() => setImporting(false)} />}
+      {importing && <ImportSettings s={s} file={importing instanceof File ? importing : null} onClose={() => setImporting(false)} />}
       <div className="tabs">
         <button className={tab === 'label' ? 'on' : ''} onClick={() => setTab('label')}>Label geometry<span className="count">{s.intents.length}</span></button>
         <button className={tab === 'brief' ? 'on' : ''} onClick={() => setTab('brief')}>Whole part<span className="count">{briefDone ? '✓' : '—'}</span></button>

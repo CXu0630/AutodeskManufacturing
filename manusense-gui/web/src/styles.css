@@ -259,3 +259,5 @@ table.tools td.del button{border:0; background:transparent; color:var(--ink3); c
 .import-labels .check.lost{opacity:.55}
 .settings-bar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:-2px 0 14px; padding-bottom:12px; border-bottom:1px solid var(--rule2)}
 .settings-bar .hint{flex-basis:100%}
+.drop-zone{display:flex; flex-direction:column; gap:4px; align-items:center; text-align:center; padding:22px 12px; border:1.5px dashed var(--rule); border-radius:3px; cursor:pointer; font-size:13px; background:#fff}
+.drop-zone.on, .drop-zone:hover{border-color:var(--intent); background:var(--intent-bg)}

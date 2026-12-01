@@ -1,7 +1,7 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
 (usability/round1/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
 verdicts, AI buttons without a key, export, reload, API keys typed into the UI, the verdict and grouped cards, removed features, the glossary,
-the check-file hand-off, multi-face labels, importing settings onto a revision and the demo's settings files (sections 8-22). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files and dropping a settings file (sections 8-23). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
@@ -402,6 +402,18 @@ try:
         check("demo settings on rev B: 10 labels imported", n == 10, str(n))
         click_check(page); t = to_check(page); shot(page, "22_demo_rev_b")
         check("demo settings on rev B: ready for the shop", "Ready for the shop" in t, flat(t))
+
+        # 23. Drag and drop a settings file onto the Design intent panel: the import preview opens with it read.
+        go_step1(page); paste(page, rev_a); page.get_by_role("button", name="Build model").click(); wait_idle(page)
+        page.evaluate("""([name, text]) => {
+            const dt = new DataTransfer(); dt.items.add(new File([text], name, { type: 'application/json' }))
+            const panel = [...document.querySelectorAll('.panel')].find((p) => p.innerText.includes('DESIGN INTENT') || p.innerText.includes('Design intent'))
+            for (const type of ['dragover', 'drop']) panel.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }))
+        }""", ["motor_mount-settings.json", (demo / "motor_mount-settings.json").read_text()])
+        page.locator(".import-labels").wait_for(timeout=60_000); shot(page, "23_dropped_settings")
+        check("drop a settings file on Design intent: preview with 15 labels",
+              page.locator(".import-labels .check").count() == 15)
+        page.get_by_role("button", name="Cancel").click()
 
         browser.close()
 finally:
