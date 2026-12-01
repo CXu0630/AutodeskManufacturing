@@ -4,7 +4,7 @@ What the GUI needs to integrate the two backend pieces that are built so far:
 - **Format conversion:** CAD or mesh → CadQuery ([`cadena-cadquery-conversion.md`](cadena-cadquery-conversion.md)).
 - **Cost prediction:** CadQuery → operations and price ([`cost-model.md`](cost-model.md)).
 
-These are requests to the frontend. Nothing here is built in the GUI yet. Agreed with the GUI's owner: the validator's and cost model's schemas are the source of truth, and the GUI adapts their output in one adapter in `app/api.py`.
+These were requests to the frontend. **Both are now built** (branch `cxu-gui-fixes`): file upload with conversion (`backend/convert.py`) and the shop-quote price tile (`backend/cost.py`); [`manusense-gui/README.md`](../manusense-gui/README.md) describes them. "Where the frontend is" below is the state before. Agreed with the GUI's owner: the validator's and cost model's schemas are the source of truth, and the GUI adapts their output in one adapter in `app/api.py`.
 
 ## Where the frontend is
 

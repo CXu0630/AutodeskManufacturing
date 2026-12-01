@@ -1,16 +1,19 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
-(usability/README.md #1, #4, #7). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+(usability/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
+verdicts, AI buttons without a key, export and reload (sections 8-14). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
     python click_through.py                      # starts the API on a free port, prints PASS/FAIL, exits 1 on a FAIL
     python click_through.py --url http://127.0.0.1:8000 --shots /tmp/shots   # against a running API; save screenshots
 
-Test parts: ../usability/test-parts (00_clean_plate, 01_sharp_corners, 02_thin_wall), or --parts <dir>.
+Test parts: ../usability/test-parts (00_clean_plate, 01_sharp_corners, 02_thin_wall, 04_small_deep_hole), or --parts <dir>.
 """
 from __future__ import annotations
 
 import argparse
+import json
+import re
 import socket
 import subprocess
 import sys
@@ -189,6 +192,82 @@ try:
         t = wait_results(page); shot(page, "7_stepper_pasted")
         check("stepper tab with unbuilt paste: checks the pasted code", checked_code(page) == thin)
         check("stepper tab: results are 02_thin_wall's", "wall" in t.lower() and "5 open" in t, flat(t))
+
+        # 8. Open a .py file: a new part named after the file, checked like a paste.
+        go_step1(page)
+        page.locator("input[type=file]").set_input_files(str(args.parts / "04_small_deep_hole.py"))
+        page.wait_for_function("() => document.querySelector('.part-head .name')?.textContent === '04_small_deep_hole'", timeout=120_000)
+        check("open .py file: part is named after the file", True)
+        click_check(page); t = to_check(page); shot(page, "8_opened_file")
+        check("open .py file: its issues are checked", "hole diameter too small" in t.lower(), flat(t))
+
+        # 9. The price is a shop quote at the brief's quantity, with a breakdown.
+        def price():
+            m = page.locator(".metrics > div", has_text="Price each").first.inner_text()
+            return float(re.search(r"\$([\d,.]+)", m).group(1).replace(",", ""))
+        p10 = price()
+        page.get_by_role("button", name="Breakdown").first.click()
+        q = page.locator(".quote").first.inner_text(); shot(page, "9_quote")
+        check("quote: breakdown lists programming, setup and material", all(k in q for k in ("Programming", "Setup", "Material")), flat(q))
+        check("quote: says what it leaves out", "Not included" in q)
+        go_step1(page); page.get_by_role("button", name="Whole part").click()
+        page.locator(".field", has_text="Quantity").locator("input").fill("1")
+        click_check(page); to_check(page)
+        end = time.time() + 60
+        while (p1 := price()) == p10 and time.time() < end:   # the re-check runs after the quantity change
+            time.sleep(0.5)
+        check("quote: a one-off costs more each than a batch of 10", p1 > 2 * p10, f"qty 1 ${p1} vs qty 10 ${p10}")
+
+        # 10. Whole-part checks: two separate bodies are a HIGH card the agent doesn't take.
+        go_step1(page); paste(page, clean.rstrip() + "\npart = part.union(cq.Workplane().box(10, 10, 10).translate((100, 0, 0)))\n")
+        click_check(page); t = to_check(page); shot(page, "10_two_solids")
+        check("two bodies: 'separate solids' card", "2 separate solids" in t, flat(t))
+        page.locator(".iss", has_text="separate solids").first.click()
+        fix = page.get_by_role("button", name=re.compile("Ask the agent to fix"))
+        check("two bodies: the agent can't be asked to fix it", fix.is_disabled())
+
+        # 11. Without an AI key the AI buttons are off and say why (with a key: on).
+        ai = json.loads(urllib.request.urlopen(url + "/api/status").read())["ai"]
+        allfix = page.get_by_role("button", name="Fix all with the designer agent")
+        if ai["ok"]:
+            check("AI key set: Fix all is enabled", allfix.is_enabled())
+        else:
+            check("no AI key: Fix all is disabled with the reason", allfix.is_disabled()
+                  and "aren't set up on this server" in panel(page, "What the shop will flag"))
+
+        # 12. Export: a Markdown report downloads.
+        go_step1(page); paste(page, corners); click_check(page); to_check(page)
+        with page.expect_download() as dl:
+            page.get_by_role("button", name="report (Markdown)").click()
+        md = Path(dl.value.path()).read_text()
+        check("export: Markdown report with price and issues", "## Price" in md and "## Issues" in md and "corner" in md.lower(),
+              dl.value.suggested_filename)
+
+        # 13. Machinist: a limit set on the form changes the checks; a verdict without a note is recorded on one card.
+        page.locator(".seg button", has_text="Machinist").click()
+        page.locator(".field", has_text="Min wall (mm)").locator("input").wait_for()
+        go_designer = lambda: page.locator(".seg button", has_text="Designer").click()
+        go_designer(); go_step1(page); paste(page, (args.parts / "04_small_deep_hole.py").read_text()); click_check(page); to_check(page)
+        page.locator(".seg button", has_text="Machinist").click()
+        page.locator(".field", has_text="Min drill").locator("input").fill("1")
+        page.get_by_role("button", name="Save shop profile").click()
+        page.wait_for_function("() => !document.body.innerText.includes('hole diameter too small')", timeout=120_000)
+        check("machinist min drill 1 mm: the Ø<3 mm hole card goes away", True)
+        flags = page.locator(".panel", has_text="Flags to review").first
+        before = int(re.search(r"(\d+) awaiting you", flags.inner_text()).group(1))
+        page.locator(".iss").first.click(); page.get_by_role("button", name="Send to designer").click()
+        page.wait_for_function(f"() => /{before - 1} awaiting you/.test(document.body.innerText)", timeout=60_000)
+        shot(page, "13_machinist")
+        check("verdict without a note: that card alone is answered", page.locator(".iss", has_text=re.compile("you confirmed", re.I)).count() == 1)
+
+        # 14. Reload keeps the work: part, shop limit and verdict.
+        page.reload(); page.get_by_text("Enter as designer").first.click(); editor(page).wait_for()
+        page.wait_for_function("() => document.querySelector('.code textarea')?.value.includes('small') || document.querySelector('.code textarea')?.value.length > 0")
+        wait_idle(page)
+        check("reload: the part is still the opened one", page.locator(".code textarea").first.input_value()
+              == (args.parts / "04_small_deep_hole.py").read_text())
+        page.locator(".stepper button", has_text="Check & fix").click(); t = to_check(page)
+        check("reload: the shop limit and the verdict are kept", "hole diameter too small" not in t.lower() and "shop confirms" in t.lower(), flat(t))
 
         browser.close()
 finally:

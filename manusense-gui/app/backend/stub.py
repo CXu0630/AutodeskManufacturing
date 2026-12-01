@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import re
 
-from . import checks, cost
+from . import checks, cost, sanity
 from . import geometry as geo
+
+DEFAULT_MATERIAL = "Aluminum 6061"
 
 LOCK_GROUPS = {
     "Overall size": {"L", "W", "H", "T"},
@@ -38,6 +40,14 @@ def set_param(code: str, name: str, value) -> str:
     return "\n".join(lines) + "\n"
 
 
+def card_key(iss: dict) -> str:
+    """A card's identity across checks: rule id, title without the place count, and the measured value. Issue
+    numbers (ISS-001) are renumbered on every check, and one rule can give several cards with the same title
+    (two hole sizes). A new measurement is a new finding, so the shop's call on the old one doesn't carry over."""
+    title = re.sub(r" [(]\d+ places[)]$", "", iss["title"])
+    return f"{iss['check']}|{title}|{iss['measured']['value']}"
+
+
 # ---------------------------------------------------------------- public API
 def load_part(code: str) -> geo.Part:
     return geo.run_cadquery(code)
@@ -45,45 +55,50 @@ def load_part(code: str) -> geo.Part:
 
 def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = None,
             verdicts: dict | None = None, intents: list[dict] | None = None, material: str | None = None,
-            review: bool = False, usage: dict | None = None) -> dict:
+            review: bool = False, usage: dict | None = None, quantity: int = 1,
+            envelope_mm: list | None = None) -> dict:
     """Return the issue report (see the handoff doc for the JSON contract).
 
     Checks come from the validator (backend/checks.py); cost from the cost model (backend/cost.py).
-    material: the designer's material; defaults to the shop's.
+    material: the designer's material (the brief's).
     review: also run the validator's LLM review on checks.PROVIDER (slow, paid; raises ReviewError).
     usage: optional dict that gets the review's token counts (backend/llm_usage.py).
+    quantity: the job size the price is quoted for. envelope_mm: the designer's max size.
+    verdicts: the machinist's call per card key (rule id + title), so two cards of one rule are answered apart.
     """
     locked, verdicts = locked or [], verdicts or {}
-    material = material or shop["material"]
+    material = material or DEFAULT_MATERIAL
     base = {"part_id": part.part_id, "machine_profile": f"{shop['name']} · {shop['machine']}", "status": part.status}
     if part.status != "ok":
         return {**base, "message": part.message, "summary": None, "issues": []}
 
     notices = []
-    res = checks.check(code, shop, material, lambda name: param_line(code, name), review, usage)
+    res = checks.check(code, shop, material, lambda name: param_line(code, name), review, usage, quantity)
     if "error" in res:
         notices.append(f"Validator could not check the part: {res['error']}")
-    issues = res.get("issues", [])
+    issues = sanity.check(part, envelope_mm, checks.machine_travel(shop)) + res.get("issues", [])
     if res.get("shop_note"):
         notices.append(res["shop_note"])
     if res.get("user_items"):
         notices.append(f"{len(res['user_items'])} items the validator couldn't settle need a person: "
                        + "; ".join(res["user_items"]))
 
-    now = cost.unit_cost(part, material)
+    now = cost.unit_cost(part, material, quantity, shop)
     if not now["ok"]:
         notices.append(now["message"])
     for i, iss in enumerate(issues, 1):
         iss["id"] = f"ISS-{i:03d}"
-        iss["shop_verdict"] = verdicts.get(iss["check"])
+        iss["key"] = card_key(iss)
+        iss["shop_verdict"] = verdicts.get(iss["key"])
         # The validator never says how to fix; the designer agent (backend/designer.py) proposes on request,
         # so there is no value to show or price in advance. Intents reach it as notes, not as a block here.
+        if not iss["rule_issue_ids"]:   # whole-part cards (sanity.py): not the designer agent's work
+            continue
         iss["suggested_fix"] = {"description": "the designer agent's change", "agent": True, "param": None,
                                 "new_value": None, "code_diff": None, "conflicts": [], "blocked_by_intent": False,
                                 "blocked_by_lock": False, "cost_pending": False, "cost_impact_usd": None}
 
     open_issues = [i for i in issues if i["shop_verdict"] != "handle"]
-    lead = 5   # placeholder: nothing predicts lead time yet
 
     return {
         **base,
@@ -96,7 +111,6 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
         "summary": {
             "issue_count": len(open_issues),
             "high_count": sum(1 for i in open_issues if i["severity"] == "high"),
-            "est_lead_days": lead,
             **cost.summary_fields(now),
         },
         "issues": issues,

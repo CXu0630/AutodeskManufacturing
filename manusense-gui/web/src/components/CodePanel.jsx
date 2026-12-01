@@ -1,5 +1,5 @@
 // Sample picker + CadQuery editor with line numbers.
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Sec } from './Chrome'
 
 // onReplace: called when a paste replaces the whole text (or fills an empty editor), i.e. a different part.
@@ -28,15 +28,33 @@ export function CodeEditor({ value, onChange, onReplace, readOnly, height = 440 
   )
 }
 
+const ACCEPT = '.py,.step,.stp,.iges,.igs,.stl,.obj,.ply,.off,.glb,.3mf'
+
 export default function CodePanel({ s }) {
   const dirty = s.code !== s.builtCode
+  const file = useRef(null)
+  const [drag, setDrag] = useState(false)
+  const conv = s.boot?.status?.convert
+  const open = (f) => { if (f && !s.converting) s.openFile(f) }
   return (
-    <div className="panel">
+    <div className={`panel ${drag ? 'drop' : ''}`}
+      onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)}
+      onDrop={(e) => { e.preventDefault(); setDrag(false); open(e.dataTransfer.files?.[0]) }}>
       <Sec no="01" title="Part" aside="CadQuery" />
+      <div className="field">
+        <span className="label">Open a file · or drop it here</span>
+        <div className="row" style={{ alignItems: 'center' }}>
+          <button className="btn" disabled={!!s.converting || s.building} onClick={() => file.current?.click()}>Open file…</button>
+          <input ref={file} type="file" accept={ACCEPT} hidden onChange={(e) => { open(e.target.files?.[0]); e.target.value = '' }} />
+          <span className="hint">CadQuery .py, or STEP / IGES / STL / OBJ{conv && !conv.ok ? ' (CAD conversion isn\'t set up here)' : ', converted to CadQuery'}</span>
+        </div>
+        {s.converting && <div className="status-line busy">Converting {s.converting.name} to CadQuery: {s.converting.stage}… (about 30 s, up to 2 min if the service is idle)</div>}
+        {s.fileNote && <div className="notice" style={{ marginTop: 8 }}>{s.fileNote}</div>}
+      </div>
       <div className="field">
         <span className="label">Sample part</span>
         <select className="select" value={s.sampleKey} onChange={(e) => s.loadSample(e.target.value)}>
-          {s.sampleKey.startsWith('custom') && <option value={s.sampleKey}>{s.sampleLabel} (pasted)</option>}
+          {s.sampleKey.startsWith('custom') && <option value={s.sampleKey}>{s.sampleLabel} (yours)</option>}
           {s.boot?.samples.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
         </select>
       </div>

@@ -3,6 +3,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from './api'
 
+const SAVE_KEY = 'manusense.v1'   // this browser's work: code, labels, brief, verdicts, notes, shop, AI log
+const CAD = /\.(step|stp|iges|igs|stl|obj|ply|off|glb|3mf)$/i
+
+function loadSaved() {
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') } catch { return null }
+}
+
+// A file's bytes as base64 (the API takes JSON).
+const base64 = (file) => new Promise((resolve, reject) => {
+  const r = new FileReader()
+  r.onload = () => resolve(String(r.result).split(',')[1] || '')
+  r.onerror = () => reject(r.error)
+  r.readAsDataURL(file)
+})
+
 const DEFAULT_BRIEF = {
   purpose: '', mates: '', quantity: 10, material: 'Aluminum 6061', materialLocked: false,
   envelope: null, priorities: ['Cost', 'Lead time', 'Strength', 'Weight', 'Appearance'],
@@ -43,6 +58,11 @@ export function useManuSense() {
   const [busy, setBusy] = useState('')
   const [lastUsage, setLastUsage] = useState(null)    // usage block of the last LLM generation
   const [aiTotal, setAiTotal] = useState({ runs: 0, usd: 0, unpriced: 0, tokIn: 0, tokOut: 0 })   // since the page loaded
+  const [aiLog, setAiLog] = useState([])              // every applied agent change: {id, kind, card, before, after, proposal, usage, at, undone}
+  const [partName, setPartName] = useState('')        // an opened file's name, for custom parts
+  const [converting, setConverting] = useState(null)  // {name, stage} while a CAD file converts
+  const [fileNote, setFileNote] = useState('')        // how the last opened file was read (conversion deviation)
+  const pendingName = useRef('')
   const intentsRef = useRef(intents)
   intentsRef.current = intents
   const newPartRef = useRef(false)                    // the editor's whole text was replaced by a paste
@@ -59,7 +79,8 @@ export function useManuSense() {
       if (newPartRef.current) {
         newPartRef.current = false
         setSampleKey(`custom-${nextCustom++}`); setOriginalCode(src); setBaseMesh(null)
-        setIntents([]); intentsRef.current = []; setVerdicts({}); setThread({})
+        setPartName(pendingName.current); pendingName.current = ''
+        setIntents([]); intentsRef.current = []; setVerdicts({}); setThread({}); setAiLog([])
         setBrief((b) => ({ ...DEFAULT_BRIEF, quantity: b.quantity, envelope: [...res.mesh.bbox] }))
         return true
       }
@@ -79,6 +100,7 @@ export function useManuSense() {
     newPartRef.current = false
     setSampleKey(key); setCode(s.code); setOriginalCode(s.code)
     setIntents([]); setVerdicts({}); setThread({}); setReport(null); setBaseReport(null); setBaseMesh(null)
+    setAiLog([]); setFileNote(''); setPartName('')
     setBrief((b) => ({ ...DEFAULT_BRIEF, quantity: b.quantity, envelope: null }))
     intentsRef.current = []
     await build(s.code)
@@ -86,11 +108,33 @@ export function useManuSense() {
 
   useEffect(() => {
     (async () => {
-      const [samples, taxonomy, defShop, shops] = await Promise.all([api.samples(), api.taxonomy(), api.defaultShop(), api.shops()])
-      setBoot({ samples, taxonomy, shops }); setShop(defShop)
-      await loadSample('sensor_bracket', samples)
+      const [samples, taxonomy, defShop, shops, shopDefaults, status] = await Promise.all([
+        api.samples(), api.taxonomy(), api.defaultShop(), api.shops(), api.shopDefaults(), api.status()])
+      setBoot({ samples, taxonomy, shops, shopDefaults, status })
+      const saved = loadSaved()
+      if (!saved?.code) { setShop(defShop); return loadSample('sensor_bracket', samples) }
+      // Pick up where this browser left off (a reload used to lose everything).
+      setShop({ ...defShop, ...saved.shop }); setShopSaved(!!saved.shopSaved)
+      setSampleKey(saved.sampleKey); setPartName(saved.partName || ''); setCode(saved.code); setOriginalCode(saved.originalCode)
+      setIntents(saved.intents || []); intentsRef.current = saved.intents || []
+      setBrief({ ...DEFAULT_BRIEF, ...saved.brief }); setVerdicts(saved.verdicts || {}); setThread(saved.thread || {})
+      setAiLog(saved.aiLog || [])
+      await build(saved.code)
     })().catch((e) => setBuildError(`Cannot reach the API: ${e.message}`))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Save this browser's work whenever it changes (only once a part is built, so a failed boot saves nothing).
+  useEffect(() => {
+    if (!builtCode) return
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          code, originalCode, sampleKey, partName, intents, brief, verdicts, thread, shop, shopSaved, aiLog,
+        }))
+      } catch { /* storage full or blocked: work still lives in this tab */ }
+    }, 400)
+    return () => clearTimeout(t)
+  }, [builtCode, code, originalCode, sampleKey, partName, intents, brief, verdicts, thread, shop, shopSaved, aiLog])
 
   // Envelope defaults to the part's bounding box the first time it builds.
   useEffect(() => {
@@ -100,7 +144,8 @@ export function useManuSense() {
   // ---------------------------------------------------------------- analyze
   const body = useMemo(() => ({
     code: builtCode, base_code: originalCode, shop, intents, verdicts, material: brief.material,
-  }), [builtCode, originalCode, shop, intents, verdicts, brief.material])
+    quantity: brief.quantity, envelope: brief.envelope,
+  }), [builtCode, originalCode, shop, intents, verdicts, brief.material, brief.quantity, brief.envelope])
 
   useEffect(() => {
     if (!builtCode || !shop) return
@@ -136,9 +181,15 @@ export function useManuSense() {
   }, [code, builtCode, build])
 
   // ---------------------------------------------------------------- LLM generations (minutes, paid)
-  const sampleLabel = boot?.samples.find((s) => s.key === sampleKey)?.label || 'Custom part'
+  const sampleLabel = boot?.samples.find((s) => s.key === sampleKey)?.label || partName || 'Custom part'
 
   // Keep each generation's token use and cost (r.usage, null when no API call was made).
+  // Every applied agent change, so the designer can see and undo it and the machinist can see what the AI did.
+  const log = useCallback((kind, card, before, r) => {
+    setAiLog((l) => [...l, { id: `AI-${l.length + 1}`, kind, card, before, after: r.code, proposal: r.proposal,
+      usage: r.usage, at: new Date().toISOString(), undone: false }])
+  }, [])
+
   const metered = useCallback((r) => {
     if (r?.usage) {
       const u = r.usage
@@ -154,20 +205,30 @@ export function useManuSense() {
   const applyFix = useCallback(async (issueId) => {
     setBusy('fix')
     try {
+      const card = report?.issues.find((i) => i.id === issueId)
       const r = metered(await api.fix({ ...body, brief, issue_id: issueId, part: sampleLabel }))
+      log('fix', card ? `${card.id} · ${card.title}` : issueId, body.code, r)
       setCode(r.code); await build(r.code)
       return r
     } finally { setBusy('') }
-  }, [body, brief, build, metered, sampleLabel])
+  }, [body, brief, build, metered, sampleLabel, report, log])
+
+  // Put the code back to before an agent change (the change stays in the log, marked undone).
+  const undoAi = useCallback(async (id) => {
+    const e = aiLog.find((x) => x.id === id)
+    if (!e || e.undone) return
+    setAiLog((l) => l.map((x) => (x.id === id ? { ...x, undone: true } : x)))
+    setCode(e.before); await build(e.before)
+  }, [aiLog, build])
 
   const applyAll = useCallback(async () => {
     setBusy('fixall')
     try {
       const r = metered(await api.fixAll({ ...body, brief, part: sampleLabel }))
-      if (r.proposal) { setCode(r.code); await build(r.code) }
+      if (r.proposal) { log('fixall', 'All open flags', body.code, r); setCode(r.code); await build(r.code) }
       return r
     } finally { setBusy('') }
-  }, [body, brief, build, metered, sampleLabel])
+  }, [body, brief, build, metered, sampleLabel, log])
 
   // The validator's LLM review (OpenAI or Claude, set on the server), on demand: analyze alone stays instant.
   const reviewNow = useCallback(async () => {
@@ -178,6 +239,42 @@ export function useManuSense() {
       return r
     } finally { setBusy('') }
   }, [body, metered, sampleLabel])
+
+  // Open a file: CadQuery .py goes straight into the editor; CAD and mesh files go through the conversion
+  // service first (~30 s warm, ~2 min cold). Either way the file is a new part: its own rev A.
+  const openFile = useCallback(async (file) => {
+    setFileNote(''); setBuildError('')
+    const stem = file.name.replace(/\.[^.]+$/, '')
+    try {
+      let src
+      if (/\.py$/i.test(file.name)) {
+        src = await file.text()
+      } else if (CAD.test(file.name)) {
+        setConverting({ name: file.name, stage: 'uploading' })
+        const { job_id } = await api.convertStart(file.name, await base64(file))
+        for (;;) {
+          await new Promise((res) => setTimeout(res, 3000))
+          const j = await api.convertPoll(job_id)
+          if (j.status === 'failed') throw new Error(`Conversion failed${j.stage ? ` at ${j.stage}` : ''}: ${j.error || 'no reason given'}`)
+          if (j.status === 'done') {
+            src = j.code
+            const rep = j.report || {}
+            const h = rep.hausdorff_mm
+            setFileNote(`Converted from ${file.name}: a CadQuery reconstruction, not your original model.`
+              + (h != null ? ` Largest deviation ${(+h).toFixed(2)} mm${h > 1 ? ': features may be missing or wrong, small holes most often. Compare with your CAD before trusting the results.' : '.'}` : '')
+              + (rep.warnings?.length ? ` ${rep.warnings.join(' ')}` : ''))
+            break
+          }
+          setConverting({ name: file.name, stage: j.stage || j.status })
+        }
+      } else {
+        throw new Error(`${file.name}: open a CadQuery .py file, or a STEP, IGES, STL, OBJ, PLY, OFF, GLB or 3MF file.`)
+      }
+      newPartRef.current = true; pendingName.current = stem
+      setCode(src)
+      return await build(src)
+    } catch (e) { setBuildError(e.message); return false } finally { setConverting(null) }
+  }, [build])
 
   const resetToRevA = useCallback(async () => {
     setCode(originalCode); await build(originalCode)
@@ -192,11 +289,12 @@ export function useManuSense() {
   const removeIntent = useCallback((id) => setIntents((l) => l.filter((x) => x.id !== id)), [])
 
   // ---------------------------------------------------------------- conversation
-  const postNote = useCallback((check, role, text) => {
+  // Notes and verdicts belong to one card (its key: rule id + title), not to every card of the rule.
+  const postNote = useCallback((key, role, text) => {
     if (!text?.trim()) return
-    setThread((t) => ({ ...t, [check]: [...(t[check] || []), { role, text: text.trim() }] }))
+    setThread((t) => ({ ...t, [key]: [...(t[key] || []), { role, text: text.trim() }] }))
   }, [])
-  const setVerdict = useCallback((check, v) => setVerdicts((x) => ({ ...x, [check]: v })), [])
+  const setVerdict = useCallback((key, v) => setVerdicts((x) => ({ ...x, [key]: v })), [])
 
   const saveShop = useCallback((s) => { setShop(s); setShopSaved(true) }, [])
 
@@ -206,6 +304,7 @@ export function useManuSense() {
   return {
     boot, shop, shopSaved, saveShop, sampleKey, sampleLabel, loadSample,
     code, setCode, originalCode, builtCode, build, building, buildError, mesh, baseMesh, checkPart,
+    openFile, converting, fileNote, aiLog, undoAi,
     markNewPart: () => { newPartRef.current = true },
     intents, addIntent, updateIntent, removeIntent, brief, setBrief,
     report: current ? report : null, baseReport: current ? baseReport : null, analyzeError,

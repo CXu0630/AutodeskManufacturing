@@ -42,7 +42,7 @@ export function RoleScreen({ onPick }) {
           items={['Set tools, reach and minimum walls', 'See what the designer locked and why', 'Confirm or override each flag']}
           cta="Enter as machinist" />
       </div>
-      <div className="start-foot"><span>Switch roles any time from the top bar.</span><span>Prototype · stub analyzer · 2 sample parts</span></div>
+      <div className="start-foot"><span>Switch roles any time from the top bar.</span><span>Prototype · checks: CNC milling ruleset v2.0 · prices: placeholder shop rates</span></div>
     </div>
   )
 }

@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import checks, designer, llm_usage, stub, topology
+from backend import checks, convert, cost, designer, llm_usage, stub, topology
 from backend.intent import taxonomy
 from backend.samples import SAMPLES
 from backend.shop import new_shop
@@ -41,7 +41,8 @@ def _mesh(code: str):
 def _analyze(body: dict, code: str | None = None, review: bool = False, usage: dict | None = None) -> dict:
     code = code if code is not None else body.get("code", "")
     return stub.analyze(code, _part(code), body.get("shop") or new_shop(), None,
-                        body.get("verdicts") or {}, body.get("intents") or [], body.get("material"), review, usage)
+                        body.get("verdicts") or {}, body.get("intents") or [], body.get("material"), review, usage,
+                        int(body.get("quantity") or 1), body.get("envelope"))
 
 
 def _metered(endpoint: str, body: dict, card_ids: list[str], run):
@@ -71,7 +72,7 @@ def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str
     shop = body.get("shop") or new_shop()
     try:
         out, usage = _metered(endpoint, body, card_ids, lambda raw: designer.propose(
-            body["code"], shop, body.get("material") or shop["material"],
+            body["code"], shop, body.get("material") or stub.DEFAULT_MATERIAL,
             designer.notes(body.get("intents"), body.get("brief")), issue_ids, usage=raw))
     except designer.FixError as e:
         raise HTTPException(502, str(e)) from e
@@ -98,6 +99,37 @@ def shops():
 @app.get("/api/shop/default")
 def default_shop():
     return new_shop()
+
+
+@app.get("/api/shop/defaults")
+def shop_defaults():
+    """What an unset Machinist field means: the ruleset's limits and the cost profile's rates (USD)."""
+    return {"limits": checks.limits(), "pricing": cost.defaults(), "materials": cost.MATERIALS}
+
+
+@app.get("/api/status")
+def status():
+    """Which paid services this server can use, so the UI can disable what would fail."""
+    return {"ai": designer.available(), "convert": convert.available()}
+
+
+# ------------------------------------------------------------------ file upload
+@app.post("/api/convert")
+def convert_start(body: dict = Body(...)):
+    """Start converting an uploaded CAD or mesh file ({name, data: base64}) to CadQuery: {job_id}."""
+    try:
+        return {"job_id": convert.start(body.get("name") or "", body.get("data") or "")}
+    except convert.ConvertError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.get("/api/convert/{job_id}")
+def convert_status(job_id: str):
+    """{status: queued|running|done|failed, stage, error, code, report}."""
+    try:
+        return convert.poll(job_id)
+    except convert.ConvertError as e:
+        raise HTTPException(502, str(e)) from e
 
 
 # ------------------------------------------------------------------ pipeline
@@ -139,7 +171,7 @@ def review(body: dict = Body(...)):
 def fix_costs(body: dict = Body(...)):
     """Each fix's change to the unit cost, {issue id: USD or null}. Slow; the UI calls it after /api/analyze."""
     code = body.get("code", "")
-    return {"impacts": stub.fix_costs(code, _analyze(body), body.get("material") or (body.get("shop") or new_shop())["material"])}
+    return {"impacts": stub.fix_costs(code, _analyze(body), body.get("material") or stub.DEFAULT_MATERIAL)}
 
 
 @app.post("/api/fix")
@@ -148,6 +180,8 @@ def fix(body: dict = Body(...)):
     iss = next((i for i in _analyze(body)["issues"] if i["id"] == body.get("issue_id")), None)
     if not iss:
         raise HTTPException(404, "Issue not found")
+    if not iss["rule_issue_ids"]:
+        raise HTTPException(400, "The agent fixes manufacturability rules; this whole-part problem needs a change by hand.")
     return _propose(body, "fix", [iss["id"]], iss["rule_issue_ids"])
 
 
@@ -155,7 +189,7 @@ def fix(body: dict = Body(...)):
 def fix_all(body: dict = Body(...)):
     """The designer agent's change for every open issue the shop hasn't accepted: {code, applied, proposal, usage}.
     One proposal answers the whole brief (fixes interact); the UI re-analyzes the new code."""
-    todo = [i for i in _analyze(body)["issues"] if i.get("shop_verdict") != "handle"]
+    todo = [i for i in _analyze(body)["issues"] if i.get("shop_verdict") != "handle" and i["rule_issue_ids"]]
     if not todo:
         return {"code": body.get("code", ""), "applied": [], "proposal": None, "usage": None}
     out = _propose(body, "fix_all", [i["id"] for i in todo], [x for i in todo for x in i["rule_issue_ids"]])

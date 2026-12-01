@@ -1,0 +1,59 @@
+"""Whole-part checks, machinist limits, card keys and the shop quote, through /api/analyze (no LLM calls)."""
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+import api
+
+client = TestClient(api.app)
+PARTS = Path(__file__).resolve().parents[2] / "usability" / "test-parts"
+BOX = "import cadquery as cq\npart = cq.Workplane().box({})\n"
+
+
+def analyze(code, **kw):
+    body = {"code": code, "shop": client.get("/api/shop/default").json(), **kw}
+    return client.post("/api/analyze", json=body).json()["report"]
+
+
+def checks(rep):
+    return [i["check"] for i in rep["issues"]]
+
+
+def test_two_solids_and_invalid_solid():
+    two = "import cadquery as cq\npart = cq.Workplane().box(10,10,10).union(cq.Workplane().box(10,10,10).translate((30,0,0)))\n"
+    edge = "import cadquery as cq\npart = cq.Workplane().box(10,10,10).union(cq.Workplane().box(10,10,10).translate((10,10,0)))\n"
+    assert checks(analyze(two))[0] == "PART-01"
+    assert "PART-02" in checks(analyze(edge))
+
+
+def test_scale_machine_and_max_size():
+    assert checks(analyze(BOX.format("0.06, 0.04, 0.008")))[0] == "PART-03"
+    assert checks(analyze(BOX.format("2000, 20, 20")))[0] == "PART-04"
+    rep = analyze(BOX.format("60, 40, 10"), envelope=[50, 40, 10])
+    assert checks(rep) == ["PART-05"] and rep["issues"][0]["suggested_fix"] is None   # not the agent's work
+
+
+def test_machinist_limit_overrides_the_rule():
+    code = (PARTS / "04_small_deep_hole.py").read_text()
+    assert "H-04" in checks(analyze(code))
+    shop = {**client.get("/api/shop/default").json(), "min_drill_mm": 1.0}
+    assert "H-04" not in checks(client.post("/api/analyze", json={"code": code, "shop": shop}).json()["report"])
+
+
+def test_cards_of_one_rule_have_their_own_key_and_verdict():
+    rep = analyze((PARTS / "04_small_deep_hole.py").read_text())
+    h04 = [i for i in rep["issues"] if i["check"] == "H-04"]
+    assert len(h04) == 2 and h04[0]["key"] != h04[1]["key"]
+    rep = analyze((PARTS / "04_small_deep_hole.py").read_text(), verdicts={h04[0]["key"]: "confirm"})
+    assert [i["shop_verdict"] for i in rep["issues"] if i["check"] == "H-04"] == ["confirm", None]
+
+
+def test_quote_follows_quantity_and_shop_rates():
+    code = (PARTS / "00_clean_plate.py").read_text()
+    one, ten = analyze(code, quantity=1)["summary"], analyze(code, quantity=10)["summary"]
+    assert one["est_cost_usd"] > 2 * ten["est_cost_usd"] and ten["quote"]["quantity"] == 10
+    shop = {**client.get("/api/shop/default").json(), "labour_rate_usd_hr": 150}
+    dear = client.post("/api/analyze", json={"code": code, "shop": shop, "quantity": 1}).json()["report"]["summary"]
+    assert dear["est_cost_usd"] > one["est_cost_usd"]
+    for m in ("Stainless 304", "Delrin (POM)"):
+        assert analyze(code, material=m)["summary"]["est_cost_usd"]

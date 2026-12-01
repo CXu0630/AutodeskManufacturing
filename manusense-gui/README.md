@@ -2,13 +2,13 @@
 
 A React app for the two users of the CNC manufacturability check, on top of a Python API:
 
-- **Designer.** Step 1, *Part & intent*: paste CadQuery code, see the part in 3D, click faces, edges or points and say what must not change and why. Also describe the whole part: purpose, mating parts, material, maximum size, priorities. Step 2, *Check & fix*: see what the shop will flag, apply fixes that respect the labels, and compare with rev A.
-- **Machinist.** Edit the shop profile that drives the checks, read the designer's intent, and confirm or override each flag with a note.
+- **Designer.** Step 1, *Part & intent*: paste CadQuery code or open a file (CadQuery `.py`, or STEP / IGES / STL / OBJ / PLY / OFF / GLB / 3MF converted to CadQuery), see the part in 3D, click faces, edges or points and say what must not change and why. Also describe the whole part: purpose, mating parts, material, maximum size, priorities. Step 2, *Check & fix*: see what the shop will flag, apply fixes that respect the labels, and compare with rev A.
+- **Machinist.** Edit the shop profile that drives the checks and the price, read the designer's intent and what the designer agent changed, and confirm or override each flag with a note.
 
 ```
 web/        React app (Vite + React + react-three-fiber)    ← the UI
 app/api.py  FastAPI: build, analyze, fix, fix_all, taxonomy  ← the only thing the UI talks to
-app/backend/  geometry, topology (picking + re-matching), intent rules, analyzer (`stub.py`), checks (team validator, `checks.py`), cost (team cost model), shop, samples
+app/backend/  geometry, topology (picking + re-matching), intent rules, analyzer (`stub.py`), checks (team validator, `checks.py`), whole-part checks (`sanity.py`), cost (team cost model, shop quote), file conversion (`convert.py`), shop, samples
 app/app.py  old Gradio prototype (kept as a fallback, see below)
 ```
 
@@ -23,6 +23,7 @@ pip install -r requirements.txt
 pip install -e "../validator[dev,review]" -e ../designer   # validator (+ its API review) and designer agent
 export OPENAI_API_KEY=...              # both agents: designer fixes and the validator review button
 # or: export DFM_PROVIDER=claude ANTHROPIC_API_KEY=...   (or `ant auth login`). Never commit keys
+export CADENA_API_KEY=...              # optional: CAD and mesh upload (conversion keys: docs/cadena-cadquery-conversion.md)
 
 cd web && npm install && npm run build # builds the React app into web/dist (once, or after UI changes)
 cd ../app && python api.py             # open http://127.0.0.1:8000
@@ -34,9 +35,13 @@ cd manusense-gui/app && uvicorn api:app --reload --port 8000     # tab 1: API
 cd manusense-gui/web && npm run dev                              # tab 2: open http://localhost:5173
 ```
 
-**After UI changes**, click through the designer flow in headless Chrome (stale results, failed builds, pasted parts; needs `pip install playwright`, Google Chrome, a built `web/dist` and `../usability/test-parts`): `python click_through.py` starts its own API and exits 1 on a FAIL. `--shots <dir>` saves screenshots.
+Without a key the matching buttons are disabled and say why (`/api/status`); everything else works.
 
-A paste that replaces the whole editor (or fills an empty one) starts a new part: once it builds, it is rev A, titled "Custom part", with its own max size, and earlier labels, verdicts and notes are cleared. Typing changes are edits of the same part.
+**After UI changes**, click through the app in headless Chrome (stale results, failed builds, pasted parts, file open, quote, whole-part checks, machinist limits and verdicts, export, reload; needs `pip install playwright`, Google Chrome, a built `web/dist` and `../usability/test-parts`): `python click_through.py` starts its own API and exits 1 on a FAIL. `--shots <dir>` saves screenshots.
+
+A paste that replaces the whole editor (or fills an empty one) starts a new part: once it builds, it is rev A, titled "Custom part", with its own max size, and earlier labels, verdicts and notes are cleared. Typing changes are edits of the same part. Opening a file does the same, and names the part after the file. A converted CAD or mesh file is a reconstruction: the notice under the editor gives its largest deviation from the file, and Before/After compares against the conversion, not the original.
+
+The browser keeps the work (code, rev A, labels, brief, verdicts, notes, shop form, AI change log) in `localStorage`, so a reload continues where it left off. Loading a sample starts over.
 
 ## Design intent: what a designer can say
 
@@ -61,8 +66,11 @@ Options marked *checked* are enforced: a fix that would change a locked face or 
 | Endpoint | Does |
 | --- | --- |
 | `GET /api/samples`, `/api/taxonomy`, `/api/shop/default`, `/api/shops` | Reference data. `/api/shops`: each `../shops/*.yaml` profile with its machines, plus the auto-select choices |
+| `GET /api/shop/defaults` | What an empty Machinist field means: the ruleset's limits, the cost profile's rates and stock prices (USD), the materials |
+| `GET /api/status` | `{ai: {ok, provider, message}, convert: {ok, formats, message}}`: whether the paid services have credentials here |
+| `POST /api/convert {name, data: base64}` → `GET /api/convert/{job_id}` | Upload a CAD or mesh file to the conversion service; poll until `status` is `done` (with `code` and the deviation `report`) or `failed`. ~30 s warm, ~2 min cold |
 | `POST /api/build {code, intents}` | Run CadQuery; return faces, edges and points for picking, plus re-matched intent targets |
-| `POST /api/analyze {code, base_code, shop, intents, verdicts, material}` | Issue report (+ rev A report) with the part's cost; fixes marked `cost_pending` |
+| `POST /api/analyze {code, base_code, shop, intents, verdicts, material, quantity, envelope}` | Issue report (+ rev A report) with the part's shop quote at `quantity`. `verdicts` are keyed by each card's `key` (rule id, title, measured value), so cards of one rule are answered apart |
 | `POST /api/fix_costs {same body}` | `{impacts: {issue id: USD or null}}`: each fix's cost change. Slow (a rebuild and a cost-model run per fix), so the UI calls it after analyze and shows "estimating…" meanwhile |
 | `POST /api/review {same body}` | Analyze plus the validator's LLM review on `DFM_PROVIDER`: `{report, usage}`. Slow and paid, so on demand only; 502 with the reason if it fails |
 | `POST /api/fix {..., brief, issue_id}` / `POST /api/fix_all {..., brief}` | The designer agent's change for one card or every open card: `{code, proposal, usage}` (+ `applied`). Minutes and paid; 502 with the reason (no key, nothing to fix, guard rejection) |
@@ -92,11 +100,13 @@ Each generation (`/api/fix`, `/api/fix_all`, `/api/review`) returns a `usage` bl
 | Face / edge / point picking, labels, part brief, labels shown to the machinist | Working |
 | Locked labels block conflicting fixes; label re-matching after rebuild | Re-matching working. Blocking applies only to stub fixes, and the validator suggests none, so no fix is blocked now. Labels aren't sent to the validator as critical features yet |
 | Manufacturability checks | **Validator** (`../validator`, `backend/checks.py`): the full CNC milling ruleset, deterministic steps on every analyze; the LLM review (`DFM_PROVIDER`) runs from the "Review with the validator agent" button. Identical findings are merged into one card ("4 places"). Items the validator can't settle are listed in the notice and, one string each, in the report's `user_items`; the React app shows them as one collapsed line ("N items need a person's judgment", Show/Hide). The Machinist screen's **Shop profile** picks what the part is checked against (`shop.profile`): *Custom* (the form's machine, axes and tools, converted to a profile; its min wall / min drill / drill depth limits aren't used, because thresholds belong in rule overrides, D-33), a shared profile `../shops/<id>.yaml` with one of its machines, or *Auto-select* (`../shops/presets/auto_select.py` picks a machine and tool set per part from generic or one shop's presets; the pick and any feature no preset tool cuts are in the notice). Custom is the default |
-| Fix proposals | **Designer agent** (`../designer`, `backend/designer.py`, on `DFM_PROVIDER`: OpenAI by default, or Claude): an LLM answers the validator's brief with a whole-script code edit, checked by the designer's guard and rebuilt before it reaches the editor. The status line shows its reasons and trade-offs. Intents go to it as notes only: nothing blocks a fix that moves a labelled face, and labels aren't critical features yet. Fixes have no cost shown in advance |
-| Cost | **Cost model** (`../cost-model`, rule estimator) with `../shops/fabricad.yaml` rates: per piece, aluminium and steel only. The Machinist screen's rate fields aren't used, and neither is a chosen profile's `costing` (the shared profiles all copy FabriCAD's today). Fix savings = cost model on the fixed code minus now |
-| Lead time | **Placeholder**: 5 days. Nothing predicts lead time |
+| Whole-part checks | `backend/sanity.py`, before the validator's cards, all HIGH: more or fewer than one solid (PART-01), an invalid or non-manifold solid (PART-02), under 2 mm across, i.e. drawn in metres or inches (PART-03), bigger than the machine's travel in any orientation (PART-04: the Custom form's travel, or the profile machine's `envelope_mm`), bigger than the brief's max size (PART-05). The agent isn't asked to fix these |
+| Fix proposals | **Designer agent** (`../designer`, `backend/designer.py`, on `DFM_PROVIDER`: OpenAI by default, or Claude): an LLM answers the validator's brief with a whole-script code edit, checked by the designer's guard and rebuilt before it reaches the editor. The status line shows its reasons and trade-offs. Intents go to it as notes only: nothing blocks a fix that moves a labelled face, and labels aren't critical features yet. Fixes have no cost shown in advance. A one-card fix gets a brief with only that card's issues and a scope note. Each applied change is logged: the designer sees the diff with an Undo, the machinist a "Changes by the designer agent" list, and the export includes them |
+| Price | **Cost model** shop quote (`../cost-model`, rule estimator, `docs/shop-profile.md` "Shop quote") at the brief's quantity, all five materials: programming and setup per job, machining, loading, deburring and stock per piece, plus what it leaves out and anything it couldn't price (undercuts, turned parts). Process times from `../shops/fabricad.yaml`; the Machinist screen's machine rate, labour rate and stock $/kg replace its placeholder rates, whichever profile checks the part. A chosen profile's own `costing` isn't used. No lead time is shown: nothing predicts it |
+| Machinist limits | The Custom form's min wall, min drill and max drill depth become a rule override file (`checks.LIMITS`: W-01.1/.2 and H-06.1/.2, H-04, H-03.1). Empty = the ruleset's value, shown in grey |
+| Export | "Download this check": a Markdown report (price, issues with the shop's calls and notes, intent, AI changes, code) or all of it as JSON |
 | Point labels, envelope, priorities | Captured and passed along; not enforced by the stub |
-| Multi-user | One browser session; designer and machinist switch roles |
+| Multi-user | One browser session; designer and machinist switch roles. Work is kept in that browser only |
 
 ## The old Gradio app
 
@@ -105,5 +115,6 @@ Each generation (`/api/fix`, `/api/fix_all`, `/api/review`) returns a `usage` bl
 ## Pitfalls
 
 - **CadQuery 2.5.2 segfaults on import if the `vtk` package is also installed.** The macOS `cadquery-ocp` 7.7.2 wheel ships its own VTK in `vtkmodules/`; a separate `vtk` (e.g. 9.6.2, left over from a CadQuery 2.8 venv) overwrites it. Fix: `pip uninstall vtk cadquery-ocp-proxy && pip install --force-reinstall --no-deps cadquery-ocp==7.7.2`.
+- **A converted file is not the original.** CADENA reconstructs the shape; small holes are the usual loss. Over ~1 mm deviation the notice says so; the checks and price are for the reconstruction.
 - **Fix savings from the rule cost model are not DFM effort.** It prices clamps, features and removed volume with the largest tool that fits, so a tighter corner or a thinner wall costs about the same. A fix changes the price by dollars only when it changes the feature or clamp count (e.g. removing the motor plate's side hole drops a drilling clamp: −$1.86).
 - **CadQuery's `Shape.BoundingBox()` uses the shape's mesh once it has one.** Pricing meshes the part, so the bounding box then came out 0.018 mm larger, and a second `predict()` on the same shape priced the 72 mm³ slab as an extra −Z feature and clamp (+$2.24 on the sensor bracket). The cost model now computes exact bounding boxes (`cost-model` @ 2cb6111); `backend/cost.py` still passes `part.shape.copy()` so pricing never touches the cached part.

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { aiCost, kTok, money, usageTitle } from '../lib/format'
 
 const VERDICT = { confirm: ['Shop confirms', 'high'], handle: ['Shop can handle it', 'ok'], discuss: ['Shop wants to discuss', 'info'] }
+const VERDICT_MINE = { confirm: 'You confirmed', handle: 'You can handle it', discuss: 'You want to discuss' }
 
 export const ISSUE_COLORS = { high: '#D9480F', medium: '#E8A317', ok: '#2F7D57' }
 
@@ -83,7 +84,7 @@ export function MachinistIssue({ iss, thread, selected, onClick }) {
       <div className="iss-top">
         <span className={`chip ${iss.severity}`}>{iss.severity}</span>
         <span className="chip ghost">{iss.check}</span>
-        {v ? <span className={`chip ${VERDICT[v][1]}`}>{VERDICT[v][0].replace('Shop', 'You')}</span> : <span className="chip ghost">awaiting you</span>}
+        {v ? <span className={`chip ${VERDICT[v][1]}`}>{VERDICT_MINE[v]}</span> : <span className="chip ghost">awaiting you</span>}
         <span className="iss-id">{iss.id}</span>
       </div>
       <h3>{iss.title}</h3>
@@ -91,7 +92,7 @@ export function MachinistIssue({ iss, thread, selected, onClick }) {
       <div className="kv">
         <span>Measured <b>{m}</b></span><span>Rule <b>{lim}</b> · {src}</span>
         <span>Faces <b>{iss.face_ids.join(', ') || '—'}</b></span>
-        {fx && <span>Proposed <b>{fx.param} = {JSON.stringify(fx.new_value)}</b></span>}
+        {fx?.param && <span>Proposed <b>{fx.param} = {JSON.stringify(fx.new_value)}</b></span>}
       </div>
       {fx?.conflicts?.filter((c) => c.effect === 'blocks').map((c, i) => (
         <div key={i} className="conflict blocks"><b>Designer locked</b> {c.target} · {c.label}{c.why ? `: “${c.why}”` : '.'} The proposed fix can't be used; suggest another way.</div>
@@ -147,23 +148,54 @@ export function Metrics({ report, base, role, usage }) {
   const s = report?.summary
   if (!s) return null
   const b = base?.summary || {}
+  const qty = s.quote?.quantity
+  const price = ['Price each', money(s.est_cost_usd), role === 'designer'
+    ? delta(s.est_cost_usd, b.est_cost_usd, { isMoney: true }) : <div className="d">for {qty ?? '—'} · shop quote</div>,
+    s.quote ? `Shop quote for ${qty}: ${money(s.quote.job_total_usd)} in total. See the breakdown below.` : 'No price: see the notice'] 
   const cells = role === 'designer' ? [
-    ['Unit cost', money(s.est_cost_usd), delta(s.est_cost_usd, b.est_cost_usd, { isMoney: true })],
-    ['Lead time', <>{s.est_lead_days}<small>days</small></>, delta(s.est_lead_days, b.est_lead_days, { unit: ' d' })],
+    price,
     ['Issues', <>{s.issue_count}<small>{s.high_count} high</small></>, delta(s.issue_count, b.issue_count)],
     ['Clamps', s.clamps ?? '—', delta(s.clamps, b.clamps)],
     ['AI cost', aiCost(usage) ?? '—', usage
       ? <><div className="d tok">{kTok(usage.input_tokens)} in</div><div className="d tok">{kTok(usage.output_tokens)} out</div></>
       : <div className="d">none yet</div>, usage && usageTitle(usage)],
   ] : [
-    ['Clamps', s.clamps ?? '—', <div className="d">milling + drilling</div>],
-    ['Cycle time', <>{s.cycle_min ?? '—'}<small>min</small></>, <div className="d">incl. setup</div>],
+    ['Setups', s.clamps ?? '—', <div className="d">clamps</div>],
+    ['Cutting', <>{s.cycle_min ?? '—'}<small>min</small></>, <div className="d">per piece</div>],
     ['Tools', <span className="mono" style={{ fontSize: 15 }}>{s.tools.join(' ') || '—'}</span>, <div className="d">tool Ø mm</div>],
-    ['Unit cost', money(s.est_cost_usd), <div className="d">cost model · per piece</div>],
+    price,
   ]
   return (
     <div className="metrics">
       {cells.map(([k, v, d, title]) => <div key={k} title={title || undefined}><div className="label">{k}</div><div className="v">{v}</div>{d}</div>)}
+    </div>
+  )
+}
+
+// The shop quote behind "Price each": per job, per piece, what it leaves out, and what it couldn't price.
+export function QuoteBreakdown({ report }) {
+  const [open, setOpen] = useState(false)
+  const q = report?.summary?.quote
+  if (!q) return null
+  const rows = [...Object.entries(q.per_job_usd).map(([k, v]) => [`${k[0].toUpperCase() + k.slice(1)} · per job`, v / q.quantity, v]),
+    ...Object.entries(q.per_piece_breakdown_usd).map(([k, v]) => [k[0].toUpperCase() + k.slice(1), v, v * q.quantity])]
+  return (
+    <div className="quote">
+      {money(q.per_piece_usd)} each for {q.quantity} in {q.material}, {money(q.job_total_usd)} in total
+      <button className="link-btn" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide breakdown' : 'Breakdown'}</button>
+      {q.not_priced.length > 0 && <div className="np">Not in this price: {q.not_priced.join('; ')}</div>}
+      {open && (
+        <>
+          <table><tbody>
+            <tr><td /><td className="n">each</td><td className="n">job of {q.quantity}</td></tr>
+            {rows.map(([k, each, job]) => <tr key={k}><td>{k}</td><td className="n">{money(each)}</td><td className="n">{money(job)}</td></tr>)}
+            <tr className="sum"><td>Total</td><td className="n">{money(q.per_piece_usd)}</td><td className="n">{money(q.job_total_usd)}</td></tr>
+          </tbody></table>
+          <div className="ex">Stock {q.stock_mm.join(' × ')} mm, {q.stock_kg} kg. Programming {q.times_min.programming} min and setup {q.times_min.setup} min
+            are paid once per job; cutting {q.times_min.machine_per_piece} min, loading and deburring per piece. Rates: the machinist&apos;s, else placeholders
+            from the FabriCAD profile. Not included: {q.excludes.join('; ')}.</div>
+        </>
+      )}
     </div>
   )
 }
@@ -173,8 +205,7 @@ const diff = (now, was) => (now == null || was == null ? 0 : now - was)
 export function CompareTable({ base, now }) {
   const b = base.summary, n = now.summary
   const rows = [
-    ['Unit cost', money(b.est_cost_usd), money(n.est_cost_usd), diff(n.est_cost_usd, b.est_cost_usd), true],
-    ['Lead time (days)', b.est_lead_days, n.est_lead_days, n.est_lead_days - b.est_lead_days],
+    ['Price each', money(b.est_cost_usd), money(n.est_cost_usd), diff(n.est_cost_usd, b.est_cost_usd), true],
     ['Open issues', b.issue_count, n.issue_count, n.issue_count - b.issue_count],
     ['Clamps', b.clamps ?? '—', n.clamps ?? '—', diff(n.clamps, b.clamps)],
   ]

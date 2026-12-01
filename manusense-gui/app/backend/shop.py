@@ -1,6 +1,7 @@
 """Default machine-shop profile. The machinist edits this in the Machinist view.
 
-Values are placeholders until the team collects real numbers from a machinist.
+The tools and travel are placeholders until the team collects real numbers from a machinist. The material isn't
+here: the designer's brief names it, and the part is checked and priced in that material.
 """
 import copy
 
@@ -8,12 +9,15 @@ DEFAULT_SHOP = {
     "name": "Shop A",
     "machine": "3-axis vertical mill",
     "axes": 3,
-    "material": "Aluminum 6061",
-    "min_wall_mm": 1.5,
-    "min_drill_mm": 1.5,
-    "max_drill_depth_ratio": 6,      # depth / diameter
-    "rate_usd_hr": 85,
-    "setup_usd": 45,
+    "travel_mm": [762, 406, 508],    # X Y Z, a Haas VF-2 class mill
+    # Shop limits: None = the ruleset's own value. Set ones become rule overrides (checks.LIMITS).
+    "min_wall_mm": None,
+    "min_drill_mm": None,
+    "max_drill_depth_ratio": None,   # depth / diameter
+    # Pricing: None = the cost model profile's rate (cost.defaults()); stock price per material in USD/kg.
+    "machine_rate_usd_hr": None,
+    "labour_rate_usd_hr": None,
+    "stock_usd_kg": {},
     "tools": [
         # tool id, type, diameter mm, max reach mm (usable cutting depth)
         ["T01", "Flat end mill", 3.0, 12.0],

@@ -5,10 +5,56 @@ import { BriefSummary } from './CheckScreen'
 import { LabelRow } from './IntentPanel'
 import { labeledSets, PartHead } from './IntentScreen'
 import PartViewer from './PartViewer'
-import { issueAt, issueFaceColors, MachinistIssue, Metrics } from './Issues'
+import { issueAt, issueFaceColors, MachinistIssue, Metrics, QuoteBreakdown } from './Issues'
 
 const VERDICTS = [['confirm', 'Confirm the flag'], ['handle', 'We can handle it'], ['discuss', 'Needs discussion']]
-const MATERIALS = ['Aluminum 6061', 'Aluminum 7075', 'Steel 1018', 'Stainless 304', 'Delrin (POM)']
+
+// The shop's rates and stock prices: they set the quote whichever profile checks the part. Empty = placeholder.
+function Pricing({ d, set, defs }) {
+  const p = defs?.pricing || {}
+  const num = (v) => (v === '' ? null : Number(v))
+  return (
+    <>
+      <div className="row">
+        <div className="field"><span className="label">Machine rate ($/h)</span>
+          <input className="input mono" type="number" step={5} placeholder={p.machine_rate_usd_hr} value={d.machine_rate_usd_hr ?? ''}
+            onChange={(e) => set({ machine_rate_usd_hr: num(e.target.value) })} /></div>
+        <div className="field"><span className="label">Labour rate ($/h)</span>
+          <input className="input mono" type="number" step={5} placeholder={p.labour_rate_usd_hr} value={d.labour_rate_usd_hr ?? ''}
+            onChange={(e) => set({ labour_rate_usd_hr: num(e.target.value) })} /></div>
+      </div>
+      <div className="field"><span className="label">Stock price ($/kg)</span>
+        <table className="t tools"><tbody>
+          {(defs?.materials || []).map((m) => (
+            <tr key={m}><td>{m}</td><td><input type="number" step={0.5} placeholder={p.stock_usd_kg?.[m]} value={d.stock_usd_kg?.[m] ?? ''}
+              onChange={(e) => set({ stock_usd_kg: { ...d.stock_usd_kg, [m]: num(e.target.value) } })} /></td></tr>
+          ))}
+        </tbody></table>
+        <span className="hint">Machine time is billed at the machine rate; programming, setup, loading and deburring at the labour rate.
+          Grey values are placeholders, not a real shop&apos;s.</span>
+      </div>
+    </>
+  )
+}
+
+// What the designer agent changed on this part, so the shop sees AI edits it didn't ask for.
+function AiLog({ s }) {
+  if (!s.aiLog.length) return null
+  return (
+    <div className="panel">
+      <Sec no="" title="Changes by the designer agent" aside={`${s.aiLog.length}`} />
+      <div className="ai-log">
+        {s.aiLog.map((e) => (
+          <div key={e.id} className={`e ${e.undone ? 'undone' : ''}`}>
+            <div className="h"><b>{e.id}</b><span>{e.card}</span>{e.undone && <span className="chip ghost">undone</span>}</div>
+            <div className="hint">{(e.proposal?.changes || []).map((c) => `${c.parameter} ${c.old} → ${c.new}`).join(' · ')
+              || e.proposal?.code_edit?.reason || 'code edit'}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function ShopPanel({ s }) {
   const [d, setD] = useState(s.shop)
@@ -16,11 +62,13 @@ function ShopPanel({ s }) {
   useEffect(() => setD(s.shop), [s.shop])
   if (!d) return null
   const set = (patch) => { setD({ ...d, ...patch }); setSaved(false) }
-  const setTool = (i, j, v) => { const tools = d.tools.map((r) => [...r]); tools[i][j] = j >= 2 ? (v === '' ? '' : Number(v)) : v; set({ tools }) }
-  const numField = (key, label, step = 0.5) => (
+  const defs = s.boot?.shopDefaults
+  const limitField = (key, label, step) => (
     <div className="field"><span className="label">{label}</span>
-      <input className="input mono" type="number" step={step} value={d[key]} onChange={(e) => set({ [key]: Number(e.target.value) })} /></div>
+      <input className="input mono" type="number" step={step} placeholder={defs?.limits?.[key]} value={d[key] ?? ''}
+        onChange={(e) => set({ [key]: e.target.value === '' ? null : Number(e.target.value) })} /></div>
   )
+  const setTool = (i, j, v) => { const tools = d.tools.map((r) => [...r]); tools[i][j] = j >= 2 ? (v === '' ? '' : Number(v)) : v; set({ tools }) }
   // A shared shop profile (../shops/*.yaml) or auto-selection replaces the form's machine and tools.
   const choice = (s.boot?.shops || []).find((p) => p.id === d.profile)
   const pickProfile = (id) => {
@@ -44,8 +92,6 @@ function ShopPanel({ s }) {
               <select className="select" value={d.machine} onChange={(e) => set({ machine: e.target.value })}>
                 {choice.machines.map((m) => <option key={m}>{m}</option>)}</select></div>
           )}
-          <div className="field"><span className="label">Material</span>
-            <select className="select" value={d.material} onChange={(e) => set({ material: e.target.value })}>{MATERIALS.map((m) => <option key={m}>{m}</option>)}</select></div>
         </>
       ) : (<>
       <div className="row">
@@ -55,11 +101,15 @@ function ShopPanel({ s }) {
       <div className="row">
         <div className="field"><span className="label">Axes</span>
           <div className="seg full">{[3, 5].map((a) => <button key={a} className={d.axes === a ? 'on' : ''} onClick={() => set({ axes: a })}>{a}-axis</button>)}</div></div>
-        <div className="field"><span className="label">Material</span>
-          <select className="select" value={d.material} onChange={(e) => set({ material: e.target.value })}>{MATERIALS.map((m) => <option key={m}>{m}</option>)}</select></div>
+        <div className="field" />
       </div>
-      <div className="row">{numField('min_wall_mm', 'Min wall (mm)')}{numField('min_drill_mm', 'Min drill (mm)', 0.1)}</div>
-      <div className="row">{numField('max_drill_depth_ratio', 'Max drill depth (× Ø)', 1)}{numField('rate_usd_hr', 'Rate ($/h)', 5)}</div>
+      <div className="field"><span className="label">Machine travel X × Y × Z (mm)</span>
+        <div className="env">{[0, 1, 2].map((i) => (
+          <input key={i} className="input mono" type="number" value={d.travel_mm?.[i] ?? ''}
+            onChange={(e) => { const t = [...(d.travel_mm || [0, 0, 0])]; t[i] = Number(e.target.value); set({ travel_mm: t }) }} />))}</div></div>
+      <div className="row">{limitField('min_wall_mm', 'Min wall (mm)', 0.1)}{limitField('min_drill_mm', 'Min drill Ø (mm)', 0.1)}</div>
+      <div className="row">{limitField('max_drill_depth_ratio', 'Max drill depth (× Ø)', 1)}<div className="field" /></div>
+      <p className="hint" style={{ margin: '-4px 0 12px' }}>Empty limits use the ruleset&apos;s values (grey). Set ones replace them in the checks.</p>
       <div className="field">
         <span className="label">Tool library</span>
         <table className="t tools">
@@ -78,8 +128,9 @@ function ShopPanel({ s }) {
           onClick={() => set({ tools: [...d.tools, [`T0${d.tools.length + 1}`, 'Flat end mill', 4, 16]] })}>+ Add tool</button>
       </div>
       </>)}
+      <Pricing d={d} set={set} defs={defs} />
       <button className="btn primary wide" onClick={() => { s.saveShop(d); setSaved(true) }}>Save shop profile</button>
-      {saved && <div className="status-line">Saved. Designers are now checked against these limits.</div>}
+      {saved && <div className="status-line">Saved. The part is re-checked and re-priced against it now.</div>}
     </div>
   )
 }
@@ -97,8 +148,8 @@ export default function MachinistScreen({ s }) {
 
   const send = () => {
     if (!focus) return
-    s.setVerdict(focus.check, verdict)
-    s.postNote(focus.check, 'machinist', note); setNote('')
+    s.setVerdict(focus.key, verdict)
+    s.postNote(focus.key, 'machinist', note); setNote('')
   }
 
   return (
@@ -117,7 +168,9 @@ export default function MachinistScreen({ s }) {
             <span><i style={{ background: '#2F7D57' }} />You accepted</span><span><i style={{ background: '#A8BFE3' }} />Designer label</span>
           </div>
           <Metrics report={rep} role="machinist" />
+          <QuoteBreakdown report={rep} />
         </div>
+        <AiLog s={s} />
         <div className="panel">
           <Sec no="" title="Designer intent" aside={`${s.intents.length} label${s.intents.length === 1 ? '' : 's'}`} />
           <BriefSummary brief={s.brief} />
@@ -130,10 +183,11 @@ export default function MachinistScreen({ s }) {
 
       <div className="panel">
         <Sec no="03" title="Flags to review" aside={`${awaiting} awaiting you`} />
-        {rep && issues.length === 0 && <div className="empty good"><b>Nothing to review</b>This part passes every check in your shop profile.</div>}
+        {rep && issues.length === 0 && <div className="empty good"><b>Nothing to review</b>This part passes every check in your shop profile.
+          {s.aiLog.some((e) => !e.undone) ? ' The designer agent changed it: see "Changes by the designer agent".' : ''}</div>}
         <div className="issues">
           {issues.map((iss) => (
-            <MachinistIssue key={iss.id} iss={iss} thread={s.thread[iss.check]} selected={sel === iss.id}
+            <MachinistIssue key={iss.id} iss={iss} thread={s.thread[iss.key]} selected={sel === iss.id}
               onClick={() => { setSel(sel === iss.id ? null : iss.id); if (iss.shop_verdict) setVerdict(iss.shop_verdict) }} />
           ))}
         </div>

@@ -5,8 +5,10 @@ import { CodeEditor } from './CodePanel'
 import { LabelRow } from './IntentPanel'
 import { labeledSets, PartHead } from './IntentScreen'
 import PartViewer from './PartViewer'
-import { CompareTable, DesignerIssue, issueAt, issueFaceColors, Metrics, ReportNotice } from './Issues'
+import { CompareTable, DesignerIssue, issueAt, issueFaceColors, Metrics, QuoteBreakdown, ReportNotice } from './Issues'
 import { usageLine, usageTitle } from '../lib/format'
+import { lineDiff } from '../lib/diff'
+import { exportReport } from '../lib/export'
 
 export function BriefSummary({ brief }) {
   return (
@@ -20,11 +22,28 @@ export function BriefSummary({ brief }) {
   )
 }
 
-// What the designer agent changed and why, in one status line.
+// What the designer agent changed and why, in one status line. Items it left alone are counted, not listed: they
+// are internal ids ("F-04@internal_vertical_corner@23,23,4"), often a dozen of them.
 const proposalText = (p) => !p ? '' : [
   ...(p.code_edit ? [p.code_edit.reason] : []), ...p.changes.map((c) => `${c.parameter} ${c.old} → ${c.new}: ${c.reason}`),
-  ...p.tradeoffs.map((t) => `Trade-off: ${t}`), ...p.unresolved.map((u) => `Left alone: ${u}`),
+  ...p.tradeoffs.map((t) => `Trade-off: ${t}`),
+  ...(p.unresolved.length ? [`Left ${p.unresolved.length} item${p.unresolved.length === 1 ? '' : 's'} as they were`] : []),
 ].join(' · ')
+
+// The last agent change still in the code: what changed, and a way back.
+export function AiChange({ s }) {
+  const e = [...s.aiLog].reverse().find((x) => !x.undone)
+  if (!e || e.after !== s.builtCode) return null
+  const d = lineDiff(e.before, e.after)
+  return (
+    <div className="notice" style={{ marginTop: 12 }}>
+      <b>{e.id}: the agent changed your code</b> ({e.card}).
+      Check the change before you rely on it: it can move or resize features you didn&apos;t ask about.
+      <div className="diff">{d.map((x, k) => <div key={k} className={x.t === '-' ? 'del' : x.t === '+' ? 'add' : ''}>{x.t === '…' ? '  …' : `${x.t} ${x.line}`}</div>)}</div>
+      <button className="btn small" style={{ marginTop: 8 }} disabled={!!s.busy || s.building} onClick={() => s.undoAi(e.id)}>Undo this change</button>
+    </div>
+  )
+}
 
 const BUSY = {
   fix: 'The designer agent is working on a change (it inspects the part and re-checks candidates; a few minutes)…',
@@ -35,7 +54,7 @@ const BUSY = {
 export default function CheckScreen({ s, goIntent }) {
   const [sel, setSel] = useState(null)
   const [note, setNote] = useState('')
-  const [msg, setMsg] = useState('')
+  const [msg, setMsg] = useState(null)       // {text, err}
   const [usage, setUsage] = useState(null)   // shown under the status line after a generation
   const rep = s.report
   const issues = rep?.issues || []
@@ -43,31 +62,34 @@ export default function CheckScreen({ s, goIntent }) {
   const labeled = useMemo(() => labeledSets(s.intents), [s.intents])
   const tax = s.boot?.taxonomy
   const open = rep?.summary?.issue_count
+  const ai = s.boot?.status?.ai
+  const noAi = ai && !ai.ok
+  const fixable = (i) => i.suggested_fix && !i.suggested_fix.blocked_by_intent
 
   const applyOne = async () => {
-    const target = focus || issues.find((i) => i.suggested_fix && !i.suggested_fix.blocked_by_intent)
+    const target = focus || issues.find(fixable)
     if (!target) return
-    setMsg(''); setUsage(null)
-    try { const r = await s.applyFix(target.id); setSel(null); setUsage(r.usage); setMsg(`Applied to ${target.id}: ${proposalText(r.proposal)}`) }
-    catch (e) { setMsg(`No change applied: ${e.message}`) }
+    setMsg(null); setUsage(null)
+    try { const r = await s.applyFix(target.id); setSel(null); setUsage(r.usage); setMsg({ text: `Applied to ${target.id}: ${proposalText(r.proposal)}` }) }
+    catch (e) { setMsg({ text: `No change applied: ${e.message}`, err: true }) }
   }
   const applyAll = async () => {
-    setMsg(''); setUsage(null)
+    setMsg(null); setUsage(null)
     try {
       const r = await s.applyAll(); setSel(null); setUsage(r.usage)
-      setMsg(r.proposal ? `Addressed ${r.applied.length} flag${r.applied.length === 1 ? '' : 's'}: ${proposalText(r.proposal)}`
-        : 'Nothing left to fix: every open flag is accepted by the shop.')
-    } catch (e) { setMsg(`No change applied: ${e.message}`) }
+      setMsg({ text: r.proposal ? `Addressed ${r.applied.length} flag${r.applied.length === 1 ? '' : 's'}: ${proposalText(r.proposal)}`
+        : 'Nothing left for the agent: every open flag is accepted by the shop or needs a change by hand.' })
+    } catch (e) { setMsg({ text: `No change applied: ${e.message}`, err: true }) }
   }
   const review = async () => {
-    setMsg(''); setUsage(null)
-    try { const r = await s.reviewNow(); setUsage(r.usage); setMsg('Reviewed by the validator agent: judgment calls settled where the evidence allowed.') }
-    catch (e) { setMsg(e.message) }
+    setMsg(null); setUsage(null)
+    try { const r = await s.reviewNow(); setUsage(r.usage); setMsg({ text: 'Reviewed by the validator agent: judgment calls settled where the evidence allowed.' }) }
+    catch (e) { setMsg({ text: e.message, err: true }) }
   }
   const send = () => {
     const iss = focus || issues[0]
     if (!iss) return
-    s.postNote(iss.check, 'designer', note); setNote('')
+    s.postNote(iss.key, 'designer', note); setNote('')
   }
 
   return (
@@ -85,7 +107,7 @@ export default function CheckScreen({ s, goIntent }) {
           <div className="panel">
             <Sec no="" title="Current code" aside={s.changed ? 'edited since rev A' : 'rev A'} />
             <CodeEditor value={s.builtCode} readOnly height={260} />
-            <p className="hint" style={{ margin: '8px 0 0' }}>Checked against <b>{s.shop?.name} · {s.shop?.machine}</b>, {s.shop?.material}{s.shopSaved ? ' · profile updated by the machinist' : ''}.</p>
+            <p className="hint" style={{ margin: '8px 0 0' }}>Checked against <b>{s.shop?.name} · {s.shop?.machine}</b>, in {s.brief.material}{s.shopSaved ? ' · profile updated by the machinist' : ''}.</p>
           </div>
         </div>
 
@@ -100,7 +122,11 @@ export default function CheckScreen({ s, goIntent }) {
             <span><i style={{ background: '#2F7D57' }} />Accepted by shop</span><span><i style={{ background: '#A8BFE3' }} />Your label</span>
           </div>
           <Metrics report={rep} base={s.changed ? s.baseReport : null} role="designer" usage={s.lastUsage} />
+          <QuoteBreakdown report={rep} />
           <ReportNotice report={rep} />
+          {rep && <p className="hint" style={{ margin: '10px 0 0' }}>Download this check:{' '}
+            <button className="link-btn" onClick={() => exportReport(s, 'md')}>report (Markdown)</button>{' · '}
+            <button className="link-btn" onClick={() => exportReport(s, 'json')}>data (JSON)</button></p>}
         </div>
 
         <div className="panel">
@@ -113,27 +139,29 @@ export default function CheckScreen({ s, goIntent }) {
             : <div className="empty"><b>Not checked</b>The validator could not check this part; see the notice under the model.</div>)}
           <div className="issues">
             {issues.map((iss) => (
-              <DesignerIssue key={iss.id} iss={iss} thread={s.thread[iss.check]} selected={sel === iss.id}
+              <DesignerIssue key={iss.id} iss={iss} thread={s.thread[iss.key]} selected={sel === iss.id}
                 onClick={() => setSel(sel === iss.id ? null : iss.id)} />
             ))}
           </div>
           {issues.length > 0 && (
             <>
               <div className="actions">
-                <button className="btn primary" disabled={!!s.busy || (focus ? (!focus.suggested_fix || focus.suggested_fix.blocked_by_intent)
-                  : !issues.some((i) => i.suggested_fix && !i.suggested_fix.blocked_by_intent))} onClick={applyOne}>
+                <button className="btn primary" disabled={noAi || !!s.busy || (focus ? !fixable(focus) : !issues.some(fixable))} onClick={applyOne}
+                  title={focus && !focus.suggested_fix ? 'A whole-part problem: change the code by hand.' : undefined}>
                   {focus ? `Ask the agent to fix · ${focus.id}` : 'Ask the agent to fix the first flag'}
                 </button>
-                <button className="btn" disabled={!!s.busy} onClick={applyAll}>Fix all with the designer agent</button>
-                <button className="btn" disabled={!!s.busy || rep?.reviewed} onClick={review}>
+                <button className="btn" disabled={noAi || !!s.busy || !issues.some(fixable)} onClick={applyAll}>Fix all with the designer agent</button>
+                <button className="btn" disabled={noAi || !!s.busy || rep?.reviewed} onClick={review}>
                   {rep?.reviewed ? 'Reviewed by the validator agent' : 'Review with the validator agent'}
                 </button>
               </div>
             </>
           )}
           {/* Outside the card list's block: a fix that clears every card must not hide its own result. */}
-          {s.busy && BUSY[s.busy] && <div className="status-line">{BUSY[s.busy]}</div>}
-          {msg && <div className="status-line">{msg}</div>}
+          {noAi && issues.length > 0 && <div className="hint" style={{ marginTop: 8 }}>{ai.message}</div>}
+          {s.busy && BUSY[s.busy] && <div className="status-line busy">{BUSY[s.busy]}</div>}
+          {msg && <div className={`status-line ${msg.err ? 'err' : ''}`}>{msg.text}</div>}
+          <AiChange s={s} />
           {usage && <div className="usage-line" title={usageTitle(usage)}>{usageLine(usage)}</div>}
           {issues.length > 0 && (
             <>
@@ -157,7 +185,7 @@ export default function CheckScreen({ s, goIntent }) {
             <div><div className="cap">Shop estimate</div><CompareTable base={s.baseReport} now={rep} /></div>
           </div>
         ) : <div className="empty" style={{ textAlign: 'left' }}>Nothing to compare yet. Apply a fix, or edit the code in step 1 and rebuild,
-            and rev A appears next to your current version with the change in cost and lead time.</div>}
+            and rev A appears next to your current version with the change in price and issues.</div>}
       </div>
     </>
   )

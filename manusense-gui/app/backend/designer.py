@@ -7,6 +7,8 @@ Provider: checks.PROVIDER (DFM_PROVIDER: openai by default, needs OPENAI_API_KEY
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -18,6 +20,18 @@ from dfm_designer.model import current_parameters
 from . import checks
 
 LOGS = Path(tempfile.gettempdir()) / "manusense_designer"   # log.jsonl and every image the model saw, per request
+
+
+def available() -> dict:
+    """{"ok", "provider", "message"}: whether checks.PROVIDER has credentials here. Best effort: a Claude login made
+    with `ant auth login` is assumed to work when the `ant` CLI is installed."""
+    p = checks.PROVIDER
+    ok = bool(os.environ.get("OPENAI_API_KEY")) if p == "openai" else \
+        bool(os.environ.get("ANTHROPIC_API_KEY") or shutil.which("ant")) if p == "claude" else False
+    need = {"openai": "OPENAI_API_KEY", "claude": "ANTHROPIC_API_KEY or `ant auth login`"}.get(p, f"a known DFM_PROVIDER, not {p!r}")
+    return {"ok": ok, "provider": p,
+            "message": None if ok else f"AI fixes and reviews aren't set up on this server (it needs {need}). "
+                                       "Fix the part by hand using each card."}
 
 
 class FixError(RuntimeError):
@@ -52,9 +66,13 @@ def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: 
         runs = Path(tmp) / "runs"   # the designer compares candidates with this iteration's report
         (runs / req["request_id"] / "iter-1").mkdir(parents=True)
         (runs / req["request_id"] / "iter-1" / "report.json").write_text(json.dumps(run["report"]), encoding="utf-8")
-        work = work_list(brief)
         if issue_ids:
-            work.issues = [i for i in work.issues if i["issue_id"] in set(issue_ids)]
+            # Only the chosen issues: the proposer reads the brief as well as the work list, and with the full
+            # brief it fixed every issue for a one-card request.
+            brief = {**brief, "issues": [i for i in brief["issues"] if i["issue_id"] in set(issue_ids)]}
+            intent_notes += ("\nScope: fix only the issues listed. Other issues of this part are out of scope: "
+                             "leave them as they are, even when evaluate_candidate reports them as NEW or persisting.")
+        work = work_list(brief)
         if not work.actionable or not work.issues:
             raise FixError(f"Nothing for the designer to fix (validator status: {brief['status']}).")
         params = current_parameters(req, Path("."))
