@@ -66,13 +66,16 @@ export default function CheckScreen({ s, goIntent }) {
   const noAi = !!s.boot && !ai.ok
   const fixable = (i) => i.suggested_fix && !i.suggested_fix.blocked_by_intent
 
-  const applyOne = async () => {
-    const target = focus || issues.find(fixable)
-    if (!target) return
-    setMsg(null); setUsage(null)
+  const [fixing, setFixing] = useState(null)   // the card whose own fix is running
+  const applyOne = async (target) => {
+    setMsg(null); setUsage(null); setFixing(target.id)
     try { const r = await s.applyFix(target.id); setSel(null); setUsage(r.usage); setMsg({ text: `Applied to ${target.id}: ${proposalText(r.proposal)}` }) }
-    catch (e) { setMsg({ text: `No change applied: ${e.message}`, err: true }) }
+    catch (e) { setMsg({ text: `No change applied to ${target.id}: ${e.message}`, err: true }) }
+    finally { setFixing(null) }
   }
+  // Why a card's fix button is off, or null when it can run.
+  const fixWhy = (iss) => (noAi ? 'Add your API key under "API keys" to use the agent.'
+    : iss.suggested_fix?.blocked_by_intent ? 'Blocked by one of your locked labels.' : null)
   const applyAll = async () => {
     setMsg(null); setUsage(null)
     try {
@@ -142,17 +145,14 @@ export default function CheckScreen({ s, goIntent }) {
           <div className="issues">
             {issues.map((iss) => (
               <DesignerIssue key={iss.id} iss={iss} thread={s.thread[iss.key]} selected={sel === iss.id}
-                onClick={() => setSel(sel === iss.id ? null : iss.id)} />
+                onClick={() => setSel(sel === iss.id ? null : iss.id)}
+                fix={{ run: () => applyOne(iss), disabled: !!s.busy || !fixable(iss) || noAi, working: fixing === iss.id, why: fixWhy(iss) }} />
             ))}
           </div>
           {issues.length > 0 && (
             <>
               <div className="actions">
-                <button className="btn primary" disabled={noAi || !!s.busy || (focus ? !fixable(focus) : !issues.some(fixable))} onClick={applyOne}
-                  title={focus && !focus.suggested_fix ? 'A whole-part problem: change the code by hand.' : undefined}>
-                  {focus ? `Ask the agent to fix · ${focus.id}` : 'Ask the agent to fix the first flag'}
-                </button>
-                <button className="btn" disabled={noAi || !!s.busy || !issues.some(fixable)} onClick={applyAll}>Fix all with the designer agent</button>
+                <button className="btn primary" disabled={noAi || !!s.busy || !issues.some(fixable)} onClick={applyAll}>Fix all with the designer agent</button>
                 <button className="btn" disabled={noAi || !!s.busy || rep?.reviewed} onClick={review}>
                   {rep?.reviewed ? 'Reviewed by the validator agent' : 'Review with the validator agent'}
                 </button>

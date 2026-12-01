@@ -79,7 +79,7 @@ def test_only_user_keys_are_used_and_never_echoed():
     assert bad.status_code == 400 and "not a key" not in bad.text
     fake = "sk-test-" + "x" * 40   # a well-formed key OpenAI rejects: one cheap 401, no generation
     r = client.post("/api/fix_all", json=body, headers={"X-LLM-Provider": "openai", "X-LLM-Key": fake})
-    assert r.status_code == 502 and "rejected" in r.json()["detail"] and fake not in r.text
+    assert r.status_code == 502 and "rejected your API key" in r.json()["detail"] and "sk-test" not in r.text
     r = client.post("/api/convert", json={"name": "a.stl", "data": "c29saWQ="}, headers={"X-Cadena-Key": "cdn_" + "x" * 40})
     assert r.status_code == 400 and "cdn_xxxx" not in r.text
 

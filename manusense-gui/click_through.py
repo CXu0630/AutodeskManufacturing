@@ -223,9 +223,9 @@ try:
         go_step1(page); paste(page, clean.rstrip() + "\npart = part.union(cq.Workplane().box(10, 10, 10).translate((100, 0, 0)))\n")
         click_check(page); t = to_check(page); shot(page, "10_two_solids")
         check("two bodies: 'separate solids' card", "2 separate solids" in t, flat(t))
-        page.locator(".iss", has_text="separate solids").first.click()
-        fix = page.get_by_role("button", name=re.compile("Ask the agent to fix"))
-        check("two bodies: the agent can't be asked to fix it", fix.is_disabled())
+        card = page.locator(".iss", has_text="separate solids").first
+        check("two bodies: the agent can't be asked to fix it", card.get_by_role("button", name=re.compile("Ask the agent")).count() == 0
+              and "change it in the code by hand" in card.inner_text())
 
         # 11. Without the user's AI key the AI buttons are off and say why.
         allfix = page.get_by_role("button", name="Fix all with the designer agent")
@@ -275,10 +275,13 @@ try:
         page.get_by_role("button", name="Save").click()
         allfix = page.get_by_role("button", name="Fix all with the designer agent")
         check("user key: Fix all is enabled", allfix.is_enabled())
+        check("user key: each card has its own fix button, enabled",
+              page.locator(".iss .card-fix button").count() == page.locator(".iss").count()
+              and page.locator(".iss .card-fix button").first.is_enabled())
         allfix.click()
         page.wait_for_selector(".status-line.err", timeout=120_000); shot(page, "15_bad_key")
         err = page.locator(".status-line.err").inner_text()
-        check("user key: a rejected key fails in red, without the key", "rejected" in err and fake not in err, flat(err))
+        check("user key: a rejected key fails in red, without the key", "rejected your API key" in err and "sk-test" not in err, flat(err))
         stored = page.evaluate("() => JSON.stringify({...localStorage}) + JSON.stringify({...sessionStorage})")
         check("user key: kept for this tab only, not with the saved work",
               fake not in page.evaluate("() => localStorage.getItem('manusense.v1') || ''")

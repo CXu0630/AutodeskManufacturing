@@ -61,7 +61,8 @@ function Related({ items, machinist }) {
 
 const meas = (iss) => [`${iss.measured.value} ${iss.measured.unit}`, `${iss.limit.value} ${iss.limit.unit}`, iss.limit.source || '']
 
-export function DesignerIssue({ iss, thread, selected, onClick }) {
+// fix: {run, disabled, working, why} for the card's own "Ask the agent to fix this" button (absent: no button).
+export function DesignerIssue({ iss, thread, selected, onClick, fix }) {
   const v = iss.shop_verdict
   const sev = v === 'handle' ? 'ok' : iss.severity
   const fx = iss.suggested_fix
@@ -101,6 +102,13 @@ export function DesignerIssue({ iss, thread, selected, onClick }) {
           {c.why && <div style={{ opacity: 0.85 }}>“{c.why}”</div>}
         </div>
       ))}
+      {fix && (iss.suggested_fix ? (
+        <div className="card-fix">
+          <button className="btn small" disabled={fix.disabled} title={fix.why || undefined}
+            onClick={(e) => { e.stopPropagation(); fix.run() }}>{fix.working ? 'The agent is working on this…' : 'Ask the agent to fix this'}</button>
+          {fix.why && selected && !fix.working && <span className="hint">{fix.why}</span>}
+        </div>
+      ) : <div className="card-fix hint">A whole-part problem: change it in the code by hand.</div>)}
       <Thread msgs={thread} />
     </div>
   )

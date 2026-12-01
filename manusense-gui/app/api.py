@@ -27,6 +27,15 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http
                    allow_methods=["*"], allow_headers=["*"])
 
 
+def _plain(err: Exception) -> str:
+    """An agent error for the user: a rejected key in one sentence instead of the SDK's text (which also echoes
+    part of the key)."""
+    msg = str(err)
+    if "credentials rejected" in msg or "401" in msg and "API key" in msg:
+        return 'The AI provider rejected your API key: check it under "API keys" in the top bar.'
+    return msg
+
+
 def _keys(fn, headers):
     """keys.llm or keys.cadena on a request's headers; 400 (without the key) when a header can't be a key."""
     try:
@@ -84,7 +93,7 @@ def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str
             body["code"], shop, body.get("material") or stub.DEFAULT_MATERIAL,
             designer.notes(body.get("intents"), body.get("brief")), issue_ids, usage=raw, llm=llm))
     except designer.FixError as e:
-        raise HTTPException(502, str(e)) from e
+        raise HTTPException(502, _plain(e)) from e
     return {**out, "usage": usage}
 
 
@@ -170,7 +179,7 @@ def review(request: Request, body: dict = Body(...)):
         report, usage = _metered("review", body, [], lambda raw: _analyze(body, review=True, usage=raw, llm=llm))
         return {"report": report, "usage": usage}
     except ReviewError as e:
-        raise HTTPException(502, f"Validator review failed: {e}") from e
+        raise HTTPException(502, f"Validator review failed: {_plain(e)}") from e
 
 
 @app.post("/api/fix_costs")
