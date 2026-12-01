@@ -30,7 +30,7 @@ const isClick = (e) => (e.delta ?? 0) < 5
 // Shift or Cmd/Ctrl adds to the selection (labels on several faces at once).
 const adds = (e) => !!(e.nativeEvent?.shiftKey || e.nativeEvent?.metaKey || e.nativeEvent?.ctrlKey || e.shiftKey || e.metaKey || e.ctrlKey)
 
-// ghost: draw this face see-through (the part's shell in See-through mode), so flagged faces inside show.
+// ghost: draw this face translucent (the part's shell in Ghosted view), so flagged faces inside show.
 function Face({ face, color, pickable, onPick, setHover, ghost }) {
   const geom = useMemo(() => {
     const g = new THREE.BufferGeometry()
@@ -77,11 +77,12 @@ function Edge({ edge, style, pickable, onPick, setHover }) {
  *  selected    {type, id} | null
  *  also        [{type, id}] more selected entities (shift-click)
  *  onPick      ({type,id}, additive) => void
- *  ghostable   show a See-through toggle: the part turns translucent and coloured (flagged or selected) faces stay
- *              solid, so ones hidden inside the part (an undercut's groove, a deep slot's floor) can be seen
+ *  ghostable   show the Ghosted toggle (default; every viewer has it): the part turns translucent and every
+ *              coloured face (flagged, labelled, selected) stays solid, so ones hidden inside the part (an
+ *              undercut's groove, a deep slot's floor) can be seen
  */
 export default function PartViewer({ mesh, mode = 'view', faceColors = {}, labeled, selected, also = [], onPick = () => {},
-  frameKey, height = 440, children, loading, showLabels = true, ghostable = false }) {
+  frameKey, height = 440, children, loading, showLabels = true, ghostable = true }) {
   const [ghost, setGhost] = useState(false)
   const [hover, setHover] = useState(null)
   useEffect(() => { document.body.style.cursor = hover ? 'pointer' : 'auto' }, [hover])
@@ -121,7 +122,7 @@ export default function PartViewer({ mesh, mode = 'view', faceColors = {}, label
           <Frame bounds={mesh.bounds} frameKey={frameKey} />
           {mesh.faces.map((f) => (
             <Face key={f.id} face={f} color={faceColor(f.id)} pickable={pickFaces} onPick={onPick} setHover={setHover}
-              ghost={ghost && !faceColors[f.id] && !isSel('face', f.id)} />
+              ghost={ghost && [C.base, C.hover, '#BDC1C0'].includes(faceColor(f.id))} />
           ))}
           {mesh.edges.map((e) => (
             <Edge key={e.id} edge={e} style={edgeStyle(e.id)} pickable={mode === 'edge'} onPick={onPick} setHover={setHover} />
@@ -145,8 +146,8 @@ export default function PartViewer({ mesh, mode = 'view', faceColors = {}, label
       {loading && <div className="loading">Building part…</div>}
       {ghostable && mesh && (
         <button className={`btn small ghost-btn ${ghost ? 'on' : ''}`} aria-pressed={ghost} onClick={() => setGhost(!ghost)}
-          title="Make the part see-through so flagged faces inside it (hidden grooves, deep floors) show">
-          {ghost ? 'See-through: on' : 'See-through'}</button>
+          title="Ghosted view: the part turns translucent so flagged or labelled faces inside it (hidden grooves, deep floors) show">
+          {ghost ? 'Ghosted: on' : 'Ghosted'}</button>
       )}
       {children}
     </div>

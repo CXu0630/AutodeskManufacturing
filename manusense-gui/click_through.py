@@ -1,7 +1,7 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
 (usability/round1/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
 verdicts, AI buttons without a key, export, reload, API keys typed into the UI, the verdict and grouped cards, removed features, the glossary,
-the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files, dropping a settings file and the see-through view (sections 8-24). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files, dropping a settings file, the ghosted view and steady tabs (sections 8-25). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
@@ -424,10 +424,19 @@ try:
               page.locator(".import-labels .check").count() == 15)
         page.get_by_role("button", name="Cancel").click()
 
-        # 24. See-through: on the closed T-slot (08) the flagged groove is inside the part; the toggle shows it.
+        # 24. Ghosted view: on the closed T-slot (08) the flagged groove is inside the part; the toggle shows it. Every
+        # viewer has the toggle (step 1's too).
         go_step1(page); paste(page, (args.parts / "08_undercut.py").read_text()); click_check(page); to_check(page)
-        page.get_by_role("button", name="See-through").first.click(); page.wait_for_timeout(500); shot(page, "24_see_through")
-        check("see-through toggle on the check view", page.get_by_role("button", name="See-through: on").first.get_attribute("aria-pressed") == "true")
+        page.get_by_role("button", name="Ghosted").first.click(); page.wait_for_timeout(500); shot(page, "24_ghosted")
+        check("ghosted toggle on the check view", page.get_by_role("button", name="Ghosted: on").first.get_attribute("aria-pressed") == "true")
+        go_step1(page)
+        check("ghosted toggle on step 1's viewer too", page.locator(".viewer .ghost-btn").count() == 1)
+
+        # 25. Switching Label geometry / Whole part doesn't move the tabs (bold active tab used to widen it).
+        xs = lambda: page.evaluate("() => [...document.querySelectorAll('.tabs button')].map(b => Math.round(b.getBoundingClientRect().x))")
+        before = xs(); page.get_by_role("button", name="Whole part").click(); after = xs()
+        page.get_by_role("button", name="Label geometry").click()
+        check("intent tabs stay put when switching", before == after == xs(), f"{before} {after}")
 
         browser.close()
 finally:

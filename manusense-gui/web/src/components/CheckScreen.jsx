@@ -119,7 +119,7 @@ export default function CheckScreen({ s, goIntent }) {
           <PartHead label={s.sampleLabel} mesh={s.mesh} from="Your part" />
           <PartViewer mesh={s.mesh} mode="view" faceColors={issueFaceColors(rep, sel)} labeled={labeled}
             onPick={(t) => { const iss = t && issueAt(rep, t.id); setSel(iss && iss.id !== sel ? iss.id : null) }}
-            frameKey={s.sampleKey} loading={s.building || s.busy} height={470} ghostable />
+            frameKey={s.sampleKey} loading={s.building || s.busy} height={470} />
           <div className="legend">
             <span><i style={{ background: '#D9480F' }} />High</span><span><i style={{ background: '#E8A317' }} />Medium</span>
             <span><i style={{ background: '#2F7D57' }} />Accepted by shop</span><span><i style={{ background: '#A8BFE3' }} />Your label</span>
