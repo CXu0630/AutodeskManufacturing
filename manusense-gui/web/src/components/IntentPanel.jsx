@@ -201,10 +201,13 @@ export default function IntentPanel({ s, selection, also = [], setSelection, onC
   return (
     <div className="panel sticky">
       <Sec no="03" title="Design intent" aside={`${s.intents.length} label${s.intents.length === 1 ? '' : 's'}`} />
-      <p className="hint" style={{ margin: '-4px 0 10px' }}>
-        <button className="link-btn" style={{ marginLeft: 0 }} disabled={!s.mesh || s.building} onClick={() => setImporting(true)}>Import settings…</button>{' · '}
-        <button className="link-btn" onClick={() => exportSettings(s)}>Export settings</button>
-        {' '}<span>(brief, labels, shop) to reuse on another revision</span></p>
+      <div className="settings-bar">
+        <button className="btn" disabled={!s.mesh || s.building} onClick={() => setImporting(true)}
+          title="Bring in a brief, labels and shop settings from another revision or part">↓ Import settings…</button>
+        <button className="btn" disabled={!s.mesh} onClick={() => exportSettings(s)}
+          title="Save this part's brief, labels and shop settings to reuse on another revision">↑ Export settings</button>
+        <span className="hint">Brief, labels and shop, from or for another revision</span>
+      </div>
       {importing && <ImportSettings s={s} onClose={() => setImporting(false)} />}
       <div className="tabs">
         <button className={tab === 'label' ? 'on' : ''} onClick={() => setTab('label')}>Label geometry<span className="count">{s.intents.length}</span></button>
