@@ -1,7 +1,7 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
 (usability/round1/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
 verdicts, AI buttons without a key, export, reload, API keys typed into the UI, the verdict and grouped cards, removed features, the glossary,
-the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files and dropping a settings file (sections 8-23). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files, dropping a settings file and the see-through view (sections 8-24). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
@@ -423,6 +423,11 @@ try:
         check("drop a settings file on Design intent: preview with 15 labels",
               page.locator(".import-labels .check").count() == 15)
         page.get_by_role("button", name="Cancel").click()
+
+        # 24. See-through: on the closed T-slot (08) the flagged groove is inside the part; the toggle shows it.
+        go_step1(page); paste(page, (args.parts / "08_undercut.py").read_text()); click_check(page); to_check(page)
+        page.get_by_role("button", name="See-through").first.click(); page.wait_for_timeout(500); shot(page, "24_see_through")
+        check("see-through toggle on the check view", page.get_by_role("button", name="See-through: on").first.get_attribute("aria-pressed") == "true")
 
         browser.close()
 finally:

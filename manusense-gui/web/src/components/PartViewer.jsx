@@ -30,7 +30,8 @@ const isClick = (e) => (e.delta ?? 0) < 5
 // Shift or Cmd/Ctrl adds to the selection (labels on several faces at once).
 const adds = (e) => !!(e.nativeEvent?.shiftKey || e.nativeEvent?.metaKey || e.nativeEvent?.ctrlKey || e.shiftKey || e.metaKey || e.ctrlKey)
 
-function Face({ face, color, pickable, onPick, setHover }) {
+// ghost: draw this face see-through (the part's shell in See-through mode), so flagged faces inside show.
+function Face({ face, color, pickable, onPick, setHover, ghost }) {
   const geom = useMemo(() => {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(face.positions, 3))
@@ -47,7 +48,8 @@ function Face({ face, color, pickable, onPick, setHover }) {
   return (
     <mesh geometry={geom} {...handlers}>
       <meshStandardMaterial color={color} roughness={0.78} metalness={0.02} side={THREE.DoubleSide}
-        polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+        polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1}
+        transparent={ghost} opacity={ghost ? 0.13 : 1} depthWrite={!ghost} />
     </mesh>
   )
 }
@@ -75,9 +77,12 @@ function Edge({ edge, style, pickable, onPick, setHover }) {
  *  selected    {type, id} | null
  *  also        [{type, id}] more selected entities (shift-click)
  *  onPick      ({type,id}, additive) => void
+ *  ghostable   show a See-through toggle: the part turns translucent and coloured (flagged or selected) faces stay
+ *              solid, so ones hidden inside the part (an undercut's groove, a deep slot's floor) can be seen
  */
 export default function PartViewer({ mesh, mode = 'view', faceColors = {}, labeled, selected, also = [], onPick = () => {},
-  frameKey, height = 440, children, loading, showLabels = true }) {
+  frameKey, height = 440, children, loading, showLabels = true, ghostable = false }) {
+  const [ghost, setGhost] = useState(false)
   const [hover, setHover] = useState(null)
   useEffect(() => { document.body.style.cursor = hover ? 'pointer' : 'auto' }, [hover])
   useEffect(() => setHover(null), [mode, mesh])
@@ -99,7 +104,7 @@ export default function PartViewer({ mesh, mode = 'view', faceColors = {}, label
     if (isSel('edge', id)) return { color: C.select, width: 4, opacity: 1 }
     if (isHov('edge', id)) return { color: C.select, width: 3, opacity: 0.85 }
     if (showLabels && lab.edge.has(id)) return { color: C.edgeLabel, width: 2.6, opacity: 1 }
-    return { color: C.edge, width: 1, opacity: mode === 'edge' ? 0.8 : 0.5 }
+    return { color: C.edge, width: 1, opacity: mode === 'edge' ? 0.8 : ghost ? 0.3 : 0.5 }
   }
 
   return (
@@ -115,7 +120,8 @@ export default function PartViewer({ mesh, mode = 'view', faceColors = {}, label
           <OrbitControls makeDefault enableDamping dampingFactor={0.12} />
           <Frame bounds={mesh.bounds} frameKey={frameKey} />
           {mesh.faces.map((f) => (
-            <Face key={f.id} face={f} color={faceColor(f.id)} pickable={pickFaces} onPick={onPick} setHover={setHover} />
+            <Face key={f.id} face={f} color={faceColor(f.id)} pickable={pickFaces} onPick={onPick} setHover={setHover}
+              ghost={ghost && !faceColors[f.id] && !isSel('face', f.id)} />
           ))}
           {mesh.edges.map((e) => (
             <Edge key={e.id} edge={e} style={edgeStyle(e.id)} pickable={mode === 'edge'} onPick={onPick} setHover={setHover} />
@@ -137,6 +143,11 @@ export default function PartViewer({ mesh, mode = 'view', faceColors = {}, label
       )}
       {!mesh && !loading && <div className="empty-v">Build the part to see it here.</div>}
       {loading && <div className="loading">Building part…</div>}
+      {ghostable && mesh && (
+        <button className={`btn small ghost-btn ${ghost ? 'on' : ''}`} aria-pressed={ghost} onClick={() => setGhost(!ghost)}
+          title="Make the part see-through so flagged faces inside it (hidden grooves, deep floors) show">
+          {ghost ? 'See-through: on' : 'See-through'}</button>
+      )}
       {children}
     </div>
   )
