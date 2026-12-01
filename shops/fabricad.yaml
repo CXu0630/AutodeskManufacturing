@@ -24,6 +24,8 @@ tools:
 materials:
   - {name: Baustahl, class: metal, tags: [mild_steel]}
   - {name: Aluminiumlegierungen, class: metal, tags: [aluminum]}
+  - {name: Stainless 304, class: metal, tags: [stainless_steel]}   # quote mode only (no FabriCAD rates)
+  - {name: Delrin (POM), class: plastic, tags: [pom]}               # quote mode only (no FabriCAD rates)
 blank_type: stock
 costing:
   currency: EUR
@@ -52,3 +54,21 @@ costing:
     - material: Aluminiumlegierungen
       milling: [[3, 89127], [8, 218361], [10, 401070], [12, 499110], [16, 561499], [20, 668451], [25, 847061], [32, 1044454], [40, 1403747]]
       drilling: [[7, 56000], [8, 80000], [10, 120000], [12, 168000], [14, 196000], [16, 256000], [20, 360000]]
+  # Shop-quote mode (predict.py --quote QTY). NOT from FabriCAD: typical small-job-shop values,
+  # set by hand 2026-12 as placeholders. Replace them with a real shop's numbers.
+  quote:
+    labour_rate_per_h: 60.0
+    programming_min: 30.0
+    programming_min_per_feature: 1.0
+    setup_min_per_clamp: 15.0
+    load_min_per_clamp: 1.0
+    deburr_min: 3.0
+    deburr_min_per_feature: 0.3
+    stock_allowance_mm: 2.0
+    material_min: 3.0
+    drill_on_mill: true       # D-61: holes drilled on the mill, in the milling clamps
+    materials:                # removal_rate_factor: FabriCAD's rates are ~4-7x a real roughing pass
+      - {material: Baustahl, density_g_cm3: 7.85, price_per_kg: 4.0, removal_rate_factor: 0.15}
+      - {material: Aluminiumlegierungen, density_g_cm3: 2.70, price_per_kg: 8.0, removal_rate_factor: 0.25}
+      - {material: Stainless 304, density_g_cm3: 8.0, price_per_kg: 9.0, rates_from: Baustahl, removal_rate_factor: 0.075}
+      - {material: Delrin (POM), density_g_cm3: 1.41, price_per_kg: 15.0, rates_from: Aluminiumlegierungen, removal_rate_factor: 0.3}

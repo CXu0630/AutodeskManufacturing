@@ -153,7 +153,7 @@ def web():
     @api.post("/predict")
     def predict_part(file: UploadFile = File(...), material: str = Form(...), model: str = Form("rule"),
                      threads_mm: str = Form(""), stock_mm: str = Form(""), counts: str = Form("decoded"),
-                     shop: str = Form(""), who: dict = Depends(auth)):
+                     shop: str = Form(""), quantity: str = Form(""), who: dict = Depends(auth)):
         import cadquery as cq
 
         from pricing import load_shop
@@ -171,6 +171,9 @@ def web():
             raise HTTPException(400, "counts: 'decoded' or 'head'")
         try:
             threads = [float(x) for x in threads_mm.split(",") if x.strip()]
+            qty = int(quantity) if quantity.strip() else None
+            if qty is not None and not 1 <= qty <= 100000:
+                raise ValueError("quantity: 1 to 100000")
             if stock_mm and not re.fullmatch(r"[0-9.]+x[0-9.]+x[0-9.]+", stock_mm):
                 raise ValueError("stock_mm: LxWxH in mm")
         except ValueError as e:
@@ -201,7 +204,7 @@ def web():
             usage[c] = used + 1
             try:
                 res = predict(part, material, model, box_stock(part, stock_mm) if stock_mm else None, prof,
-                              threads, counts)
+                              threads, counts, qty)
             except (KeyError, ValueError) as e:  # unknown material, bad stock, ...
                 raise HTTPException(400, f"{type(e).__name__}: {e}"[:2000])
         res = add_usd(res, prof["costing"]["usd_rate"])

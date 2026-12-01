@@ -10,6 +10,11 @@ Pipeline: stock (bounding box unless given) - part = removed volume, split into 
 regions. Each region is a hole (drilling) or a milling feature. Its openings give the
 approach directions; clamps = distinct primary directions per process. Counts, volumes
 and tool sizes go into the shop's step formulas (see docs/cost-model.md).
+
+Not priced (listed in `not_priced`, price still shown for the rest): volume no straight tool
+path from an opening reaches (undercuts: T-slots, dovetails, internal grooves), and parts that
+look turned (mostly surfaces of revolution about one axis). With no recognised feature the
+price is the floor: one setup and clamp (pricing.minimum_step).
 """
 
 from __future__ import annotations
@@ -22,11 +27,13 @@ from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder
 
 from approach import TOUCH_TOL, _fmt, _point_on, _snap, bbox
-from pricing import load_shop, removal_rate, removal_table, resolve_material, step_price, tool_size, tools
+from pricing import EXCLUDES, load_shop, minimum_step, removal_rate, removal_table, resolve_material, step_price, tool_size, tools
 
 ANG_TOL = 1e-3   # |cross| of unit vectors for "parallel"
 AXIS_TOL = 0.05  # mm, coaxial / on-axis
 MIN_REGION_MM3 = 1.0  # boolean slivers below this are ignored
+UNDERCUT_FRAC = 0.02  # region volume no opening sees straight on, above which it is an undercut
+TURNED_FRAC = 0.5     # area share of one axis's revolved faces above which a part looks turned
 
 
 @dataclass
@@ -52,6 +59,7 @@ class Step:
     time_min: float
     cost: float                # in the shop's currency
     breakdown: dict[str, float]
+    minimum: bool = False      # the floor step (no feature recognised)
 
 
 @dataclass
@@ -65,6 +73,8 @@ class Estimate:
     total_cost: float
     features: list[Feature]
     assumptions: list[str] = field(default_factory=list)
+    not_priced: list[str] = field(default_factory=list)  # work the price leaves out, from the geometry
+    excludes: list[str] = field(default_factory=lambda: list(EXCLUDES))  # always left out (convention)
 
 
 # ---------- geometry ----------
@@ -77,6 +87,49 @@ def _openings(region: cq.Solid, part: cq.Shape) -> dict[tuple, float]:
             d = _snap(f.normalAt(p))
             area[d] = area.get(d, 0.0) + f.Area()
     return area
+
+
+def _hidden_mm3(region: cq.Solid, part: cq.Shape) -> float | None:
+    """Volume of the region that no opening sees straight on: each opening face swept into the
+    region along its normal. A straight-in 3-axis tool can't reach what is left (an undercut).
+    None when a boolean fails (OCC on some curved faces): unknown, so nothing is flagged."""
+    span = bbox(region).DiagonalLength * 2
+    try:
+        prisms = [cq.Solid.extrudeLinear(f, f.normalAt(p) * -span) for f in region.Faces()
+                  if part.distance(cq.Vertex.makeVertex(*(p := _point_on(f)).toTuple())) > TOUCH_TOL]
+        return region.cut(*prisms).Volume() if prisms else None
+    except Exception:
+        return None
+
+
+def _turned_axis(part: cq.Shape) -> cq.Vector | None:
+    """The axis a part looks turned about: convex cylinders and cones coaxial with it make up
+    most of the outer surface, and the largest one spans the bounding box across the axis."""
+    groups: list[dict] = []
+    for f in part.Faces():
+        s = BRepAdaptor_Surface(f.wrapped)
+        t = s.GetType()
+        if t not in (GeomAbs_Cylinder, GeomAbs_Cone):
+            continue
+        ax = s.Cylinder().Axis() if t == GeomAbs_Cylinder else s.Cone().Axis()
+        o, d = cq.Vector(ax.Location()), cq.Vector(ax.Direction()).normalized()
+        p = _point_on(f)
+        radial = (p - o) - d * (p - o).dot(d)
+        if f.normalAt(p).dot(radial) <= 0:
+            continue  # concave: holes and bores
+        g = next((g for g in groups if _par(g["d"], d) and ((o - g["o"]).cross(g["d"])).Length < AXIS_TOL), None)
+        if g is None:
+            g = {"o": o, "d": d, "area": 0.0, "r": 0.0}
+            groups.append(g)
+        g["area"] += f.Area()
+        g["r"] = max(g["r"], radial.Length)
+    side = sum(f.Area() for f in part.Faces())
+    bb = bbox(part)
+    for g in groups:
+        across = [ext for ext, ax in zip((bb.xlen, bb.ylen, bb.zlen), (g["d"].x, g["d"].y, g["d"].z)) if abs(ax) < 0.9]
+        if g["area"] > TURNED_FRAC * side and across and min(across) >= 2 * g["r"] * 0.95:
+            return g["d"]
+    return None
 
 
 def _par(a: cq.Vector, b: cq.Vector) -> bool:
@@ -203,6 +256,10 @@ def estimate(part: cq.Shape | cq.Workplane, material: str, stock: cq.Shape | Non
     if not threads_mm:
         assumptions.append("no threaded holes (pass threads_mm); threads are not visible in the geometry")
     sbb = bbox(stock)
+    not_priced = []
+    if (ax := _turned_axis(part)) is not None:
+        not_priced.append(f"looks like a turned part (axis {_fmt(_snap(ax))}): lathe operations are not priced; "
+                          "priced as milling")
 
     feats: list[Feature] = []
     removed = stock.cut(part)
@@ -223,6 +280,10 @@ def estimate(part: cq.Shape | cq.Workplane, material: str, stock: cq.Shape | Non
             assumptions.append(f"region at {tuple(round(x, 1) for x in region.Center().toTuple())} has no opening; skipped")
             continue
         prim = max(op, key=op.get)
+        if (hid := _hidden_mm3(region, part) or 0.0) > max(MIN_REGION_MM3, UNDERCUT_FRAC * region.Volume()):
+            c = tuple(round(x, 1) for x in region.Center().toTuple())
+            not_priced.append(f"undercut at {c}: {hid:.0f} mm3 no straight tool path reaches "
+                              "(T-slot, dovetail or groove cutter, or a second operation); priced as straight-in")
         pv = cq.Vector(*prim)
         kind = "hole" if h else "milling"
         proc = "drilling" if h else "milling"
@@ -240,7 +301,12 @@ def estimate(part: cq.Shape | cq.Workplane, material: str, stock: cq.Shape | Non
         fs = [f for f in feats if f.kind == kind]
         if fs:
             steps.append(_step(process, fs, shop, list(threads_mm or [])))
+    if not steps:
+        m = minimum_step(shop)
+        steps.append(Step(m["process"], 0, 1, m["directions"], m["cut_min"], m["time_min"], m["cost"],
+                          m["breakdown"], minimum=True))
+        not_priced.append("no machined feature recognised: price is the minimum, one setup and clamp")
     return Estimate(mat, [round(sbb.xlen, 2), round(sbb.ylen, 2), round(sbb.zlen, 2)],
                     round(sum(f.volume_mm3 for f in feats), 1), steps,
                     round(sum(s.time_min for s in steps), 2), shop["costing"]["currency"], round(sum(s.cost for s in steps), 2),
-                    feats, assumptions)
+                    feats, assumptions, not_priced)

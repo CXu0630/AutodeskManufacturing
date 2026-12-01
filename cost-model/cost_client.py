@@ -13,7 +13,8 @@ SETUP
 
 COMMAND LINE
   python cost_client.py PART --material MATERIAL [--model rule|learned|RUN] [--threads 10,10]
-                        [--stock LxWxH] [--shop SHOP.yaml] [--counts decoded|head] [--out RESULT.json]
+                        [--stock LxWxH] [--shop SHOP.yaml] [--counts decoded|head] [--quote QTY]
+                        [--out RESULT.json]
 
     PART          a STEP file (.step/.stp), or a CadQuery script that assigns the part to
                   `result` or `part` (exported locally)
@@ -25,6 +26,7 @@ COMMAND LINE
     --stock       box stock in mm, centred on the part (default: its bounding box)
     --shop        your shop profile (shops/*.yaml, schema shop_profile/1); default shops/fabricad.yaml
     --counts      learned models: counts from decoded faces (default) or the count head
+    --quote QTY   also return a shop quote for a job of QTY parts (`quote` in the result)
 
   Prints the JSON result. Exit code 0 on success, 1 on any error.
 
@@ -36,6 +38,10 @@ RESULT
                     the part's Shape.Faces() order). The rule model gives `centroid` instead
   rule_baseline     learned models: the rule estimator's counts and cost for the same part
   assumptions[]     what was assumed (stock, cutting time, ...)
+  not_priced[]      work the price leaves out (undercuts, turned parts, floor price)
+  excludes[]        what the FabriCAD-convention price never includes (programming, material, ...)
+  quote             with --quote: per_piece, job_total (and _usd), per_job (programming, setup),
+                    per_piece_breakdown (machining, loading, deburring, material), times_min, excludes
 
 LIMITS
   STEP up to 50 MB. Each key has a daily prediction limit (its conversion limit, counted
@@ -119,12 +125,12 @@ def _step_bytes(path: Path, timeout: int = 120) -> bytes:
 
 def predict_cost(part: str | Path, material: str, model: str = "rule", threads_mm: list[float] | None = None,
                  stock_mm: str | None = None, shop: str | Path | None = None, counts: str = "decoded",
-                 api_key: str | None = None, url: str = DEFAULT_URL) -> dict:
+                 quantity: int | None = None, api_key: str | None = None, url: str = DEFAULT_URL) -> dict:
     """Operations and price for one part (STEP file or CadQuery script). The key defaults to $CADENA_API_KEY."""
     path = Path(part)
     fields = {"material": material, "model": model, "counts": counts,
               "threads_mm": ",".join(str(t) for t in threads_mm or []), "stock_mm": stock_mm or "",
-              "shop": Path(shop).read_text() if shop else ""}
+              "shop": Path(shop).read_text() if shop else "", "quantity": quantity or ""}
     b = uuid.uuid4().hex
     body = b"".join(f"--{b}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode()
                     for k, v in fields.items())
@@ -144,6 +150,7 @@ def main() -> int:
     p.add_argument("--stock", help="box stock LxWxH in mm")
     p.add_argument("--shop", help="shop profile YAML")
     p.add_argument("--counts", choices=("decoded", "head"), default="decoded")
+    p.add_argument("--quote", type=int, metavar="QTY", help="also quote a job of QTY parts")
     p.add_argument("--out", help="also write the JSON here")
     a = p.parse_args()
     try:
@@ -155,7 +162,7 @@ def main() -> int:
         if not a.part or not a.material:
             p.error("give a part and --material, or --check")
         res = predict_cost(a.part, a.material, a.model, [float(x) for x in a.threads.split(",") if x],
-                           a.stock, a.shop, a.counts)
+                           a.stock, a.shop, a.counts, a.quote)
     except (CostError, OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

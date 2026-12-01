@@ -21,7 +21,9 @@ DEFAULT_SHOP = REPO / "shops" / "fabricad.yaml"  # project-wide default
 
 # --material aliases -> shop profile material tag (validator vocabulary, D-10)
 MATERIAL_TAGS = {"steel": "mild_steel", "mild_steel": "mild_steel", "baustahl": "mild_steel",
-                 "aluminium": "aluminum", "aluminum": "aluminum"}
+                 "aluminium": "aluminum", "aluminum": "aluminum",
+                 "stainless": "stainless_steel", "stainless_steel": "stainless_steel",
+                 "delrin": "pom", "pom": "pom", "acetal": "pom"}
 MODEL_MATERIAL = {"mild_steel": 0, "aluminum": 1}  # trained model's material input (FabriCAD's two)
 
 
@@ -109,3 +111,100 @@ def step_price(process: str, n_features: int, clamps: int, feature_cut_min: floa
     machine = p["machine_rate_per_h"] / 60 * cut
     return {"cut_min": round(cut, 3), "time_min": round(time, 3), "cost": round(personnel + machine, 2),
             "breakdown": {"personnel": round(personnel, 2), "machine": round(machine, 2)}}
+
+
+# What a FabriCAD-convention price leaves out; reported with every result so it isn't read as a quote.
+EXCLUDES = ["programming", "stock material", "deburring and finishing", "special tooling",
+            "quantity (price is per piece; setup is not spread over a batch)"]
+
+
+def minimum_step(shop: dict) -> dict:
+    """The floor when no feature is recognised: one milling setup and clamp, no cutting
+    (facing the stock is the least any machined part needs)."""
+    return {"process": "milling", "features": 0, "clamps": 1, "directions": ["+z"], "minimum": True,
+            **step_price("milling", 0, 1, 0.0, shop)}
+
+
+QUOTE_EXCLUDES = ["special tooling (T-slot, long-reach, form cutters)", "tolerances tighter than the shop's standard, "
+                  "inspection reports", "finishing (anodising, plating, heat treatment)", "shipping", "margin"]
+
+
+def quote_material(shop: dict, material: str) -> tuple[dict, dict]:
+    """(profile material, its costing.quote.materials entry) for a name or alias."""
+    m = resolve_material(shop, material)
+    q = shop["costing"].get("quote")
+    if q is None:
+        raise ValueError("shop profile has no costing.quote block, which quote mode needs (docs/shop-profile.md)")
+    qm = next((x for x in q["materials"] if x["material"] == m["name"]), None)
+    if qm is None:
+        raise ValueError(f"no costing.quote.materials entry for {m['name']!r}")
+    return m, qm
+
+
+def quote(steps: list[dict], shop: dict, material: str, stock_mm: list[float], quantity: int = 1,
+          threads_mm: list[float] = (), stock_given: bool = False) -> dict:
+    """A shop quote for a job of `quantity` parts, from per-process operations.
+
+    steps: [{process, features, clamps, directions (may be empty), feature_cut_min}], where
+    feature_cut_min is the sum of volume / removal rate at the profile's rates (as in step_price).
+    Programming and setup are per job; loading, cutting, deburring and stock are per piece.
+    """
+    if quantity < 1:
+        raise ValueError("quantity must be at least 1")
+    c = shop["costing"]
+    q = c["quote"]
+    m, qm = quote_material(shop, material)
+    speed = qm.get("removal_rate_factor", 1.0)
+    drill_on_mill = q.get("drill_on_mill", False)
+
+    n_feat = sum(s["features"] for s in steps)
+    dirs = [set(s.get("directions") or []) for s in steps]
+    if drill_on_mill and all(d or not s["features"] for d, s in zip(dirs, steps)):
+        clamps = len(set().union(*dirs)) if dirs else 0
+    else:
+        clamps = sum(s["clamps"] for s in steps)
+    clamps = max(clamps, 1)  # even a plain block is faced once
+
+    machine_cost, cut_total = 0.0, 0.0
+    for s in steps:
+        p = c[s["process"]]
+        cut = s["feature_cut_min"] / speed + p["fixed_min"]
+        if s["process"] == "milling":
+            cut += p["per_feature_min"] * s["features"]
+        else:
+            n_thr = min(len(threads_mm), s["features"])
+            cut += (sum(list(threads_mm)[:n_thr]) * p["thread_min_per_mm"]
+                    + (s["features"] - n_thr) * p["plain_hole_min"] + p.get("tool_change_min", 0.0))
+        rate = c["milling" if drill_on_mill else s["process"]]["machine_rate_per_h"]
+        machine_cost += rate / 60 * cut
+        cut_total += cut
+    if not steps:  # facing only
+        cut_total = c["milling"]["fixed_min"]
+        machine_cost = c["milling"]["machine_rate_per_h"] / 60 * cut_total
+
+    lab = q["labour_rate_per_h"] / 60
+    programming_min = q["programming_min"] + q["programming_min_per_feature"] * n_feat
+    setup_min = q["setup_min_per_clamp"] * clamps
+    load_min = q["load_min_per_clamp"] * clamps
+    deburr_min = q["deburr_min"] + q["deburr_min_per_feature"] * n_feat
+    a = 0.0 if stock_given else 2 * q.get("stock_allowance_mm", 0.0)
+    stock_dims = [round(x + a, 2) for x in stock_mm]
+    kg = stock_dims[0] * stock_dims[1] * stock_dims[2] / 1e6 * qm["density_g_cm3"]
+    material_cost = max(kg * qm["price_per_kg"], q.get("material_min", 0.0))
+
+    job = {"programming": lab * programming_min, "setup": lab * setup_min}
+    piece = {"machining": machine_cost, "loading": lab * load_min, "deburring": lab * deburr_min,
+             "material": material_cost}
+    per_piece = sum(job.values()) / quantity + sum(piece.values())
+    r2 = lambda d: {k: round(v, 2) for k, v in d.items()}
+    return {
+        "quantity": quantity, "material": m["name"], "currency": c["currency"],
+        "per_piece": round(per_piece, 2), "job_total": round(per_piece * quantity, 2),
+        "per_job": r2(job), "per_piece_breakdown": r2(piece),
+        "clamps": clamps, "drill_on_mill": drill_on_mill,
+        "times_min": {"programming": round(programming_min, 1), "setup": round(setup_min, 1),
+                      "machine_per_piece": round(cut_total, 2), "loading_per_piece": round(load_min, 1),
+                      "deburring_per_piece": round(deburr_min, 1)},
+        "stock_mm": stock_dims, "stock_kg": round(kg, 3),
+        "excludes": QUOTE_EXCLUDES,
+    }
