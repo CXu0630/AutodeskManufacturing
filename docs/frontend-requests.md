@@ -67,6 +67,7 @@ Or on the command line, as JSON: `python cost-model/predict.py part.py --materia
 | Cost breakdown (new) | `steps[]` | Per process: `features`, `clamps`, `directions`, `time_min`, `cost_usd`, `breakdown_usd` (personnel / machine) |
 | Notes (new) | `assumptions[]` | Show them, e.g. "stock = bounding box", "no threaded holes" |
 | Not priced (new) | `not_priced[]` | Show next to the price when non-empty (undercut, turned part, floor price): the price is incomplete |
+| Quote (new) | `quote` (call with `quantity`) | The price to show a designer as a quote: `quote.per_piece_usd` for the intent's quantity, `per_job_usd` and `per_piece_breakdown_usd` as the breakdown, `quote.excludes` under it. Keep `total_cost_usd` for before/after comparisons |
 | Excludes (new) | `excludes[]` | Show under the price ("excludes programming, stock material, …"), so it isn't read as a shop quote |
 | Face highlight (new) | `features[].face_ids` (learned models) | Faces of each predicted feature. The rule model gives `centroid` instead |
 

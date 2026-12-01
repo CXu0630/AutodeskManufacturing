@@ -309,6 +309,111 @@
             ]
           },
           "description": "removal rate by material, process and tool diameter"
+        },
+        "quote": {
+          "type": "object",
+          "description": "Optional. Shop-quote mode of the cost model (predict.py --quote QTY): programming and setup per job, loading, cutting, deburring and stock per piece. The FabriCAD-convention price ignores it.",
+          "properties": {
+            "labour_rate_per_h": {
+              "type": "number",
+              "minimum": 0,
+              "description": "costing.currency per hour for programming, setup, loading and deburring"
+            },
+            "programming_min": {
+              "type": "number",
+              "minimum": 0,
+              "description": "CAM programming per job"
+            },
+            "programming_min_per_feature": {
+              "type": "number",
+              "minimum": 0,
+              "description": "extra programming per feature"
+            },
+            "setup_min_per_clamp": {
+              "type": "number",
+              "minimum": 0,
+              "description": "fixturing and zeroing per clamp, per job"
+            },
+            "load_min_per_clamp": {
+              "type": "number",
+              "minimum": 0,
+              "description": "loading and unloading per clamp, per piece"
+            },
+            "deburr_min": {
+              "type": "number",
+              "minimum": 0,
+              "description": "deburring per piece"
+            },
+            "deburr_min_per_feature": {
+              "type": "number",
+              "minimum": 0,
+              "description": "extra deburring per feature, per piece"
+            },
+            "stock_allowance_mm": {
+              "type": "number",
+              "minimum": 0,
+              "description": "added to each side of a bounding-box blank"
+            },
+            "material_min": {
+              "type": "number",
+              "minimum": 0,
+              "description": "minimum stock charge per piece, costing.currency"
+            },
+            "drill_on_mill": {
+              "type": "boolean",
+              "description": "holes are drilled on the mill: drilling shares milling's clamps per direction and is billed at the milling machine rate"
+            },
+            "materials": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "material": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a materials[].name"
+                  },
+                  "density_g_cm3": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "price_per_kg": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "stock price, costing.currency per kg"
+                  },
+                  "removal_rate_factor": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "scales the removal rates (realistic vs. table rates); default 1"
+                  },
+                  "rates_from": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a materials[].name whose removal_rates_mm3_min this material uses (it has none of its own)"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "material",
+                  "density_g_cm3",
+                  "price_per_kg"
+                ]
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "labour_rate_per_h",
+            "programming_min",
+            "programming_min_per_feature",
+            "setup_min_per_clamp",
+            "load_min_per_clamp",
+            "deburr_min",
+            "deburr_min_per_feature",
+            "materials"
+          ]
         }
       },
       "additionalProperties": false,

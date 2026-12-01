@@ -86,6 +86,32 @@ cost      = personnel + machine
 
 **Output:** costs (`cost`, `breakdown`, `total_cost`) are in `costing.currency`, with the code in `currency`. The `_usd` fields are those amounts times `usd_rate`.
 
+### Shop quote
+
+Optional `costing.quote` block, read only by `--quote QTY` ([`cost-model.md`](cost-model.md#shop-quote)). The FabriCAD-convention price ignores it.
+
+| Key | Unit | Used for |
+| --- | --- | --- |
+| `labour_rate_per_h` | currency/h | Programming, setup, loading, deburring |
+| `programming_min`, `programming_min_per_feature` | min per job | CAM programming |
+| `setup_min_per_clamp` | min per job | Fixturing and zeroing, per clamp |
+| `load_min_per_clamp` | min per piece | Loading and unloading, per clamp |
+| `deburr_min`, `deburr_min_per_feature` | min per piece | Deburring |
+| `stock_allowance_mm` | mm | Added to each side of a bounding-box blank (not to `--stock`) |
+| `material_min` | currency per piece | Minimum stock charge |
+| `drill_on_mill` | bool | Holes share milling's clamps per direction, billed at the milling machine rate |
+| `materials[]` | – | `{material, density_g_cm3, price_per_kg, removal_rate_factor, rates_from}`. `removal_rate_factor` (default 1) scales the removal rates; `rates_from` names a material whose removal-rate table this one uses when it has none |
+
+```
+per_job   = labour/60 · (programming_min + programming_min_per_feature · features + setup_min_per_clamp · clamps)
+per_piece = per_job / quantity
+          + Σ machine_rate/60 · (feature cut / removal_rate_factor + the step's fixed, per-feature and hole times)
+          + labour/60 · (load_min_per_clamp · clamps + deburr_min + deburr_min_per_feature · features)
+          + max(stock volume · density · price_per_kg, material_min)
+```
+
+Clamps are at least 1 (a plain block is faced once). In `shops/fabricad.yaml` the block is **not from FabriCAD**: typical small-shop placeholders set by hand (60 €/h, 30 min programming, 15 min setup per clamp, removal factor 0.15 steel / 0.25 aluminium), with Stainless 304 and Delrin borrowing steel's and aluminium's tables.
+
 ### Filling it in for a real shop
 
 The values worth getting right first, in order:
@@ -115,5 +141,6 @@ The profile's machine, `fabricad-mill`, is a stand-in that satisfies the schema.
 
 - FabriCAD's cost column is headed `Kosten[($)]`, but the values are EUR. The default profile says `EUR`.
 - FabriCAD gives some times in seconds (10 s per plain hole, 2 s per mm of thread). Convert them to minutes. The schema can't catch a number entered in the wrong unit.
+- `quote.removal_rate_factor` divides cutting time, it doesn't multiply it: 0.15 means the shop removes 15% of the table's rate, so cutting takes 6.7× longer.
 - YAML turns mapping keys like `6:` into integers. That's why removal rates are `[diameter_mm, rate]` pairs, not mappings keyed by diameter.
 - Output fields don't name a currency (`cost`, not `cost_eur`), so a USD or GBP profile isn't mislabelled. Read `currency`.

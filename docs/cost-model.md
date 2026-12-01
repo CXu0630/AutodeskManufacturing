@@ -64,6 +64,7 @@ python predict.py examples/bracket.py --material steel --threads 10,10 [--model 
 - `--stock`: raw stock L×W×H, centred on the part. Defaults to the part's bounding box.
 - `--threads`: nominal sizes of threaded holes. Threads aren't visible in the geometry, so without this every hole is priced as plain.
 - `--shop`: a shop profile ([`shop-profile.md`](shop-profile.md)).
+- `--quote QTY`: also return a shop quote for a job of QTY parts (below). Materials with no removal rates of their own (Stainless 304, Delrin in the default profile) are priced only in quote mode.
 
 **Output (JSON)**
 
@@ -76,11 +77,22 @@ python predict.py examples/bracket.py --material steel --threads 10,10 [--model 
 | `not_priced[]` | Work this part needs that the price leaves out: undercuts, a turned part priced as milling, or "no machined feature recognised" when the price is the floor. Empty when none |
 | `excludes[]` | What the FabriCAD convention never prices: programming, stock material, deburring, special tooling, quantity. Same on every result; show it next to the price |
 | USD | `cost_usd` and `breakdown_usd` per step, `total_cost_usd`, and the `usd_rate` used: the profile's (set by hand) or `--usd-rate` |
+| `quote` | With `--quote`: `quantity`, `per_piece` and `job_total` (and `_usd`), `per_job` (programming, setup), `per_piece_breakdown` (machining, loading, deburring, material), `clamps`, `times_min`, `stock_mm`, `stock_kg`, `excludes` |
 | `model` | Which model ran: `kind` (`rule`/`untrained`/`checkpoint`), checkpoint path and size, `counts` |
 
 Learned models return the same `steps[]` and totals. Their `features[]` entries are `type` (a `vocab.py` feature type), `process`, `direction` and `face_ids`: indices into the part's `Shape.Faces()` order. They also return `count_head` (raw rates) and `rule_baseline` (the rule estimator's counts and cost for the same part). Cutting time per process always comes from the rule estimator's geometry, since the model doesn't predict volumes.
 
 Example (`bracket.py`, steel, two M10): milling has 2 features from +z and +x, so 2 clamps, €7.16. Drilling has 6 holes from +z and −y, so 2 clamps, €6.57. Total €13.73, 24.7 min.
+
+## Shop quote
+
+The FabriCAD-convention price (`total_cost`) is per piece, handling-dominated, with no programming or material: right for comparing designs and for validation against FabriCAD, too low as a quote (a one-off came out at $6–14 where a shop asks $60–250). `--quote QTY` adds a quote from the profile's `costing.quote` block ([`shop-profile.md`](shop-profile.md#shop-quote)), from the same operations (rule or learned):
+
+- **Per job:** programming (base + per feature) and setup per clamp, spread over the quantity.
+- **Per piece:** cutting time at the profile's removal rates times `removal_rate_factor` (FabriCAD's rates are several times a real roughing pass), loading per clamp, deburring (base + per feature), and stock (bounding box plus allowance, × density × price per kg, at least `material_min`).
+- **Drilling on the mill** (`drill_on_mill`, D-61): holes share milling's clamps per direction and are billed at the milling machine rate.
+
+With the default profile's placeholder values, test parts quote $60–85 as one-offs in aluminium ($15–18 each for 10), and the six-sided part $164 ($32 each for 10).
 
 ## Hosted API
 
@@ -97,6 +109,7 @@ From Python: `from cost_client import predict_cost; predict_cost("part.step", "s
 - The server takes STEP only (up to 50 MB). It never runs CadQuery scripts: `cost_client.py` exports them to STEP on the caller's machine.
 - `model`: `rule` (default), `learned` (the checkpoint named by `LEARNED_RUN` in `modal_app.py`, now `synth-v5-3k`; `--check` shows it), or any run under `runs/` on the `cost-model-data` volume.
 - `shop`: an optional shop profile (YAML or JSON text), checked against `shop_profile/1`; default `shops/fabricad.yaml`.
+- `quantity`: optional; adds the shop quote for that many parts (`--quote` on the client).
 - The result is `predict.py`'s JSON with USD added, `model.path` cut to the run name.
 - Each key's daily limit applies to predictions too, counted separately from conversion jobs (`cost:<key hash>:<day>` in `cadena-api-usage`). A request is counted once the STEP and shop profile have been read.
 - One request per container (OCC isn't thread-safe), at most 2 containers, CPU only. About 8–10 s per request when warm.
