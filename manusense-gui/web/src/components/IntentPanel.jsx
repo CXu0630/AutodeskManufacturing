@@ -33,7 +33,8 @@ export function LabelRow({ it, tax, active, onClick, onRemove, compact }) {
   )
 }
 
-function LabelForm({ s, selection, target, onDone }) {
+// toTarget: {type, id} -> the full target ({type, id, fp, faces}) from the current mesh.
+function LabelForm({ s, selection, target, more = [], onDone }) {
   const tax = s.boot?.taxonomy
   const kind = targetKind(target)
   const props = tax?.properties[kind] || []
@@ -46,7 +47,8 @@ function LabelForm({ s, selection, target, onDone }) {
   const save = () => {
     const draft = { target: { ...target }, property: f.property, strictness: f.strictness,
       tolerance: f.strictness === 'tolerance' ? f.tolerance : '', extra: f.extra, why: f.why.trim() }
-    if (f.editingId) s.updateIntent(f.editingId, draft); else s.addIntent(draft)
+    if (f.editingId) s.updateIntent(f.editingId, draft)
+    else [target, ...more].forEach((t) => s.addIntent({ ...draft, target: { ...t } }))   // one label per selected item
     setF(EMPTY_FORM); onDone?.()
   }
   const edit = (it) => setF({ editingId: it.id, property: it.property, strictness: it.strictness,
@@ -55,8 +57,8 @@ function LabelForm({ s, selection, target, onDone }) {
   return (
     <>
       <div className="sel-head">
-        <div className="what">{targetName(target)}</div>
-        <div className="geo">{describeTarget(target)}</div>
+        <div className="what">{targetName(target)}{more.length ? ` + ${more.length} more` : ''}</div>
+        <div className="geo">{describeTarget(target)}{more.length ? ` · the label goes on all ${more.length + 1}` : ''}</div>
       </div>
 
       {existing.length > 0 && (
@@ -75,7 +77,7 @@ function LabelForm({ s, selection, target, onDone }) {
           <button key={p.id} className={`opt ${f.property === p.id ? 'on' : ''}`} onClick={() => set({ property: p.id, extra: {} })}>
             <span className="dot" />
             <span><div className="t">{p.label}</div><div className="h">{p.hint}</div></span>
-            <span className="tag">{p.geometric ? <span className="chip ghost">checked</span> : <span className="chip ghost">note</span>}</span>
+            <span className="tag">{p.geometric ? <span className="chip ghost" title="Measured after every change">enforced</span> : <span className="chip ghost" title="Passed to the machinist and the agent as text">note only</span>}</span>
           </button>
         ))}
       </div>
@@ -173,7 +175,7 @@ function Brief({ s }) {
   )
 }
 
-export default function IntentPanel({ s, selection, setSelection, onContinue }) {
+export default function IntentPanel({ s, selection, also = [], setSelection, onContinue }) {
   const [tab, setTab] = useState('label')
   const tax = s.boot?.taxonomy
   const target = useMemo(() => {
@@ -182,6 +184,13 @@ export default function IntentPanel({ s, selection, setSelection, onContinue }) 
     const ent = pool?.find((x) => x.id === selection.id)
     return ent ? { type: selection.type, id: ent.id, fp: ent.fp, faces: ent.faces } : null
   }, [selection, s.mesh])
+  const more = useMemo(() => {
+    if (!s.mesh) return []
+    return also.map((t) => {
+      const ent = { face: s.mesh.faces, edge: s.mesh.edges, point: s.mesh.vertices }[t.type]?.find((x) => x.id === t.id)
+      return ent && { type: t.type, id: ent.id, fp: ent.fp, faces: ent.faces }
+    }).filter(Boolean)
+  }, [also, s.mesh])
   useEffect(() => { if (selection) setTab('label') }, [selection])
   const lost = s.intents.filter((i) => i.match === 'lost').length
   const briefDone = s.brief.purpose.trim().length > 0
@@ -197,7 +206,7 @@ export default function IntentPanel({ s, selection, setSelection, onContinue }) 
       {tab === 'label' && (
         <>
           {target
-            ? <LabelForm s={s} selection={selection} target={target} />
+            ? <LabelForm s={s} selection={selection} target={target} more={more} />
             : <div className="empty"><b>Select something on the model</b>Pick a face, edge or point, then say what must not change and why.
                 Use the Face / Edge / Point switch above the model.</div>}
           <div style={{ marginTop: 18 }}>

@@ -42,7 +42,10 @@ export function exportReport(s, fmt) {
     lines.push(`### ${i.severity.toUpperCase()} · ${i.title}`, '',
       `${i.explanation}`, '',
       `Measured ${i.measured.value} ${i.measured.unit} · limit ${i.limit.value} ${i.limit.unit} · ${i.limit.source}`
-        + (i.face_ids.length ? ` · faces ${i.face_ids.join(', ')}` : '') + (v ? ` · shop: ${v}` : ''), '')
+        + (i.face_ids.length ? ` · faces ${i.face_ids.join(', ')}` : '') + (v ? ` · shop: ${v}` : ''), '',
+      ...(i.target ? [`Change to: ${i.target}`, ''] : []),
+      ...(i.related || []).map((r) => `- Also on this feature: ${r.severity.toUpperCase()} ${r.title} (${r.check}): ${r.measured.value} ${r.measured.unit} vs ${r.limit.value} ${r.limit.unit}${r.target ? `; change to ${r.target}` : ''}`),
+      ...((i.related || []).length ? [''] : []))
     for (const m of s.thread[i.key] || []) lines.push(`> **${m.role}:** ${m.text}`, '')
   }
   if (s.intents.length) {

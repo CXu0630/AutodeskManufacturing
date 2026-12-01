@@ -5,7 +5,7 @@ import { CodeEditor } from './CodePanel'
 import { LabelRow } from './IntentPanel'
 import { labeledSets, PartHead } from './IntentScreen'
 import PartViewer from './PartViewer'
-import { CompareTable, DesignerIssue, issueAt, issueFaceColors, Metrics, QuoteBreakdown, ReportNotice } from './Issues'
+import { CompareTable, DesignerIssue, FixedSince, issueAt, issueFaceColors, Metrics, QuoteBreakdown, RemovedFeatures, ReportNotice, Verdict } from './Issues'
 import { usageLine, usageTitle } from '../lib/format'
 import { lineDiff } from '../lib/diff'
 import { exportReport } from '../lib/export'
@@ -33,7 +33,7 @@ const proposalText = (p) => !p ? '' : [
 // The last agent change still in the code: what changed, and a way back.
 export function AiChange({ s }) {
   const e = [...s.aiLog].reverse().find((x) => !x.undone)
-  if (!e || e.after !== s.builtCode) return null
+  if (!e || e.before == null || e.after !== s.builtCode) return null
   const d = lineDiff(e.before, e.after)
   return (
     <div className="notice" style={{ marginTop: 12 }}>
@@ -134,6 +134,8 @@ export default function CheckScreen({ s, goIntent }) {
           {!rep && <div className="empty">{s.analyzeError
             ? <><b>Check failed</b>{s.analyzeError}</> : <><b>Checking this model…</b>Results appear here when the check finishes.</>}</div>}
           {/* verdict is null when the validator could not run: no issues then means unchecked, not ready. */}
+          <Verdict report={rep} />
+          {s.changed && <RemovedFeatures base={s.baseReport} now={rep} />}
           {rep && issues.length === 0 && (rep.verdict
             ? <div className="empty good"><b>Ready for the shop</b>No manufacturability issues against this shop profile.</div>
             : <div className="empty"><b>Not checked</b>The validator could not check this part; see the notice under the model.</div>)}
@@ -182,7 +184,8 @@ export default function CheckScreen({ s, goIntent }) {
           <div className="compare">
             <div><div className="cap">Rev A</div><PartViewer mesh={s.baseMesh} faceColors={issueFaceColors(s.baseReport)} frameKey={'a' + s.sampleKey} height={280} showLabels={false} /></div>
             <div><div className="cap">Current</div><PartViewer mesh={s.mesh} faceColors={issueFaceColors(rep)} frameKey={'b' + s.sampleKey} height={280} showLabels={false} /></div>
-            <div><div className="cap">Shop estimate</div><CompareTable base={s.baseReport} now={rep} /></div>
+            <div><div className="cap">Shop estimate</div><CompareTable base={s.baseReport} now={rep} />
+              <FixedSince base={s.baseReport} now={rep} /></div>
           </div>
         ) : <div className="empty" style={{ textAlign: 'left' }}>Nothing to compare yet. Apply a fix, or edit the code in step 1 and rebuild,
             and rev A appears next to your current version with the change in price and issues.</div>}

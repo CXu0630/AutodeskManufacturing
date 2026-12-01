@@ -18,7 +18,8 @@ def _card(check: str, title: str, explanation: str, measured: str, limit: str, f
         "check": check, "severity": "high", "title": title, "face_ids": list(faces), "changes_face_ids": list(faces),
         "measured": {"value": measured, "unit": ""}, "limit": {"value": limit, "unit": "", "source": "Manu-Sense part check"},
         "explanation": explanation, "explanation_machinist": f"{check}: {explanation}", "code_line": None,
-        "suggested_fix": None, "rule_issue_ids": [], "places": 1,
+        "suggested_fix": None, "rule_issue_ids": [], "places": 1, "strength": "shall", "target": None, "where": [],
+        "related": [],
     }
 
 

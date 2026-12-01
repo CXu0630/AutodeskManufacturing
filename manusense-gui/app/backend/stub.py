@@ -80,9 +80,6 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
     issues = sanity.check(part, envelope_mm, checks.machine_travel(shop)) + res.get("issues", [])
     if res.get("shop_note"):
         notices.append(res["shop_note"])
-    if res.get("user_items"):
-        notices.append(f"{len(res['user_items'])} items the validator couldn't settle need a person: "
-                       + "; ".join(res["user_items"]))
 
     now = cost.unit_cost(part, material, quantity, shop)
     if not now["ok"]:
@@ -104,8 +101,10 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
     return {
         **base,
         "notice": " ".join(notices) or None,
-        # The same items as the notice's "N items ... need a person: a; b" text, one string each (they contain "; ").
-        "user_items": list(res.get("user_items") or []),
+        "user_items": list(res.get("user_items") or []),   # the validator's own summaries (export, machinist)
+        # The same items in plain words: {group: "judge" | "shop", rule, text}. Measured fails among them are cards.
+        "person_items": list(res.get("person_items") or []),
+        "feature_counts": res.get("feature_counts") or {},
         "bbox_mm": part.bbox,
         "verdict": res.get("verdict"),
         "reviewed": res.get("reviewed", False),

@@ -7,7 +7,8 @@ from backend.shop import new_shop
 def test_motor_plate():
     code = SAMPLES["motor_plate"]["code"]
     res = checks.check(code, new_shop(), "Aluminum 6061", lambda n: stub.param_line(code, n))
-    by_rule = {i["check"]: i for i in res["issues"]}
+    # Cards and the findings folded into them (one card per feature, checks._group), with the card's faces.
+    by_rule = {r["check"]: {**r, "face_ids": i["face_ids"]} for i in res["issues"] for r in [i, *i["related"]]}
     assert by_rule["F-02.1"]["severity"] == "high"                      # blocking shall-fail
     assert "(4 places)" in by_rule["F-02.1"]["title"]                   # four slot corners, one card
     faces = geometry.run_cadquery(code).faces
@@ -74,12 +75,12 @@ def test_shared_profiles_and_auto_select():
     assert "error" in checks.check(code, {**new_shop(), "profile": "nope"}, "Aluminum 6061", lambda n: None)
 
 
-def test_report_lists_user_items_and_keeps_the_notice():
-    """user_items is the notice's "need a person" list, one string per item; the notice text is unchanged."""
+def test_report_lists_user_items_and_person_items():
+    """user_items: the validator's summaries; person_items: the same in plain words, grouped, out of the notice."""
     code = SAMPLES["motor_plate"]["code"]
     rep = stub.analyze(code, stub.load_part(code), new_shop())
-    items = rep["user_items"]
-    assert items and all(isinstance(i, str) for i in items)
-    assert any("; " in i for i in items)   # why the notice can't be split on "; "
-    # the UI cuts exactly this text out of the notice when it shows the list
-    assert f"{len(items)} items the validator couldn't settle need a person: " + "; ".join(items) in rep["notice"]
+    assert rep["user_items"] and all(isinstance(i, str) for i in rep["user_items"])
+    groups = {p["group"] for p in rep["person_items"]}
+    assert groups <= {"judge", "shop"} and "judge" in groups
+    assert not any("review-only" in p["text"] or "(set " in p["text"] for p in rep["person_items"])
+    assert "need a person" not in (rep["notice"] or "")

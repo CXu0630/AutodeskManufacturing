@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import ast
 import copy
+import math
+import re
 import hashlib
 import sys
 import tempfile
@@ -116,8 +118,17 @@ def profiles() -> list[dict]:
     out = []
     for f in sorted(SHOPS.glob("*.yaml")):
         p = contracts.load_validated(f, "shop_profile")
+        t = p.get("tools") or {}
         out.append({"id": f.stem, "kind": "profile", "name": p["name"], "description": p.get("description", ""),
-                    "machines": [m["name"] for m in p["machines"]]})
+                    "machines": [m["name"] for m in p["machines"]],
+                    # What the profile checks with, shown read-only on the Machinist screen (Dale: hidden before).
+                    "details": {
+                        "machines": [{"name": m["name"], "config": m.get("config"), "envelope_mm": m.get("envelope_mm")}
+                                     for m in p["machines"]],
+                        "end_mills": [{"d": e["diameter_mm"], "reach": e.get("reach_mm")} for e in t.get("end_mills") or []],
+                        "drills_mm": t.get("drills_mm") or [],
+                        "overrides": len(p.get("rule_overrides") or []),
+                    }})
     _, compose, _ = _presets()
     out.append({"id": "auto", "kind": "auto", "name": "Auto-select (generic presets)",
                 "description": "Machine and tool set picked for each part from typical catalog presets, not a real shop.",
@@ -177,10 +188,47 @@ def _word(v) -> str:
 
 
 @lru_cache(maxsize=1)
-def _labels() -> dict[str, str]:
-    """Rule id -> the ruleset's feature label ("Undercut", "Blind hole bottom")."""
-    rules = yaml.safe_load((RULES).read_text(encoding="utf-8"))
-    return {r["id"]: r.get("feature_label") or "" for r in (rules["rules"] if isinstance(rules, dict) else rules)}
+def _rules() -> dict[str, dict]:
+    """Rule id -> the ruleset's rule (feature_label "Undercut", rationale, ...)."""
+    rules = yaml.safe_load(RULES.read_text(encoding="utf-8"))
+    return {r["id"]: r for r in (rules["rules"] if isinstance(rules, dict) else rules)}
+
+
+def _label(rule_id: str) -> str:
+    return (_rules().get(rule_id) or {}).get("feature_label") or ""
+
+
+def _rationale(text: str | None) -> str:
+    """The rule's reason; "As F-02.1." (the ruleset's shorthand) becomes F-02.1's own text."""
+    m = re.fullmatch(r"As ([A-Z]-\d+(?:\.\d+)?)\.", (text or "").strip())
+    return ((_rules().get(m[1]) or {}).get("rationale") or "") if m else (text or "")
+
+
+def _mm(v: float, up: bool) -> str:
+    """A target length, rounded to 0.05 mm in the safe direction."""
+    v = math.ceil(v * 20 - 1e-9) / 20 if up else math.floor(v * 20 + 1e-9) / 20
+    return f"{v:g} mm"
+
+
+def _target(chk: dict, feat: dict) -> str | None:
+    """For a ratio rule, the change in mm that passes it: "corner radius ≥ 1.95 mm" (the tool is fixed), or
+    "pocket depth ≤ 2 mm, or corner radius ≥ 4 mm". Usability U2: "≥ 1.3" was read as 1.3 mm."""
+    num, _, den = (chk.get("parameter") or "").partition(" / ")
+    m, v, op = chk.get("measured"), chk.get("required"), chk.get("operator") or ""
+    if chk.get("kind") != "ratio" or not den or not isinstance(m, (int, float)) or not m or not v or op[:1] not in "<>":
+        return None
+    mp = feat.get("measured_parameters") or {}
+    a, b = mp.get(num), mp.get(den)
+    if not isinstance(a, (int, float)) and not isinstance(b, (int, float)):
+        return None
+    b = b if isinstance(b, (int, float)) else a / m
+    a = a if isinstance(a, (int, float)) else m * b
+    small = op.startswith("<")    # the ratio must come down
+    out = [f"{num.replace('_', ' ')} {'≤' if small else '≥'} {_mm(v * b, not small)}"
+           + (f" (the shop's tool is {'R' if 'radius' in den else 'Ø'}{round(b, 2):g} mm)" if "tool" in den else "")]
+    if "tool" not in den:
+        out.append(f"{den.replace('_', ' ')} {'≥' if small else '≤'} {_mm(a / v, small)}")
+    return ", or ".join(out)
 
 
 def _issue(iss: dict, faces: dict[str, list[int]], code_line) -> dict:
@@ -188,7 +236,7 @@ def _issue(iss: dict, faces: dict[str, list[int]], code_line) -> dict:
     kind = chk.get("kind")
     param = (chk.get("parameter") or "").replace("_", " ")
     ftype = feat["type"].replace("_", " ")
-    label = _labels().get(rule["id"]) or ftype.capitalize()
+    label = _label(rule["id"]) or ftype.capitalize()
     unit = chk.get("unit") or ""
     measured, limit = _num(chk.get("measured")), f"{chk.get('operator') or ''} {_num(chk.get('required'))}".strip()
     if kind == "absence":
@@ -213,7 +261,10 @@ def _issue(iss: dict, faces: dict[str, list[int]], code_line) -> dict:
         "changes_face_ids": face_ids,
         "measured": {"value": measured, "unit": unit},
         "limit": {"value": limit, "unit": unit, "source": f"{rule['id']} ({rule['strength']}): {rule['source_value']}"},
-        "explanation": f"{rule['ears_text']} {rule.get('rationale') or ''}".strip(),
+        "explanation": f"{rule['ears_text']} {_rationale(rule.get('rationale'))}".strip(),
+        "strength": rule["strength"],
+        "target": _target(chk, feat),
+        "where": [p for p in [(feat.get("locator") or {}).get("point_mm")] if p],
         "explanation_machinist": f"{rule['id']} {rule['strength']}, {rule['rule_type']}: {param or label} {measured} "
                                  f"vs {limit} {unit}".rstrip() + (f", margin {_num(chk.get('margin'))}." if chk.get("margin") is not None else ".")
                                  + (f" Preferred {_num(chk['preferred_value'])} {unit}." if chk.get("preferred_value") is not None else ""),
@@ -241,7 +292,8 @@ def validate(code: str, shop: dict, material: str, tmp: Path, review: bool = Fal
         "model": {"path": str(model), "entrypoint": entrypoint(code), "parameters": {}, "units": "mm"},
         # Tags given here, so the designer's material needn't be named in the profile (FabriCAD's are German).
         "context": {"material": {"class": _class(material), "detail": material, "tags": _tags(material)},
-                    "machine": {"config": "3-axis"}, "production_volume": quantity},
+                    "machine": {"config": "3-axis"}, "production_volume": quantity,
+                    "blank": {"type": "stock"}},   # the shop cuts from bar or plate stock (as the quote prices it)
         "critical_features": [],
     }
     prof, machine, note = _shop(shop, material, req, tmp)
@@ -275,9 +327,84 @@ def review_model(provider: str) -> str | None:
     return MODEL
 
 
+# Promoted from the validator's "needs a person" items: a measured fail it isn't sure of (low-confidence geometry)
+# or one against a limit with no published source. They were buried in the list (usability U5: W-02's 50:1 wall).
+_FAIL = re.compile(r"(?:script says fail\.|\(assumption[^)]*\):)\s*(.+?) (-?[\d.]+) is not (<=|>=|<|>) (-?[\d.]+)")
+
+
+def _unconfirmed(item: dict, feats: dict[str, dict]) -> dict | None:
+    m = _FAIL.search(item["summary"])
+    rule = _rules().get(item["rule_id"])
+    if not m or not rule:
+        return None
+    param, measured, op, required = m.groups()
+    feat = feats.get(item.get("feature_id") or "") or {}
+    ftype = (feat.get("type") or "part").replace("_", " ")
+    unit = "" if " / " in param else "mm"
+    why = ("The checker isn't sure of this measurement (low-confidence geometry): check it on the model."
+           if item["kind"] != "assumption" else "This limit is an assumption with no published source: ask the shop.")
+    ratio = " / " in param
+    return {
+        "check": rule["id"], "severity": "medium", "confidence": "low",
+        "title": f"{ftype.capitalize()}: {param.replace('_', ' ')} {TOO.get(op, 'out of range')} (unconfirmed)",
+        "face_ids": feat.get("faces") or [], "changes_face_ids": feat.get("faces") or [],
+        "measured": {"value": measured, "unit": "× " + param.split(" / ")[-1].replace("_", " ") if ratio else unit},
+        "limit": {"value": f"{op} {required}", "unit": "× " + param.split(" / ")[-1].replace("_", " ") if ratio else unit,
+                  "source": f"{rule['id']} ({rule['ears']['strength']}): {rule.get('source_value')}"},
+        "explanation": f"{rule['ears']['text']} {_rationale(rule.get('rationale'))} {why}".strip(),
+        "explanation_machinist": f"{rule['id']} unconfirmed: {item['summary']}",
+        "strength": rule["ears"]["strength"], "target": None,
+        "where": [p for p in [(feat.get("location") or {}).get("point_mm")] if p],
+        "code_line": None, "suggested_fix": None, "rule_issue_ids": [], "places": 1,
+    }
+
+
+SHOP_GAPS = {"H-01": "No standard drill sizes in the shop profile, so hole sizes aren't checked against the shop's drills",
+             "S-03": "No standard stock sizes in the shop profile, so the part isn't checked against stock the shop buys"}
+
+
+def _person_item(item: dict) -> dict | None:
+    """A validator item that needs a person, in plain words and grouped: "shop" (the shop profile lacks a catalog:
+    the machinist's to fill), or "judge" (design intent or a manual check). None for noise: a low-confidence
+    measurement that passed."""
+    s = item["summary"]
+    if "script says pass" in s:
+        return None
+    rule = item.get("rule_id") or ""
+    if item["kind"] == "missing_input":
+        text = re.sub(r"^[A-Z]-[\d.]+:\s*", "", s)
+        text = re.sub(r"\s*\(set [^)]*\)", "", text)
+        text = SHOP_GAPS.get(rule, text[:1].upper() + text[1:])
+        return {"group": "shop" if "shop_profile" in s else "judge", "rule": rule, "text": text}
+    m = re.search(r"review-only \((?:manual: )?(.*?)\)(?:;|$)", s)
+    text = m[1] if m else re.sub(r"^[A-Z]-[\d.]+:\s*", "", s)
+    text = re.sub(r";?\s*(presence of \S+ is unknown \(no recognizer\)|no data field for callout \S+|script says \w+\.?)", "", text)
+    return {"group": "judge", "rule": rule, "text": text[:1].upper() + text[1:].strip(" ;.")}
+
+
+FEATURE_KINDS = {"hole": "hole", "partial_hole": "hole", "pocket": "pocket"}   # counted for "features removed"
+
+
+def _group(cards: list[dict]) -> list[dict]:
+    """One card per physical problem (usability U3): cards on the same faces (F-02.2, F-03 and F-04 on one set of
+    pocket corners) become the most severe one, with the others under "related"."""
+    out: list[dict] = []
+    for c in sorted(cards, key=lambda c: c["severity"] != "high"):
+        fs = set(c["face_ids"])
+        g = next((g for g in out if fs and fs == set(g["face_ids"])), None)
+        if g is None:
+            out.append({**c, "related": []})
+            continue
+        g["related"].append({k: c[k] for k in ("check", "title", "severity", "measured", "limit", "explanation",
+                                                "strength", "target")})
+        g["rule_issue_ids"] = g["rule_issue_ids"] + c["rule_issue_ids"]
+    return out
+
+
 def check(code: str, shop: dict, material: str, code_line, review: bool = False, usage: dict | None = None,
           quantity: int | None = None, llm: dict | None = None) -> dict:
-    """{"issues": [...UI issues], "verdict", "user_items": [summaries]} or {"error": message}.
+    """{"issues": [...UI issues], "verdict", "user_items": [summaries], "person_items", "feature_counts"} or
+    {"error": message}.
 
     code_line(name) -> line number of a model parameter, for the UI's "Code line N".
     """
@@ -288,6 +415,7 @@ def check(code: str, shop: dict, material: str, code_line, review: bool = False,
             return {"error": str(e)}
     inv, report = run["inventory"], run["report"]
     faces = {f["feature_id"]: f.get("faces") or [] for f in inv["features"]}
+    feats = {f["feature_id"]: f for f in inv["features"]}
     # One card per rule and measurement: four identical pocket corners are one finding in four places.
     cards: dict[tuple, dict] = {}
     for i in report["issues"]:
@@ -298,15 +426,29 @@ def check(code: str, shop: dict, material: str, code_line, review: bool = False,
             prev["face_ids"] = prev["changes_face_ids"] = sorted(set(prev["face_ids"]) | set(card["face_ids"]))
             prev["places"] += 1
             prev["rule_issue_ids"].append(card["rule_issue_ids"][0])
+            prev["where"] += card["where"]
         else:
             cards[key] = {**card, "places": 1}
     for c in cards.values():
         if c["places"] > 1:
             c["title"] += f" ({c['places']} places)"
+    promoted, person = [], []
+    for u in report["user_items"]:
+        card = _unconfirmed(u, feats)
+        if card:
+            promoted.append(card)
+        elif (p := _person_item(u)) and p["text"] not in {x["text"] for x in person}:
+            person.append(p)
+    counts: dict[str, int] = {}
+    for f in inv["features"]:
+        if f["type"] in FEATURE_KINDS:
+            counts[FEATURE_KINDS[f["type"]]] = counts.get(FEATURE_KINDS[f["type"]], 0) + 1
     return {
-        "issues": list(cards.values()),
+        "issues": _group(list(cards.values()) + promoted),
         "verdict": report["verdict"],
         "user_items": [u["summary"] for u in report["user_items"]],
+        "person_items": person,
+        "feature_counts": counts,
         "reviewed": review,
         "shop_note": run["shop_note"],
     }

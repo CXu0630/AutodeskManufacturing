@@ -25,27 +25,45 @@ const MODES = [['face', 'Face'], ['edge', 'Edge'], ['point', 'Point']]
 export default function IntentScreen({ s, goCheck }) {
   const [mode, setMode] = useState('face')
   const [selection, setSelection] = useState(null)
+  const [also, setAlso] = useState([])          // more entities of the same type, added with shift-click
   const labeled = useMemo(() => labeledSets(s.intents), [s.intents])
 
-  const pick = (t) => {
-    if (!t) return setSelection(null)
+  const pick = (t, additive) => {
+    if (!t) { setSelection(null); setAlso([]); return }
+    if (additive && selection && selection.type === t.type && selection.id !== t.id) {
+      setAlso((l) => (l.some((x) => x.id === t.id) ? l.filter((x) => x.id !== t.id) : [...l, t]))
+      return
+    }
+    setAlso([])
     setSelection((cur) => (cur && cur.type === t.type && cur.id === t.id ? null : t))
   }
-  const changeMode = (m) => { setMode(m); setSelection((cur) => (cur && cur.type === m ? cur : null)) }
+  const changeMode = (m) => { setMode(m); setAlso([]); setSelection((cur) => (cur && cur.type === m ? cur : null)) }
+  // "Select all like this": every hole of the same radius and axis (Priya's four motor holes), or every edge of the length.
+  const similar = () => {
+    if (!selection || !s.mesh) return
+    const pool = selection.type === 'face' ? s.mesh.faces : selection.type === 'edge' ? s.mesh.edges : []
+    const me = pool.find((x) => x.id === selection.id)?.fp
+    if (!me) return
+    const near = (a, b) => a != null && b != null && Math.abs(a - b) < 1e-3
+    const same = pool.filter((x) => x.id !== selection.id && x.fp.kind === me.kind && (me.radius != null ? near(x.fp.radius, me.radius)
+      && (!me.axis || x.fp.axis?.every((v, i) => near(Math.abs(v), Math.abs(me.axis[i])))) : near(x.fp.length ?? x.fp.area, me.length ?? me.area)))
+    setAlso(same.map((x) => ({ type: selection.type, id: x.id })))
+  }
 
   return (
     <div className="grid3">
-      <CodePanel s={s} />
+      <CodePanel s={s} onSubmit={goCheck} />
       <div className="panel">
-        <Sec no="02" title="Model" aside="Click to select · drag to orbit · scroll to zoom" />
+        <Sec no="02" title="Model" aside="Click to select · shift-click to add · drag to orbit · scroll to zoom" />
         <PartHead label={s.sampleLabel} mesh={s.mesh} from="Your part" />
-        <PartViewer mesh={s.mesh} mode={mode} labeled={labeled} selected={selection} onPick={pick}
+        <PartViewer mesh={s.mesh} mode={mode} labeled={labeled} selected={selection} also={also} onPick={pick}
           frameKey={s.sampleKey + (s.mesh ? '' : '-')} loading={s.building} height={520}>
           <div className="tools">
             <div className="seg">
               {MODES.map(([m, l]) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => changeMode(m)}>{l}</button>)}
             </div>
-            {selection && <button className="btn small" onClick={() => setSelection(null)}>Clear selection</button>}
+            {selection && selection.type !== 'point' && <button className="btn small" onClick={similar}>Select all like this</button>}
+            {selection && <button className="btn small" onClick={() => { setSelection(null); setAlso([]) }}>Clear selection{also.length ? ` (${also.length + 1})` : ''}</button>}
           </div>
         </PartViewer>
         <div className="legend">
@@ -57,7 +75,7 @@ export default function IntentScreen({ s, goCheck }) {
           </span>
         </div>
       </div>
-      <IntentPanel s={s} selection={selection} setSelection={(t) => { setMode(t.type); setSelection(t) }} onContinue={goCheck} />
+      <IntentPanel s={s} selection={selection} also={also} setSelection={(t) => { setMode(t.type); setAlso([]); setSelection(t) }} onContinue={goCheck} />
     </div>
   )
 }

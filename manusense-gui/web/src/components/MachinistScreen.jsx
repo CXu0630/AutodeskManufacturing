@@ -5,9 +5,10 @@ import { BriefSummary } from './CheckScreen'
 import { LabelRow } from './IntentPanel'
 import { labeledSets, PartHead } from './IntentScreen'
 import PartViewer from './PartViewer'
-import { issueAt, issueFaceColors, MachinistIssue, Metrics, QuoteBreakdown } from './Issues'
+import { issueAt, issueFaceColors, MachinistIssue, Metrics, QuoteBreakdown, ReportNotice, Verdict } from './Issues'
 
-const VERDICTS = [['confirm', 'Confirm the flag'], ['handle', 'We can handle it'], ['discuss', 'Needs discussion']]
+// 'change': makeable if the designer changes something the note names (Dale: "T-slot OK if you add an entry hole").
+const VERDICTS = [['confirm', 'Confirm the flag'], ['handle', 'We can handle it'], ['change', 'OK if they change…'], ['discuss', 'Needs discussion']]
 
 // The shop's rates and stock prices: they set the quote whichever profile checks the part. Empty = placeholder.
 function Pricing({ d, set, defs }) {
@@ -34,6 +35,24 @@ function Pricing({ d, set, defs }) {
           Grey values are placeholders, not a real shop&apos;s.</span>
       </div>
     </>
+  )
+}
+
+// A shared profile's machines, tools and drills, read-only: what the part is checked against (Dale: hidden before).
+function ProfileDetails({ p, machine }) {
+  const x = p.details
+  if (!x) return null
+  const m = x.machines.find((y) => y.name === machine) || x.machines[0]
+  return (
+    <div className="field"><span className="label">What this profile checks with</span>
+      <table className="t tools"><tbody>
+        {m && <tr><td>Machine</td><td>{m.name} · {m.config}{m.envelope_mm ? ` · travel ${m.envelope_mm.join(' × ')} mm` : ''}</td></tr>}
+        <tr><td>End mills</td><td className="mono">{x.end_mills.map((e) => `Ø${e.d}${e.reach ? `×${e.reach}` : ''}`).join(' ') || '—'}</td></tr>
+        <tr><td>Drills</td><td className="mono">{x.drills_mm.length ? x.drills_mm.map((d) => `Ø${d}`).join(' ') : 'none listed'}</td></tr>
+        <tr><td>Limits</td><td>{x.overrides ? `${x.overrides} override file(s)` : "the ruleset's own"}</td></tr>
+      </tbody></table>
+      <span className="hint">End mills as Ø × reach in mm. Edit the profile file to change them.</span>
+    </div>
   )
 }
 
@@ -83,10 +102,11 @@ function ShopPanel({ s }) {
           <option value="">Custom (this form)</option>
           {(s.boot?.shops || []).map((p) => <option key={p.id} value={p.id}>{p.kind === 'profile' ? `shops/${p.id}.yaml` : p.name}</option>)}
         </select>
-        {choice && <p className="hint" style={{ margin: '6px 0 0' }}>{choice.description}</p>}
+        {choice?.description && <details className="hint" style={{ margin: '6px 0 0' }}><summary>Where its numbers come from</summary>{choice.description}</details>}
       </div>
       {choice ? (
         <>
+          <ProfileDetails p={choice} machine={d.machine} />
           {choice.machines.length > 0 && (
             <div className="field"><span className="label">Machine</span>
               <select className="select" value={d.machine} onChange={(e) => set({ machine: e.target.value })}>
@@ -100,7 +120,8 @@ function ShopPanel({ s }) {
       </div>
       <div className="row">
         <div className="field"><span className="label">Axes</span>
-          <div className="seg full">{[3, 5].map((a) => <button key={a} className={d.axes === a ? 'on' : ''} onClick={() => set({ axes: a })}>{a}-axis</button>)}</div></div>
+          <div className="seg full">{[3, 5].map((a) => <button key={a} className={d.axes === a ? 'on' : ''}
+            onClick={() => set({ axes: a, machine: /^\d-axis/.test(d.machine) ? (a === 5 ? '5-axis mill' : '3-axis vertical mill') : d.machine })}>{a}-axis</button>)}</div></div>
         <div className="field" />
       </div>
       <div className="field"><span className="label">Machine travel X × Y × Z (mm)</span>
@@ -169,6 +190,7 @@ export default function MachinistScreen({ s }) {
           </div>
           <Metrics report={rep} role="machinist" />
           <QuoteBreakdown report={rep} />
+          <ReportNotice report={rep} role="machinist" />
         </div>
         <AiLog s={s} />
         <div className="panel">
@@ -183,6 +205,7 @@ export default function MachinistScreen({ s }) {
 
       <div className="panel">
         <Sec no="03" title="Flags to review" aside={`${awaiting} awaiting you`} />
+        <Verdict report={rep} />
         {rep && issues.length === 0 && <div className="empty good"><b>Nothing to review</b>This part passes every check in your shop profile.
           {s.aiLog.some((e) => !e.undone) ? ' The designer agent changed it: see "Changes by the designer agent".' : ''}</div>}
         <div className="issues">

@@ -1,6 +1,7 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
 (usability/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
-verdicts, AI buttons without a key, export, reload and API keys typed into the UI (sections 8-15). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+verdicts, AI buttons without a key, export, reload, API keys typed into the UI, the verdict and grouped cards, removed features, the glossary,
+the check-file hand-off and multi-face labels (sections 8-20). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
@@ -143,7 +144,7 @@ try:
         # 1. Paste a new part, no Build, Check part: checks the pasted part, not the sample (#1).
         paste(page, corners); click_check(page); t = to_check(page); shot(page, "1_pasted_unbuilt")
         check("unbuilt paste: Check builds it and checks the pasted code", checked_code(page) == corners)
-        check("unbuilt paste: results are 01_sharp_corners'", "corner" in t.lower() and "7 open" in t, flat(t))
+        check("unbuilt paste: results are 01_sharp_corners'", "corner" in t.lower() and "2 open" in t, flat(t))   # 7 findings, 2 cards
 
         # 2. The pasted part is its own rev A (#4): title, max size, baseline.
         title = page.locator(".part-head .name").first.inner_text()
@@ -190,7 +191,7 @@ try:
         check("no stale result while the new check runs", "Ready for the shop" not in early, flat(early))
         t = wait_results(page); shot(page, "7_stepper_pasted")
         check("stepper tab with unbuilt paste: checks the pasted code", checked_code(page) == thin)
-        check("stepper tab: results are 02_thin_wall's", "wall" in t.lower() and "5 open" in t, flat(t))
+        check("stepper tab: results are 02_thin_wall's", "wall" in t.lower() and "3 open" in t, flat(t))
 
         # 8. Open a .py file: a new part named after the file, checked like a paste.
         go_step1(page)
@@ -284,6 +285,63 @@ try:
         with page.expect_download() as dl:
             page.get_by_role("button", name="data (JSON)").click()
         check("user key: not in the JSON export", fake not in Path(dl.value.path()).read_text())
+
+        # 16. Overall verdict, one card per feature with the related findings, targets in mm, the 50:1 wall promoted.
+        go_step1(page); paste(page, thin); click_check(page); t = to_check(page); shot(page, "16_grouped")
+        check("verdict banner: not ready, with the must-fix count", "Not ready for the shop" in t, flat(t))
+        check("one card per feature: related findings folded in", "same feature, also" in t.lower())
+        check("the 50:1 wall (W-02) is a card, marked unconfirmed", "wall height / wall thickness" in t.lower() and "unconfirmed" in t.lower())
+        check("rule id and must/recommended on designer cards", re.search(r"W-01\.1 · must", t, re.I) is not None)
+        go_step1(page); paste(page, (args.parts / "04_small_deep_hole.py").read_text()); click_check(page); t = to_check(page)
+        check("ratio cards give a target in mm", "Change to: hole depth ≤ 20 mm" in t, flat(t))
+
+        # 17. Deleting a feature is called out, and fixed cards are listed.
+        four = (args.parts / "04_small_deep_hole.py").read_text()
+        one_hole = four.replace('\n        .faces(">Z").workplane().center(20, 0).hole(1))', ")")
+        assert one_hole != four, "test part 04 changed: update the edit"
+        go_step1(page); edit(page, one_hole); click_check(page); t = to_check(page); shot(page, "17_removed")
+        check("a removed hole is called out", "1 hole removed since rev A" in t, flat(t))
+        check("fixed cards since rev A are listed", "Fixed since rev A" in panel(page, "Before / after"))
+
+        # 18. Syntax errors give the line; the glossary opens.
+        go_step1(page); edit(page, SYNTAX_ERR); click_check(page); wait_idle(page)
+        check("syntax error names the line", "(line" in page.locator(".code-err").inner_text(), flat(page.locator(".code-err").inner_text()))
+        page.get_by_role("button", name="Glossary").click()
+        check("glossary opens with plain terms", "Setup / clamp" in page.locator(".modal").inner_text())
+        page.get_by_role("button", name="Close").click()
+
+        # 19. Hand-off: an exported check opens with its verdicts and notes.
+        paste(page, corners); click_check(page); to_check(page)
+        page.locator(".seg button", has_text="Machinist").click(); page.locator(".iss").first.click()
+        page.locator(".field", has_text="Note to the designer").locator("textarea").fill("Hand-off note")
+        page.get_by_role("button", name="Send to designer").click(); page.wait_for_timeout(1500)
+        page.locator(".seg button", has_text="Designer").click()
+        with page.expect_download() as dl:
+            page.get_by_role("button", name="data (JSON)").click()
+        exported = Path(dl.value.path()).with_suffix(".json"); Path(dl.value.path()).rename(exported)
+        go_step1(page); page.locator(".seg button", has_text="Machinist").click()   # someone else: start from a sample
+        page.locator(".seg button", has_text="Designer").click(); go_step1(page)
+        page.locator(".field", has_text="Sample part").locator("select").select_option("sensor_bracket"); wait_idle(page)
+        page.locator("input[type=file]").set_input_files(str(exported)); wait_idle(page)
+        page.locator(".stepper button", has_text="Check & fix").click(); t = to_check(page); shot(page, "19_handoff")
+        check("opened check: the machinist's note is back on its card", "Hand-off note" in t, flat(t))
+
+        # 20. Labels on several faces: "Select all like this" then one label goes on each.
+        go_step1(page); paste(page, 'import cadquery as cq\npart = cq.Workplane("XY").box(60, 40, 10)\n')
+        page.get_by_role("button", name="Build model").click(); wait_idle(page)
+        all_labels = page.locator(".labels").last   # "All labels" (a selected face also lists its own)
+        n0 = all_labels.locator(".lab").count()
+        box = page.locator(".viewer canvas").first.bounding_box()
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        if page.get_by_role("button", name="Select all like this").count():
+            page.get_by_role("button", name="Select all like this").click()
+            head = page.locator(".sel-head").inner_text()
+            page.locator(".opt").first.click(); page.get_by_role("button", name="Add label").click()
+            added = all_labels.locator(".lab").count() - n0
+            more = int(re.search(r"\+ (\d+) more", head).group(1)) + 1 if "more" in head else 1
+            check("select all like this: one label per selected face", added == more and more > 1, f"{head!r}, {added} labels")
+        else:
+            check("select all like this: a face was picked", False, "the click hit no face")
 
         browser.close()
 finally:

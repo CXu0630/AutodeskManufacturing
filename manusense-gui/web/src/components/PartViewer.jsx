@@ -27,6 +27,8 @@ function Frame({ bounds, frameKey }) {
 }
 
 const isClick = (e) => (e.delta ?? 0) < 5
+// Shift or Cmd/Ctrl adds to the selection (labels on several faces at once).
+const adds = (e) => !!(e.nativeEvent?.shiftKey || e.nativeEvent?.metaKey || e.nativeEvent?.ctrlKey || e.shiftKey || e.metaKey || e.ctrlKey)
 
 function Face({ face, color, pickable, onPick, setHover }) {
   const geom = useMemo(() => {
@@ -38,7 +40,7 @@ function Face({ face, color, pickable, onPick, setHover }) {
   }, [face])
   useEffect(() => () => geom.dispose(), [geom])
   const handlers = pickable ? {
-    onClick: (e) => { if (!isClick(e)) return; e.stopPropagation(); onPick({ type: 'face', id: face.id }) },
+    onClick: (e) => { if (!isClick(e)) return; e.stopPropagation(); onPick({ type: 'face', id: face.id }, adds(e)) },
     onPointerOver: (e) => { e.stopPropagation(); setHover({ type: 'face', id: face.id }) },
     onPointerOut: () => setHover(null),
   } : {}
@@ -56,7 +58,7 @@ function Edge({ edge, style, pickable, onPick, setHover }) {
       <Line points={edge.points} color={style.color} lineWidth={style.width} transparent opacity={style.opacity} />
       {pickable && (
         <Line points={edge.points} lineWidth={14} transparent opacity={0} depthWrite={false}
-          onClick={(e) => { if (!isClick(e)) return; e.stopPropagation(); onPick({ type: 'edge', id: edge.id }) }}
+          onClick={(e) => { if (!isClick(e)) return; e.stopPropagation(); onPick({ type: 'edge', id: edge.id }, adds(e)) }}
           onPointerOver={(e) => { e.stopPropagation(); setHover({ type: 'edge', id: edge.id }) }}
           onPointerOut={() => setHover(null)} />
       )}
@@ -71,15 +73,16 @@ function Edge({ edge, style, pickable, onPick, setHover }) {
  *  faceColors  {faceId: '#hex'} issue colors (view mode)
  *  labeled     {face:Set, edge:Set, point:Set} entities that carry design intent
  *  selected    {type, id} | null
- *  onPick      ({type,id}) => void
+ *  also        [{type, id}] more selected entities (shift-click)
+ *  onPick      ({type,id}, additive) => void
  */
-export default function PartViewer({ mesh, mode = 'view', faceColors = {}, labeled, selected, onPick = () => {},
+export default function PartViewer({ mesh, mode = 'view', faceColors = {}, labeled, selected, also = [], onPick = () => {},
   frameKey, height = 440, children, loading, showLabels = true }) {
   const [hover, setHover] = useState(null)
   useEffect(() => { document.body.style.cursor = hover ? 'pointer' : 'auto' }, [hover])
   useEffect(() => setHover(null), [mode, mesh])
   const lab = labeled || { face: new Set(), edge: new Set(), point: new Set() }
-  const isSel = (t, id) => selected && selected.type === t && selected.id === id
+  const isSel = (t, id) => (selected && selected.type === t && selected.id === id) || also.some((x) => x.type === t && x.id === id)
   const isHov = (t, id) => hover && hover.type === t && hover.id === id
   const pickFaces = mode === 'face' || mode === 'view'
   const diag = mesh ? new THREE.Vector3(...mesh.bounds.min).distanceTo(new THREE.Vector3(...mesh.bounds.max)) : 100
@@ -122,7 +125,7 @@ export default function PartViewer({ mesh, mode = 'view', faceColors = {}, label
             if (mode !== 'point' && !tagged) return null
             return (
               <mesh key={v.id} position={v.fp.center}
-                onClick={mode === 'point' ? (e) => { if (!isClick(e)) return; e.stopPropagation(); onPick({ type: 'point', id: v.id }) } : undefined}
+                onClick={mode === 'point' ? (e) => { if (!isClick(e)) return; e.stopPropagation(); onPick({ type: 'point', id: v.id }, adds(e)) } : undefined}
                 onPointerOver={mode === 'point' ? (e) => { e.stopPropagation(); setHover({ type: 'point', id: v.id }) } : undefined}
                 onPointerOut={mode === 'point' ? () => setHover(null) : undefined}>
                 <sphereGeometry args={[diag * (on || hv ? 0.011 : 0.007), 16, 12]} />

@@ -15,8 +15,8 @@ def analyze(code, **kw):
     return client.post("/api/analyze", json=body).json()["report"]
 
 
-def checks(rep):
-    return [i["check"] for i in rep["issues"]]
+def checks(rep):   # cards and the findings folded into them
+    return [r["check"] for i in rep["issues"] for r in [i, *i.get("related", [])]]
 
 
 def test_two_solids_and_invalid_solid():
@@ -42,10 +42,20 @@ def test_machinist_limit_overrides_the_rule():
 
 def test_cards_of_one_rule_have_their_own_key_and_verdict():
     rep = analyze((PARTS / "04_small_deep_hole.py").read_text())
-    h04 = [i for i in rep["issues"] if i["check"] == "H-04"]
-    assert len(h04) == 2 and h04[0]["key"] != h04[1]["key"]
-    rep = analyze((PARTS / "04_small_deep_hole.py").read_text(), verdicts={h04[0]["key"]: "confirm"})
-    assert [i["shop_verdict"] for i in rep["issues"] if i["check"] == "H-04"] == ["confirm", None]
+    h03 = [i for i in rep["issues"] if i["check"] == "H-03.1"]   # two holes, two cards of one rule
+    assert len(h03) == 2 and h03[0]["key"] != h03[1]["key"]
+    rep = analyze((PARTS / "04_small_deep_hole.py").read_text(), verdicts={h03[0]["key"]: "confirm"})
+    assert [i["shop_verdict"] for i in rep["issues"] if i["check"] == "H-03.1"] == ["confirm", None]
+
+
+def test_grouped_cards_targets_and_promoted_findings():
+    rep = analyze((PARTS / "02_thin_wall.py").read_text())
+    wall = next(i for i in rep["issues"] if i["check"] == "W-01.1")
+    assert [r["check"] for r in wall["related"]] == ["W-02"]            # the 50:1 wall, promoted and folded in
+    assert "unconfirmed" in wall["related"][0]["title"]
+    holes = analyze((PARTS / "04_small_deep_hole.py").read_text())["issues"]
+    assert holes[0]["target"].startswith("hole depth ≤ 20 mm") and holes[0]["where"]
+    assert analyze((PARTS / "04_small_deep_hole.py").read_text())["feature_counts"] == {"hole": 2}
 
 
 def test_quote_follows_quantity_and_shop_rates():

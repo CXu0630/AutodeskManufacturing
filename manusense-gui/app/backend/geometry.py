@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -80,8 +81,11 @@ def _build(code: str, timeout: int = 30) -> tuple[str, str, str | None]:
         except subprocess.TimeoutExpired:
             return pid, brep, f"The script took longer than {timeout} s and was stopped."
         if proc.returncode != 0 or not os.path.exists(brep):
-            err = (proc.stderr or proc.stdout).strip().splitlines()
-            return pid, brep, err[-1] if err else "The script failed."
+            out = (proc.stderr or proc.stdout).strip()
+            err = out.splitlines()
+            # The user's line, from the last traceback frame in their script (usability U12: no line number).
+            lines = re.findall(r'File "<part>", line (\d+)', out)
+            return pid, brep, (err[-1] if err else "The script failed.") + (f" (line {lines[-1]})" if lines else "")
     return pid, brep, None
 
 

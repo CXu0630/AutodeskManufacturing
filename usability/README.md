@@ -10,6 +10,17 @@ Four persona agents on Manu-Sense (`pcw-zephyr` @ 990f5ed, 2026-12-01), driving 
 | --- | --- | --- | --- | --- |
 | Scores (1–5) | findability 4, issues 2, cost 1, labels 4, errors 2 | setup 2, flags 2, price 1, workflow 3, quoting 1 | onboarding 2, issues 2, actionable 2, errors 2, learning 3 | throughput 4, traceability 2, edge cases 2, intent 1, export 1 |
 
+## Status after fixes
+
+Fixed on `cxu-gui-fixes` (with GG's `gwen/stale-check-fix`), regression: `manusense-gui/click_through.py`:
+- **Fixed:** round 1 #1, #2 (GUI-side whole-part cards), #4, #6, #7, #9, #10; C1, C2, C3, C6; U1, U2 (location, mm targets, ratio units), U3 (same-face cards), U4, U5, U6, U7, U8, U9 (export, reload, JSON hand-off), U10, U11, U12 (file upload, line numbers, shortcuts), U13. Round 2: A3 (GUI half), A4, A5, A7; "OK if they change…" verdict; shared profiles show their tools.
+- **Open:**
+  - #3/A1 locks: Quill's lock check.
+  - Validator (Zephyr): #5 severity, #8 coaxial holes, A6 review, the tool-reach flag.
+  - Designer (Vesper): A2, A3's agent half, A8.
+  - Ours, needing rate and geometry decisions: C4 (undercuts and turned parts flagged, not priced) and C5 (tool choice).
+  - Not planned: batch input, a server-side multi-user hand-off.
+
 ## Ranked issues
 "Who" = how many testers hit it. Owner: GUI (Quill / Zephyr's integration), Validator (Zephyr), Cost (us).
 

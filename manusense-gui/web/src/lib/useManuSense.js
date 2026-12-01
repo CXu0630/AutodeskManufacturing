@@ -96,6 +96,18 @@ export function useManuSense() {
     } catch (e) { setBuildError(e.message); return false } finally { setBuilding(false) }
   }, [])
 
+  // Load saved work: this browser's (localStorage) or a check file someone exported (the designer-machinist hand-off).
+  const defShopRef = useRef(null)
+  const restore = useCallback(async (w) => {
+    newPartRef.current = false
+    setShop({ ...defShopRef.current, ...w.shop }); setShopSaved(!!w.shopSaved)
+    setSampleKey(w.sampleKey || `custom-${nextCustom++}`); setPartName(w.partName || ''); setCode(w.code); setOriginalCode(w.originalCode || w.code)
+    setIntents(w.intents || []); intentsRef.current = w.intents || []
+    setBrief({ ...DEFAULT_BRIEF, ...w.brief }); setVerdicts(w.verdicts || {}); setThread(w.thread || {})
+    setAiLog(w.aiLog || []); setBaseMesh(null); setReport(null); setBaseReport(null)
+    return build(w.code)
+  }, [build])
+
   const loadSample = useCallback(async (key, samples) => {
     const s = (samples || boot?.samples || []).find((x) => x.key === key)
     if (!s) return
@@ -113,15 +125,10 @@ export function useManuSense() {
       const [samples, taxonomy, defShop, shops, shopDefaults] = await Promise.all([
         api.samples(), api.taxonomy(), api.defaultShop(), api.shops(), api.shopDefaults()])
       setBoot({ samples, taxonomy, shops, shopDefaults })
+      defShopRef.current = defShop
       const saved = loadSaved()
       if (!saved?.code) { setShop(defShop); return loadSample('sensor_bracket', samples) }
-      // Pick up where this browser left off (a reload used to lose everything).
-      setShop({ ...defShop, ...saved.shop }); setShopSaved(!!saved.shopSaved)
-      setSampleKey(saved.sampleKey); setPartName(saved.partName || ''); setCode(saved.code); setOriginalCode(saved.originalCode)
-      setIntents(saved.intents || []); intentsRef.current = saved.intents || []
-      setBrief({ ...DEFAULT_BRIEF, ...saved.brief }); setVerdicts(saved.verdicts || {}); setThread(saved.thread || {})
-      setAiLog(saved.aiLog || [])
-      await build(saved.code)
+      await restore(saved)   // pick up where this browser left off (a reload used to lose everything)
     })().catch((e) => setBuildError(`Cannot reach the API: ${e.message}`))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -218,7 +225,7 @@ export function useManuSense() {
   // Put the code back to before an agent change (the change stays in the log, marked undone).
   const undoAi = useCallback(async (id) => {
     const e = aiLog.find((x) => x.id === id)
-    if (!e || e.undone) return
+    if (!e || e.undone || e.before == null) return
     setAiLog((l) => l.map((x) => (x.id === id ? { ...x, undone: true } : x)))
     setCode(e.before); await build(e.before)
   }, [aiLog, build])
@@ -249,6 +256,14 @@ export function useManuSense() {
     const stem = file.name.replace(/\.[^.]+$/, '')
     try {
       let src
+      if (/\.json$/i.test(file.name)) {
+        // A check exported with "data (JSON)": the whole state, so the other role can pick it up and answer.
+        const d = JSON.parse(await file.text())
+        if (!d.code || !d.report) throw new Error(`${file.name}: not a Manu-Sense check file (export one with "data (JSON)").`)
+        setFileNote(`Opened the check ${file.name}, exported ${String(d.exported || '').slice(0, 16).replace('T', ' ')}.`)
+        return await restore({ code: d.code, originalCode: d.rev_a_code, partName: d.part, intents: d.intents, brief: d.brief,
+          verdicts: d.verdicts, thread: d.notes, shop: d.shop, shopSaved: true, aiLog: d.ai_changes || [] })   // without the code before each change: shown, not undoable
+      }
       if (/\.py$/i.test(file.name)) {
         src = await file.text()
       } else if (CAD.test(file.name)) {
@@ -270,13 +285,13 @@ export function useManuSense() {
           setConverting({ name: file.name, stage: j.stage || j.status })
         }
       } else {
-        throw new Error(`${file.name}: open a CadQuery .py file, or a STEP, IGES, STL, OBJ, PLY, OFF, GLB or 3MF file.`)
+        throw new Error(`${file.name}: open a CadQuery .py file, a STEP, IGES, STL, OBJ, PLY, OFF, GLB or 3MF file, or an exported check (.json).`)
       }
       newPartRef.current = true; pendingName.current = stem
       setCode(src)
       return await build(src)
     } catch (e) { setBuildError(e.message); return false } finally { setConverting(null) }
-  }, [build])
+  }, [build, restore])
 
   const resetToRevA = useCallback(async () => {
     setCode(originalCode); await build(originalCode)

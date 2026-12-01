@@ -2,8 +2,8 @@
 import { useState } from 'react'
 import { aiCost, kTok, money, usageTitle } from '../lib/format'
 
-const VERDICT = { confirm: ['Shop confirms', 'high'], handle: ['Shop can handle it', 'ok'], discuss: ['Shop wants to discuss', 'info'] }
-const VERDICT_MINE = { confirm: 'You confirmed', handle: 'You can handle it', discuss: 'You want to discuss' }
+const VERDICT = { confirm: ['Shop confirms', 'high'], handle: ['Shop can handle it', 'ok'], change: ['Shop: OK if you change it', 'info'], discuss: ['Shop wants to discuss', 'info'] }
+const VERDICT_MINE = { confirm: 'You confirmed', handle: 'You can handle it', change: 'OK if they change it', discuss: 'You want to discuss' }
 
 export const ISSUE_COLORS = { high: '#D9480F', medium: '#E8A317', ok: '#2F7D57' }
 
@@ -32,6 +32,33 @@ function Thread({ msgs }) {
   )
 }
 
+// Shall/should as the designer reads it, and where the finding is (usability U2, U6).
+const STRENGTH = { shall: 'must', should: 'recommended' }
+const pt = (p) => `(${p.map((v) => +(+v).toFixed(1)).join(', ')})`
+const whereText = (iss) => (!iss.where?.length ? null
+  : iss.where.length === 1 ? `at ${pt(iss.where[0])} mm` : `${iss.where.length} places, e.g. ${pt(iss.where[0])} mm`)
+
+function RuleChip({ iss }) {
+  return <span className="chip ghost" title={iss.limit?.source || ''}>{iss.check}{iss.strength ? ` · ${STRENGTH[iss.strength] || iss.strength}` : ''}</span>
+}
+
+// Other findings on the same faces, folded into the card (usability U3: one problem, one card).
+function Related({ items, machinist }) {
+  if (!items?.length) return null
+  return (
+    <div className="related">
+      <span className="label">Same feature, also</span>
+      {items.map((r) => (
+        <div key={r.check + r.title} className="rel">
+          <span className={`chip ${r.severity}`}>{r.severity}</span> <b>{r.title}</b>
+          <span className="rel-kv"> · yours {r.measured.value} {r.measured.unit} · limit {r.limit.value} {r.limit.unit}{machinist ? ` · ${r.check}` : ''}</span>
+          {r.target && <div className="target">Change to: {r.target}</div>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 const meas = (iss) => [`${iss.measured.value} ${iss.measured.unit}`, `${iss.limit.value} ${iss.limit.unit}`, iss.limit.source || '']
 
 export function DesignerIssue({ iss, thread, selected, onClick }) {
@@ -48,12 +75,17 @@ export function DesignerIssue({ iss, thread, selected, onClick }) {
     <div className={`iss ${sev} ${selected ? 'sel' : ''}`} onClick={onClick}>
       <div className="iss-top">
         <span className={`chip ${iss.severity}`}>{iss.severity}</span>
+        <RuleChip iss={iss} />
+        {iss.confidence === 'low' && <span className="chip ghost" title="The checker isn't sure: confirm on the model or with the shop">unconfirmed</span>}
         {v && <span className={`chip ${VERDICT[v][1]}`}>{VERDICT[v][0]}</span>}
         <span className="iss-id">{iss.id}</span>
       </div>
       <h3>{iss.title}</h3>
       <p>{iss.explanation}</p>
-      <div className="kv"><span>Yours <b>{m}</b></span><span>Shop limit <b>{lim}</b></span>{iss.code_line && <span>Code <b>line {iss.code_line}</b></span>}</div>
+      <div className="kv"><span>Yours <b>{m}</b></span><span>Shop limit <b>{lim}</b></span>{iss.code_line && <span>Code <b>line {iss.code_line}</b></span>}
+        {whereText(iss) && <span>Where <b>{whereText(iss)}</b></span>}</div>
+      {iss.target && <div className="target">Change to: {iss.target}</div>}
+      <Related items={iss.related} />
       {fx && diff && (
         <div className="fix">
           <span className="label">Fix</span>
@@ -84,6 +116,7 @@ export function MachinistIssue({ iss, thread, selected, onClick }) {
       <div className="iss-top">
         <span className={`chip ${iss.severity}`}>{iss.severity}</span>
         <span className="chip ghost">{iss.check}</span>
+        {iss.confidence === 'low' && <span className="chip ghost">unconfirmed</span>}
         {v ? <span className={`chip ${VERDICT[v][1]}`}>{VERDICT_MINE[v]}</span> : <span className="chip ghost">awaiting you</span>}
         <span className="iss-id">{iss.id}</span>
       </div>
@@ -92,8 +125,10 @@ export function MachinistIssue({ iss, thread, selected, onClick }) {
       <div className="kv">
         <span>Measured <b>{m}</b></span><span>Rule <b>{lim}</b> · {src}</span>
         <span>Faces <b>{iss.face_ids.join(', ') || '—'}</b></span>
+        {whereText(iss) && <span>Where <b>{whereText(iss)}</b></span>}
         {fx?.param && <span>Proposed <b>{fx.param} = {JSON.stringify(fx.new_value)}</b></span>}
       </div>
+      <Related items={iss.related} machinist />
       {fx?.conflicts?.filter((c) => c.effect === 'blocks').map((c, i) => (
         <div key={i} className="conflict blocks"><b>Designer locked</b> {c.target} · {c.label}{c.why ? `: “${c.why}”` : '.'} The proposed fix can't be used; suggest another way.</div>
       ))}
@@ -118,30 +153,76 @@ function delta(now, was, { isMoney, unit = '' } = {}) {
   return <div className={`d ${d < 0 ? 'good' : 'bad'}`}>{txt}</div>
 }
 
-// Items the validator couldn't settle: the report's user_items list, collapsed to one line. The notice string
-// still carries them as "N items ... need a person: a; b", so that exact text is cut out and the rest (shop pick,
-// cost model) shown as before. Without the list (an older API), the notice is shown as it comes.
-export function ReportNotice({ report }) {
+// What the checker can't settle, in plain words (usability U5): questions of design intent or a manual check for the
+// designer ("judge"), and gaps in the shop profile for the machinist ("shop"). Measured fails among them are cards.
+export function ReportNotice({ report, role = 'designer' }) {
   const [open, setOpen] = useState(false)
-  const items = report?.user_items || []
-  let text = report?.notice || ''
-  if (items.length) {
-    const joined = `${items.length} items the validator couldn't settle need a person: ${items.join('; ')}`
-    text = text.replace(joined, '').replace(/\s{2,}/g, ' ').trim()
-  }
-  if (!text && !items.length) return null
+  const all = report?.person_items || []
+  const judge = all.filter((x) => x.group === 'judge')
+  const shop = all.filter((x) => x.group === 'shop')
+  const text = report?.notice || ''
+  if (!text && !judge.length && !(role === 'machinist' && shop.length)) return null
   return (
     <div className="notice">
       {text && <div>{text}</div>}
-      {items.length > 0 && (
-        <div className={text ? 'person-items sep' : 'person-items'}>
-          {items.length} item{items.length === 1 ? '' : 's'} need{items.length === 1 ? 's' : ''} a person&apos;s judgment
+      {role === 'machinist' && shop.length > 0 && (
+        <div className={text ? 'person-items sep' : 'person-items'}>Your shop profile is missing:
+          <ul>{shop.map((x) => <li key={x.text}>{x.text} ({x.rule})</li>)}</ul></div>
+      )}
+      {judge.length > 0 && (
+        <div className={text || (role === 'machinist' && shop.length) ? 'person-items sep' : 'person-items'}>
+          {judge.length} thing{judge.length === 1 ? '' : 's'} the checker can&apos;t judge: {role === 'designer' ? 'design intent or a look by eye' : 'worth a look'}
           <button className="link-btn" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide' : 'Show'}</button>
-          {open && <ul>{items.map((it, i) => <li key={i}>{it}</li>)}</ul>}
+          {open && <ul>{judge.map((x) => <li key={x.text}>{x.text} <span className="hint">({x.rule})</span></li>)}</ul>}
         </div>
       )}
     </div>
   )
+}
+
+// The overall answer before the cards (usability U1): can it be made as drawn, and what matters first.
+export function Verdict({ report }) {
+  const open = (report?.issues || []).filter((i) => i.shop_verdict !== 'handle')
+  if (!report || !open.length) return null
+  const high = open.filter((i) => i.severity === 'high').length
+  const rest = open.length - high
+  return high ? (
+    <div className="verdict bad"><b>Not ready for the shop: {high} must-fix{rest ? `, ${rest} recommended` : ''}</b>
+      Fix the HIGH cards first: as drawn, the shop can&apos;t make the part, or not reliably. The others cost time or money but can be made.</div>
+  ) : (
+    <div className="verdict warn"><b>Makeable: {rest} recommendation{rest === 1 ? '' : 's'}</b>
+      The shop can make it as drawn. These changes make it cheaper, faster or less risky.</div>
+  )
+}
+
+// Features in rev A that the current version no longer has (usability U11: deleting a needed hole was rewarded).
+export function RemovedFeatures({ base, now }) {
+  const b = base?.feature_counts, n = now?.feature_counts
+  if (!b || !n) return null
+  const gone = Object.entries(b).map(([k, c]) => [k, c - (n[k] || 0)]).filter(([, d]) => d > 0)
+  if (!gone.length) return null
+  return <div className="removed"><b>{gone.map(([k, d]) => `${d} ${k}${d > 1 ? 's' : ''}`).join(' and ')} removed since rev A.</b> A part
+    gets easier and cheaper when features go: check the part still does its job.</div>
+}
+
+// Cards in rev A that are gone now: what the changes fixed (usability: "nothing says which issue was fixed").
+const cardId = (i) => (i.key || '').split('|').slice(0, 2).join('|')
+export function FixedSince({ base, now }) {
+  if (!base || !now) return null
+  const left = {}   // cards per rule and title now: two holes of one rule are two cards
+  now.issues.forEach((i) => { left[cardId(i)] = (left[cardId(i)] || 0) + 1 })
+  const fixed = base.issues.filter((i) => !(left[cardId(i)]-- > 0))
+  if (!fixed.length) return null
+  return <div className="hint" style={{ marginTop: 10 }}><b>Fixed since rev A:</b> {fixed.map((i) => i.title).join(' · ')}</div>
+}
+
+const TIPS = {
+  Issues: 'Open cards: HIGH must be fixed before the shop can make it; MEDIUM makes it cheaper or safer.',
+  Clamps: 'Times the part is clamped facing a new direction. Each one adds setup time and cost.',
+  Setups: 'Times the part is clamped facing a new direction. Each one adds setup time and cost.',
+  Cutting: 'Machine time per piece, without setup.',
+  Tools: 'Cutter diameters the price assumes.',
+  'AI run cost': 'What the last AI run cost on your API key. Not part of the part price.',
 }
 
 export function Metrics({ report, base, role, usage }) {
@@ -156,7 +237,7 @@ export function Metrics({ report, base, role, usage }) {
     price,
     ['Issues', <>{s.issue_count}<small>{s.high_count} high</small></>, delta(s.issue_count, b.issue_count)],
     ['Clamps', s.clamps ?? '—', delta(s.clamps, b.clamps)],
-    ['AI cost', aiCost(usage) ?? '—', usage
+    ['AI run cost', aiCost(usage) ?? '—', usage
       ? <><div className="d tok">{kTok(usage.input_tokens)} in</div><div className="d tok">{kTok(usage.output_tokens)} out</div></>
       : <div className="d">none yet</div>, usage && usageTitle(usage)],
   ] : [
@@ -167,7 +248,7 @@ export function Metrics({ report, base, role, usage }) {
   ]
   return (
     <div className="metrics">
-      {cells.map(([k, v, d, title]) => <div key={k} title={title || undefined}><div className="label">{k}</div><div className="v">{v}</div>{d}</div>)}
+      {cells.map(([k, v, d, title]) => <div key={k} title={title || TIPS[k]}><div className="label">{k}</div><div className="v">{v}</div>{d}</div>)}
     </div>
   )
 }
