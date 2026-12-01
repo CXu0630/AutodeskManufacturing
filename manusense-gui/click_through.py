@@ -279,6 +279,12 @@ try:
               page.locator(".iss .card-fix button").count() == page.locator(".iss").count()
               and page.locator(".iss .card-fix button").first.is_enabled())
         allfix.click()
+        popup = page.locator(".modal.progress")
+        popup.wait_for(timeout=10_000); shot(page, "15_progress_popup")
+        check("while the agent runs: a popup says so and that it can be closed",
+              "Hang tight" in popup.inner_text() and "keeps working" in popup.inner_text(), flat(popup.inner_text()))
+        page.get_by_role("button", name="Close and keep working").click()
+        check("closing the popup leaves the run going", popup.count() == 0 and page.locator(".status-line.busy").count() == 1)
         page.wait_for_selector(".status-line.err", timeout=120_000); shot(page, "15_bad_key")
         err = page.locator(".status-line.err").inner_text()
         check("user key: a rejected key fails in red, without the key", "rejected your API key" in err and "sk-test" not in err, flat(err))

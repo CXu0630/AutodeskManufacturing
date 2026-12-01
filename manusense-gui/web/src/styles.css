@@ -262,3 +262,8 @@ table.tools td.del button{border:0; background:transparent; color:var(--ink3); c
 .drop-zone{display:flex; flex-direction:column; gap:4px; align-items:center; text-align:center; padding:22px 12px; border:1.5px dashed var(--rule); border-radius:3px; cursor:pointer; font-size:13px; background:#fff}
 .drop-zone.on, .drop-zone:hover{border-color:var(--intent); background:var(--intent-bg)}
 .iss .card-fix{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px}
+.modal.progress{text-align:center; width:min(440px,100%)}
+.modal.progress p{font-size:13.5px; color:var(--ink2); margin:8px 0}
+.spinner{width:28px; height:28px; margin:4px auto 10px; border:2.5px solid var(--rule); border-top-color:var(--ink); border-radius:50%; animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spinner{animation-duration:3s}}
