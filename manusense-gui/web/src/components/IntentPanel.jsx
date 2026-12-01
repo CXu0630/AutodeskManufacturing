@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Sec } from './Chrome'
 import { describeTarget, targetKind, targetName } from '../lib/format'
+import { exportSettings } from '../lib/export'
+import ImportSettings from './ImportSettings'
 
 const EMPTY_FORM = { editingId: null, property: null, strictness: 'locked', tolerance: '', extra: {}, why: '' }
 
@@ -177,6 +179,7 @@ function Brief({ s }) {
 
 export default function IntentPanel({ s, selection, also = [], setSelection, onContinue }) {
   const [tab, setTab] = useState('label')
+  const [importing, setImporting] = useState(false)
   const tax = s.boot?.taxonomy
   const target = useMemo(() => {
     if (!selection || !s.mesh) return null
@@ -198,6 +201,11 @@ export default function IntentPanel({ s, selection, also = [], setSelection, onC
   return (
     <div className="panel sticky">
       <Sec no="03" title="Design intent" aside={`${s.intents.length} label${s.intents.length === 1 ? '' : 's'}`} />
+      <p className="hint" style={{ margin: '-4px 0 10px' }}>
+        <button className="link-btn" style={{ marginLeft: 0 }} disabled={!s.mesh || s.building} onClick={() => setImporting(true)}>Import settings…</button>{' · '}
+        <button className="link-btn" onClick={() => exportSettings(s)}>Export settings</button>
+        {' '}<span>(brief, labels, shop) to reuse on another revision</span></p>
+      {importing && <ImportSettings s={s} onClose={() => setImporting(false)} />}
       <div className="tabs">
         <button className={tab === 'label' ? 'on' : ''} onClick={() => setTab('label')}>Label geometry<span className="count">{s.intents.length}</span></button>
         <button className={tab === 'brief' ? 'on' : ''} onClick={() => setTab('brief')}>Whole part<span className="count">{briefDone ? '✓' : '—'}</span></button>

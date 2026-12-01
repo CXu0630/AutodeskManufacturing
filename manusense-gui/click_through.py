@@ -1,7 +1,7 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
 (usability/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
 verdicts, AI buttons without a key, export, reload, API keys typed into the UI, the verdict and grouped cards, removed features, the glossary,
-the check-file hand-off and multi-face labels (sections 8-20). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+the check-file hand-off, multi-face labels and importing settings onto a revision (sections 8-21). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
@@ -13,6 +13,7 @@ Test parts: ../usability/test-parts (00_clean_plate, 01_sharp_corners, 02_thin_w
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import socket
 import subprocess
@@ -342,6 +343,38 @@ try:
             check("select all like this: one label per selected face", added == more and more > 1, f"{head!r}, {added} labels")
         else:
             check("select all like this: a face was picked", False, "the click hit no face")
+
+        # 21. Import settings onto a revision: labels made on the demo part's rev A, matched to rev B by geometry
+        # (motor hole unchanged, corner bolt hole moved, sensor hole resized); the brief comes along.
+        demo = HERE.parent / "usability" / "demo"
+        rev_a, rev_b = (demo / "motor_mount_rev_a.py").read_text(), (demo / "motor_mount_rev_b.py").read_text()
+        req = urllib.request.Request(url + "/api/build", data=json.dumps({"code": rev_a, "intents": []}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        faces = json.loads(urllib.request.urlopen(req).read())["mesh"]["faces"]
+        def hole(r):   # a cylinder face of radius r
+            return next(f for f in faces if f["fp"]["kind"] == "CYLINDER" and abs(f["fp"]["radius"] - r) < 1e-3)
+        intents = [{"id": f"I{k}", "target": {"type": "face", "id": f["id"], "fp": f["fp"]}, "property": "position_fixed",
+                    "strictness": "locked", "tolerance": "", "extra": {}, "why": why, "match": "same"}
+                   for k, (f, why) in enumerate([(hole(1.7), "motor pattern"), (hole(2.75), "bolt"), (hole(1.0), "sensor")])]
+        settings = args.shots or Path(dl.value.path()).parent
+        settings.mkdir(parents=True, exist_ok=True)
+        sfile = settings / "rev_a-settings.json"
+        sfile.write_text(json.dumps({"schema": "manusense-settings/1", "part": "rev A", "intents": intents,
+                                     "brief": {"purpose": "Holds a NEMA 17 motor", "quantity": 25, "material": "Aluminum 6061"}}))
+        go_step1(page); paste(page, rev_b); page.get_by_role("button", name="Build model").click(); wait_idle(page)
+        page.get_by_role("button", name="Import settings…").click()
+        page.locator(".modal input[type=file]").set_input_files(str(sfile))
+        page.locator(".import-labels").wait_for(timeout=60_000); shot(page, "21_import_preview")
+        rows = page.locator(".import-labels .check").all_inner_texts()
+        check("import: the unchanged motor hole matches exactly", "exact match" in rows[0].lower(), flat(rows[0]))
+        check("import: the moved bolt hole is found but off by default", "moved" in rows[1].lower()
+              and not page.locator(".import-labels input").nth(1).is_checked(), flat(rows[1]))
+        check("import: the resized sensor hole matches in place", "resized" in rows[2].lower(), flat(rows[2]))
+        page.get_by_role("button", name="Import", exact=True).click()
+        labels = page.locator(".labels").last.locator(".lab").count()
+        page.get_by_role("button", name="Whole part").click()
+        purpose = page.locator(".field", has_text="What is the part for").locator("textarea").input_value()
+        check("import: two labels and the brief came in", labels == 2 and purpose == "Holds a NEMA 17 motor", f"{labels} labels, {purpose!r}")
 
         browser.close()
 finally:

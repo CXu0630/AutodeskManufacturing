@@ -327,7 +327,7 @@ export function useManuSense() {
     boot, shop, shopSaved, saveShop, sampleKey, sampleLabel, loadSample,
     code, setCode, originalCode, builtCode, build, building, buildError, mesh, baseMesh, checkPart,
     openFile, converting, fileNote, aiLog, undoAi, keys, setKeys: (k) => setKeysState(saveKeys(k)), aiReady, convertReady,
-    markNewPart: () => { newPartRef.current = true },
+    markNewPart: () => { newPartRef.current = true; setFileNote('') },
     intents, addIntent, updateIntent, removeIntent, brief, setBrief,
     report: current ? report : null, baseReport: current ? baseReport : null, analyzeError,
     applyFix, applyAll, reviewNow, resetToRevA, busy, lastUsage, aiTotal,

@@ -1,5 +1,5 @@
 // Designer step 1: paste CadQuery, see the part, label faces / edges / points with design intent.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import CodePanel from './CodePanel'
 import IntentPanel from './IntentPanel'
 import PartViewer from './PartViewer'
@@ -27,6 +27,7 @@ export default function IntentScreen({ s, goCheck }) {
   const [selection, setSelection] = useState(null)
   const [also, setAlso] = useState([])          // more entities of the same type, added with shift-click
   const labeled = useMemo(() => labeledSets(s.intents), [s.intents])
+  useEffect(() => { setSelection(null); setAlso([]) }, [s.sampleKey])   // another part: its face ids mean something else
 
   const pick = (t, additive) => {
     if (!t) { setSelection(null); setAlso([]); return }

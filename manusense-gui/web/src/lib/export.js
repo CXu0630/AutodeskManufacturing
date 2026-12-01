@@ -10,6 +10,14 @@ function save(name, text, type) {
 
 const slug = (s) => (s || 'part').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
+// The part's settings without the part: brief, labels (with geometric fingerprints) and shop form, to import on
+// another revision or a similar part (components/ImportSettings.jsx). No code, report or keys.
+export function exportSettings(s) {
+  const data = { schema: 'manusense-settings/1', part: s.sampleLabel, exported: new Date().toISOString(),
+    brief: s.brief, intents: s.intents, shop: s.shop }
+  save(`${slug(s.sampleLabel)}-settings.json`, JSON.stringify(data, null, 2), 'application/json')
+}
+
 export function exportReport(s, fmt) {
   const rep = s.report
   if (!rep) return
