@@ -2,12 +2,14 @@
 
 The process times and placeholder quote rates come from shops/fabricad.yaml (docs/shop-profile.md, "Shop quote").
 The Machinist screen can override the machine rate, the labour rate and each material's stock price; those are the
-rates a real shop sets. The price shown is quote.per_piece at the brief's quantity: programming and setup per job,
+rates a real shop sets. The quote's tooling (which end mills and drills, their reach) is the checking shop's: the
+Custom form's tool table and drill sizes, or the chosen shops/*.yaml profile's tools. The price shown is quote.per_piece at the brief's quantity: programming and setup per job,
 machining, loading, deburring and stock per piece.
 """
 from __future__ import annotations
 
 import copy
+import json
 import re
 import sys
 from pathlib import Path
@@ -17,6 +19,8 @@ sys.path.insert(0, str(REPO / "cost-model"))   # hyphenated folder, not a packag
 
 from predict import add_usd, predict               # noqa: E402
 from pricing import MATERIAL_TAGS, load_shop, quote_material  # noqa: E402
+
+from .shop import end_mills  # noqa: E402
 
 SHOP = load_shop()   # shops/fabricad.yaml, schema-checked
 USD = SHOP["costing"]["usd_rate"]
@@ -43,10 +47,30 @@ def defaults() -> dict:
             "labour_rate_usd_hr": round(q["labour_rate_per_h"] * USD, 2), "stock_usd_kg": stock}
 
 
+def shop_tools(shop_form: dict | None) -> dict | None:
+    """The checking shop's tools as a profile's `tools` ({end_mills: [{diameter_mm, reach_mm}], drills_mm}), or None
+    to keep the cost profile's (auto-selection: the tools aren't known before the part is checked)."""
+    f = shop_form or {}
+    choice = f.get("profile")
+    if choice:
+        path = REPO / "shops" / f"{choice}.yaml"
+        if choice.startswith("auto") or not path.exists():
+            return None
+        import yaml
+        t = yaml.safe_load(path.read_text(encoding="utf-8")).get("tools") or {}
+        return {"end_mills": t.get("end_mills") or SHOP["tools"]["end_mills"], "drills_mm": t.get("drills_mm") or SHOP["tools"]["drills_mm"]}
+    mills = [{"diameter_mm": t["d"], "reach_mm": t["reach"] or None} for t in end_mills(f)] if f.get("tools") else []
+    drills = sorted(float(x) for x in f.get("drills_mm") or [] if float(x) > 0)
+    return {"end_mills": mills or SHOP["tools"]["end_mills"], "drills_mm": drills or SHOP["tools"]["drills_mm"]}
+
+
 def priced_shop(shop_form: dict | None, material: str) -> dict:
-    """SHOP with the Machinist screen's machine rate, labour rate and this material's stock price (USD), if set."""
+    """SHOP with the checking shop's tools and the Machinist screen's machine rate, labour rate and this material's
+    stock price (USD), if set."""
     f = shop_form or {}
     shop = copy.deepcopy(SHOP)
+    if (t := shop_tools(f)) is not None:
+        shop["tools"] = t
     c = shop["costing"]
     if f.get("machine_rate_usd_hr"):
         for p in ("milling", "drilling"):   # drilling happens on the mill (D-61)
@@ -69,7 +93,8 @@ def unit_cost(part, material: str, quantity: int = 1, shop_form: dict | None = N
     Returns {"ok": True, ...predict() output with *_usd fields and "quote"} or {"ok": False, "message": ...}.
     """
     f = shop_form or {}
-    rates = (f.get("machine_rate_usd_hr"), f.get("labour_rate_usd_hr"), (f.get("stock_usd_kg") or {}).get(material))
+    rates = (f.get("machine_rate_usd_hr"), f.get("labour_rate_usd_hr"), (f.get("stock_usd_kg") or {}).get(material),
+             json.dumps(shop_tools(f), sort_keys=True))
     key = (part.part_id, material, int(quantity), rates)
     if key not in _cache:
         name = _alias(material)
@@ -97,13 +122,15 @@ def summary_fields(res: dict) -> dict:
         "est_cost_usd": q["per_piece_usd"],
         "cycle_min": q["times_min"]["machine_per_piece"],
         "clamps": q["clamps"],
-        "tools": [f"Ø{d:g}" for d in sorted({f["tool_mm"] for f in res["features"]})],
+        # the quote's tools: roughing and drills, then the small ones for corners and opening out
+        "tools": [f"Ø{d:g}" for d in sorted({t[k] for t in q.get("tooling", []) for k in ("rough", "finish", "drill", "open_out") if t[k]})],
         "quote": {
             "quantity": q["quantity"], "material": res["material"], "per_piece_usd": q["per_piece_usd"],
             "job_total_usd": q["job_total_usd"], "per_job_usd": q["per_job_usd"],
             "per_piece_breakdown_usd": q["per_piece_breakdown_usd"], "times_min": q["times_min"],
             "stock_mm": q["stock_mm"], "stock_kg": q["stock_kg"],
-            "excludes": q["excludes"], "not_priced": res.get("not_priced") or [],
+            "excludes": q["excludes"], "not_priced": (res.get("not_priced") or []) + (q.get("not_priced") or []),
+            "tooling": q.get("tooling") or [],
         },
         "cost": {
             "currency": res["currency"], "usd_rate": res["usd_rate"], "shop": SHOP["name"],

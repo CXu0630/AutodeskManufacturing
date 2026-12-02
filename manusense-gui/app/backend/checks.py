@@ -87,7 +87,8 @@ def shop_profile(shop: dict, material: str, overrides: str | None = None) -> dic
         "name": shop["name"],
         "source": "Manu-Sense Machinist screen",
         "machines": [{"name": shop["machine"], "config": "3-axis" if axes <= 3 else "5-axis" if axes >= 5 else "3+2-axis"}],
-        "tools": {"end_mills": [{"diameter_mm": t["d"], "reach_mm": t["reach"]} for t in end_mills(shop)]},
+        "tools": {"end_mills": [{"diameter_mm": t["d"], "reach_mm": t["reach"]} for t in end_mills(shop)],
+                  **({"drills_mm": sorted(float(x) for x in shop["drills_mm"])} if shop.get("drills_mm") else {})},
         "materials": [{"name": material, "class": _class(material), "tags": _tags(material)}],
         **({"rule_overrides": [overrides]} if overrides else {}),
     }

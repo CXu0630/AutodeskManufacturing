@@ -56,6 +56,14 @@ function ProfileDetails({ p, machine }) {
   )
 }
 
+// Drill sizes as an editable comma list; committed on blur so typing "6." isn't cut short.
+function DrillSizes({ value, onChange }) {
+  const [text, setText] = useState(value.join(', '))
+  useEffect(() => setText(value.join(', ')), [value.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <input className="input mono" value={text} onChange={(e) => setText(e.target.value)}
+    onBlur={() => onChange([...new Set(text.split(/[,\s]+/).map(Number).filter((x) => x > 0))].sort((a, b) => a - b))} />
+}
+
 // What the designer agent changed on this part, so the shop sees AI edits it didn't ask for.
 function AiLog({ s }) {
   if (!s.aiLog.length) return null
@@ -147,6 +155,11 @@ function ShopPanel({ s }) {
         </table>
         <button className="btn small ghost" style={{ marginTop: 6, width: 'fit-content' }}
           onClick={() => set({ tools: [...d.tools, [`T0${d.tools.length + 1}`, 'Flat end mill', 4, 16]] })}>+ Add tool</button>
+      </div>
+      <div className="field"><span className="label">Drill sizes (mm)</span>
+        <DrillSizes value={d.drills_mm || []} onChange={(v) => set({ drills_mm: v })} />
+        <span className="hint">The quote drills with these and opens out other holes with an end mill; the checks flag holes
+          that aren&apos;t a stocked size.</span>
       </div>
       </>)}
       <Pricing d={d} set={set} defs={defs} />

@@ -68,7 +68,7 @@ costing:
     material_min: 3.0
     drill_on_mill: true       # D-61: holes drilled on the mill, in the milling clamps
     materials:                # removal_rate_factor: FabriCAD's rates are ~4-7x a real roughing pass
-      - {material: Baustahl, density_g_cm3: 7.85, price_per_kg: 4.0, removal_rate_factor: 0.15}
-      - {material: Aluminiumlegierungen, density_g_cm3: 2.70, price_per_kg: 8.0, removal_rate_factor: 0.25}
-      - {material: Stainless 304, density_g_cm3: 8.0, price_per_kg: 9.0, rates_from: Baustahl, removal_rate_factor: 0.075}
-      - {material: Delrin (POM), density_g_cm3: 1.41, price_per_kg: 15.0, rates_from: Aluminiumlegierungen, removal_rate_factor: 0.3}
+      - {material: Baustahl, density_g_cm3: 7.85, price_per_kg: 4.0, removal_rate_factor: 0.15, finish_feed_mm_min: 350}
+      - {material: Aluminiumlegierungen, density_g_cm3: 2.70, price_per_kg: 8.0, removal_rate_factor: 0.25, finish_feed_mm_min: 600}
+      - {material: Stainless 304, density_g_cm3: 8.0, price_per_kg: 9.0, rates_from: Baustahl, removal_rate_factor: 0.075, finish_feed_mm_min: 200}
+      - {material: Delrin (POM), density_g_cm3: 1.41, price_per_kg: 15.0, rates_from: Aluminiumlegierungen, removal_rate_factor: 0.3, finish_feed_mm_min: 800}

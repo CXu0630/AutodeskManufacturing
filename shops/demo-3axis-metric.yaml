@@ -134,6 +134,14 @@ materials:
   class: metal
   tags:
   - aluminum
+- name: Stainless 304
+  class: metal
+  tags:
+  - stainless_steel
+- name: Delrin (POM)
+  class: plastic
+  tags:
+  - pom
 blank_type: stock
 costing:
   currency: EUR
@@ -228,3 +236,37 @@ costing:
       - 256000
     - - 20
       - 360000
+  quote:
+    labour_rate_per_h: 60.0
+    programming_min: 30.0
+    programming_min_per_feature: 1.0
+    setup_min_per_clamp: 15.0
+    load_min_per_clamp: 1.0
+    deburr_min: 3.0
+    deburr_min_per_feature: 0.3
+    stock_allowance_mm: 2.0
+    material_min: 3.0
+    drill_on_mill: true
+    materials:
+    - material: Baustahl
+      density_g_cm3: 7.85
+      price_per_kg: 4.0
+      removal_rate_factor: 0.15
+      finish_feed_mm_min: 350
+    - material: Aluminiumlegierungen
+      density_g_cm3: 2.7
+      price_per_kg: 8.0
+      removal_rate_factor: 0.25
+      finish_feed_mm_min: 600
+    - material: Stainless 304
+      density_g_cm3: 8.0
+      price_per_kg: 9.0
+      rates_from: Baustahl
+      removal_rate_factor: 0.075
+      finish_feed_mm_min: 200
+    - material: Delrin (POM)
+      density_g_cm3: 1.41
+      price_per_kg: 15.0
+      rates_from: Aluminiumlegierungen
+      removal_rate_factor: 0.3
+      finish_feed_mm_min: 800

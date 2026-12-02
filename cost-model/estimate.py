@@ -25,6 +25,9 @@ from dataclasses import dataclass, field
 import cadquery as cq
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+from OCP.TopExp import TopExp
+from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
 
 from approach import TOUCH_TOL, _fmt, _point_on, _snap, bbox
 from pricing import EXCLUDES, load_shop, minimum_step, removal_rate, removal_table, resolve_material, step_price, tool_size, tools
@@ -47,6 +50,9 @@ class Feature:
     tool_mm: float
     cut_min: float
     centroid: list[float]
+    # Shop-quote tooling inputs (pricing.quote_tooling); the FabriCAD-convention price doesn't use them.
+    opening_mm: float = 0.0    # narrowest opening the tool enters through (holes: the bore)
+    corners_mm: list[float] = field(default_factory=list)  # radius of each inside corner along the approach (0: sharp)
 
 
 @dataclass
@@ -224,6 +230,56 @@ def _extent(region: cq.Solid, d: cq.Vector) -> float:
     return max(vals) - min(vals)
 
 
+def _opening_width(region: cq.Solid, part: cq.Shape, primary: tuple) -> float | None:
+    """Narrowest extent, across the approach, of the region's openings facing `primary`: what a tool enters through
+    (a closed T-slot's 8 mm neck, not its 20 mm groove). None if the region has no such opening."""
+    faces = [f for f in region.Faces() if part.distance(cq.Vertex.makeVertex(*(p := _point_on(f)).toTuple())) > TOUCH_TOL
+             and _snap(f.normalAt(p)) == primary]
+    if not faces:
+        return None
+    bb = bbox(cq.Compound.makeCompound(faces))
+    ax = max(range(3), key=lambda i: abs(primary[i])) if len(primary) == 3 else 2
+    return min(d for i, d in enumerate([bb.xlen, bb.ylen, bb.zlen]) if i != ax)
+
+
+def _corners(region: cq.Solid, part: cq.Shape, primary: tuple) -> list[float]:
+    """Radius of each inside corner of a milled region that runs along the approach (0 = sharp): a cylindrical wall
+    of the region about an axis parallel to the approach that bulges out of the region (a pocket's corner fillet,
+    not an island), or a straight edge along the approach between two walls where the region is convex."""
+    pv = cq.Vector(*primary)
+    touches = lambda f: part.distance(cq.Vertex.makeVertex(*_point_on(f).toTuple())) <= TOUCH_TOL  # noqa: E731
+    out: list[float] = []
+    axes: list[tuple] = []
+    for f in region.Faces():
+        s = BRepAdaptor_Surface(f.wrapped)
+        if s.GetType() != GeomAbs_Cylinder or not touches(f):
+            continue
+        ax = s.Cylinder().Axis()
+        o, d = cq.Vector(ax.Location()), cq.Vector(ax.Direction())
+        p = _point_on(f)
+        radial = (p - o) - d * (p - o).dot(d)
+        if not _par(d, pv) or f.normalAt(p).dot(radial) <= 0:
+            continue   # not along the approach, or an island (concave for the region)
+        key = (round(o.x, 2), round(o.y, 2), round(o.z, 2))
+        if key not in axes:   # one corner per axis, however many faces it is split into
+            axes.append(key)
+            out.append(round(s.Cylinder().Radius(), 3))
+    emap = TopTools_IndexedDataMapOfShapeListOfShape()
+    TopExp.MapShapesAndAncestors_s(region.wrapped, TopAbs_EDGE, TopAbs_FACE, emap)
+    for i in range(1, emap.Extent() + 1):
+        e = cq.Edge(emap.FindKey(i))
+        if e.geomType() != "LINE" or not _par(e.tangentAt(0), pv):
+            continue
+        fs = [cq.Face(x) for x in emap.FindFromIndex(i)]
+        if len(fs) != 2 or any(f.geomType() != "PLANE" or not touches(f) for f in fs):
+            continue
+        m = e.Center()
+        n = fs[0].normalAt(m) + fs[1].normalAt(m)
+        if n.Length > 1e-6 and region.isInside(m - n.normalized() * 0.05):
+            out.append(0.0)   # convex edge of the region: a sharp inside corner of the part
+    return out
+
+
 def _lateral_width(region: cq.Solid, primary: tuple) -> float:
     """Narrowest bounding-box extent across the approach direction (axis-aligned)."""
     bb = bbox(region)
@@ -290,11 +346,13 @@ def estimate(part: cq.Shape | cq.Workplane, material: str, stock: cq.Shape | Non
         width = h["bore"] if h else _lateral_width(region, prim)
         tool = tool_size(width, tools(shop, proc), shop["costing"][proc].get("max_tool_mm"))
         rate = removal_rate(removal_table(shop, proc, mat), tool)
+        opening = width if h else min(width, _opening_width(region, part, prim) or width)
         feats.append(Feature(kind, round(region.Volume(), 1), _fmt(prim),
                              [_fmt(d) for d in sorted(op, key=op.get, reverse=True)],
                              round(width, 2), round(_extent(region, pv), 2), tool,
                              round(region.Volume() / rate, 4),
-                             [round(x, 2) for x in region.Center().toTuple()]))
+                             [round(x, 2) for x in region.Center().toTuple()],
+                             round(opening, 2), [] if h else _corners(region, part, prim)))
 
     steps = []
     for process, kind in (("milling", "milling"), ("drilling", "hole")):

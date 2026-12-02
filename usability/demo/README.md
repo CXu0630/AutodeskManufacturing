@@ -8,7 +8,7 @@
 | `POCKET_CORNER_R = 0.5`: sharp inside corners in an 8 mm deep pocket | F-02.2, F-03, F-04 MEDIUM (4 places each) | `POCKET_CORNER_R = 4.0` |
 | `SENSOR_D = 2.0`: Ø2 through 16 mm (8×D) | H-04, H-03.2 MEDIUM | `SENSOR_D = 4.0` |
 
-Rev A: 6 issues (1 high). Rev B: 0 issues, "Ready for the shop". Price $11.77 in the GUI for both (the cost model doesn't price corner radii or hole size); quote mode $97 one-off, $24 each for 10.
+Rev A: 6 findings on 3 cards (1 high). Rev B: 0 issues, "Ready for the shop". GUI quote with the default shop: rev A $80.52 one-off, $23.10 each for 10; rev B $79.69 and $22.27 (the R4 corners need a Ø6 finishing pass instead of a Ø3; the Ø4 sensor hole is drilled, the Ø2 can't be made with the shop's tools and isn't priced).
 
 Avoid in the demo: side holes (garbled H-10.1 "absence out of range" card), and pasting without Build (checks the previous part).
 
@@ -24,5 +24,5 @@ Step 1, Design intent → **Import settings…** (made by `make_settings.py`; re
 
 On rev A all 15 labels match exactly. On rev B the motor holes and pocket floor match, the sensor hole matches resized, and the four frame bolts (moved 6.7 mm by the fix) and the bottom datum (its centre shifts with them) show as moved and are left out unless ticked.
 
-Suggested flow: load rev A, import `motor_mount-settings.json`, Check part (Not ready: 1 must-fix, 2 recommended; $17.53 each for 25). Paste rev B, Build, import again to show the label matching, Check part (Ready). To compare a real shop's tools, import `shop-techspark.json` the same way, then open the Machinist view.
+Suggested flow: load rev A, import `motor_mount-settings.json`, Check part (Not ready: 1 must-fix, 2 recommended; $20.03 each for 25, rev B $18.78). Paste rev B, Build, import again to show the label matching, Check part (Ready). To compare a real shop's tools, import `shop-techspark.json` the same way, then open the Machinist view.
 

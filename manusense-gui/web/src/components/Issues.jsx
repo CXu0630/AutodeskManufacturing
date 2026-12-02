@@ -262,6 +262,13 @@ export function Metrics({ report, base, role, usage }) {
   )
 }
 
+// "roughing Ø40 · corners Ø3 · drills Ø3.4, Ø5.5 · opening out Ø3": the shop's tools the quote assumed.
+function toolingText(t) {
+  const set = (k) => [...new Set(t.map((x) => x[k]).filter(Boolean))].sort((a, b) => a - b).map((d) => `Ø${d}`).join(', ')
+  return [['roughing', 'rough'], ['corners', 'finish'], ['drills', 'drill'], ['opening out', 'open_out']]
+    .filter(([, k]) => set(k)).map(([l, k]) => `${l} ${set(k)}`).join(' · ')
+}
+
 // The shop quote behind "Price each": per job, per piece, what it leaves out, and what it couldn't price.
 export function QuoteBreakdown({ report }) {
   const [open, setOpen] = useState(false)
@@ -273,6 +280,7 @@ export function QuoteBreakdown({ report }) {
     <div className="quote">
       {money(q.per_piece_usd)} each for {q.quantity} in {q.material}, {money(q.job_total_usd)} in total
       <button className="link-btn" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide breakdown' : 'Breakdown'}</button>
+      {q.tooling?.length > 0 && <div className="ex">Tools: {toolingText(q.tooling)}</div>}
       {q.not_priced.length > 0 && <div className="np">Not in this price: {q.not_priced.join('; ')}</div>}
       {open && (
         <>

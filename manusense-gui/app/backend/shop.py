@@ -18,6 +18,10 @@ DEFAULT_SHOP = {
     "machine_rate_usd_hr": None,
     "labour_rate_usd_hr": None,
     "stock_usd_kg": {},
+    # Drill sizes the shop stocks (mm): the quote drills with these and opens out other holes; the validator checks
+    # holes against them (H-01). Placeholders: whole and half millimetres from 1 to 13, plus common clearance and
+    # tap-drill sizes (M3–M10).
+    "drills_mm": sorted({x / 2 for x in range(2, 27)} | {3.3, 3.4, 4.2, 5.5, 6.6, 6.8, 8.5, 9.0, 10.2, 11.0}),
     "tools": [
         # tool id, type, diameter mm, max reach mm (usable cutting depth)
         ["T01", "Flat end mill", 3.0, 12.0],

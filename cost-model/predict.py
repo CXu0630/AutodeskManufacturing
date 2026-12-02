@@ -102,7 +102,9 @@ def predict(part: cq.Shape, material: str, model: str = "rule", stock: cq.Shape 
     if model == "rule":
         res = {"model": {"kind": "rule"}, **asdict(est)}
         ops = [{"process": s.process, "features": s.features, "clamps": s.clamps, "directions": s.directions,
-                "feature_cut_min": cut[s.process]} for s in est.steps if not s.minimum]
+                "feature_cut_min": cut[s.process],   # the FabriCAD-convention tools'
+                "items": [f for f in est.features if (f.kind == "hole") == (s.process == "drilling")]}   # the quote's
+               for s in est.steps if not s.minimum]
         return _with_quote(res, ops, shop, material, rates_from, est, quantity, threads_mm, stock is not None)
 
     import torch

@@ -392,6 +392,11 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "a materials[].name whose removal_rates_mm3_min this material uses (it has none of its own)"
+                  },
+                  "finish_feed_mm_min": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "wall feed of a 6 mm end mill finishing corners or opening out holes, mm/min; scales with the tool diameter (default 600)"
                   }
                 },
                 "additionalProperties": false,

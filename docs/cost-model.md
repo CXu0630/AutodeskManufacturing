@@ -77,7 +77,7 @@ python predict.py examples/bracket.py --material steel --threads 10,10 [--model 
 | `not_priced[]` | Work this part needs that the price leaves out: undercuts, a turned part priced as milling, or "no machined feature recognised" when the price is the floor. Empty when none |
 | `excludes[]` | What the FabriCAD convention never prices: programming, stock material, deburring, special tooling, quantity. Same on every result; show it next to the price |
 | USD | `cost_usd` and `breakdown_usd` per step, `total_cost_usd`, and the `usd_rate` used: the profile's (set by hand) or `--usd-rate` |
-| `quote` | With `--quote`: `quantity`, `per_piece` and `job_total` (and `_usd`), `per_job` (programming, setup), `per_piece_breakdown` (machining, loading, deburring, material), `clamps`, `times_min`, `stock_mm`, `stock_kg`, `excludes` |
+| `quote` | With `--quote`: `quantity`, `per_piece` and `job_total` (and `_usd`), `per_job` (programming, setup), `per_piece_breakdown` (machining, loading, deburring, material), `clamps`, `times_min`, `stock_mm`, `stock_kg`, `excludes`, `tooling` (per feature: `rough`, `finish`, `drill`, `open_out` tool Ø and minutes), `not_priced` (what the shop's tools can't do) |
 | `model` | Which model ran: `kind` (`rule`/`untrained`/`checkpoint`), checkpoint path and size, `counts` |
 
 Learned models return the same `steps[]` and totals. Their `features[]` entries are `type` (a `vocab.py` feature type), `process`, `direction` and `face_ids`: indices into the part's `Shape.Faces()` order. They also return `count_head` (raw rates) and `rule_baseline` (the rule estimator's counts and cost for the same part). Cutting time per process always comes from the rule estimator's geometry, since the model doesn't predict volumes.
@@ -89,10 +89,18 @@ Example (`bracket.py`, steel, two M10): milling has 2 features from +z and +x, s
 The FabriCAD-convention price (`total_cost`) is per piece, handling-dominated, with no programming or material: right for comparing designs and for validation against FabriCAD, too low as a quote (a one-off came out at $6–14 where a shop asks $60–250). `--quote QTY` adds a quote from the profile's `costing.quote` block ([`shop-profile.md`](shop-profile.md#shop-quote)), from the same operations (rule or learned):
 
 - **Per job:** programming (base + per feature) and setup per clamp, spread over the quantity.
-- **Per piece:** cutting time at the profile's removal rates times `removal_rate_factor` (FabriCAD's rates are several times a real roughing pass), loading per clamp, deburring (base + per feature), and stock (bounding box plus allowance, × density × price per kg, at least `material_min`).
+- **Per piece:** cutting time with the shop's own tools (below), loading per clamp, deburring (base + per feature), and stock (bounding box plus allowance, × density × price per kg, at least `material_min`).
+- **Tooling** (rule estimator; `pricing.quote_tooling`), from the profile's `tools`, which the GUI sets to the checking shop's:
+  - **Roughing:** the largest end mill that fits the narrowest opening the tool enters through (a closed T-slot's 8 mm neck, not its 20 mm groove) and whose `reach_mm` covers the depth. It cuts at the profile's removal rate for that diameter times `removal_rate_factor` (FabriCAD's rates are several times a real roughing pass).
+  - **Corners:** inside corners along the approach that are tighter than the roughing tool's radius get a finishing pass with the largest end mill that fits them. Per corner, the path is a quarter turn at the roughing radius plus lead-in and lead-out, in axial steps of half the tool's diameter, at `finish_feed_mm_min` scaled by diameter ÷ 6. This is what makes a corner radius move the price: on the demo plate, R0.5 → R4 saves 0.7 min per piece.
+  - **Holes:** the shop's drill of the hole's size; otherwise the nearest smaller drill, plus opening out (helical) with an end mill when the gap is over 0.5 mm.
+  - **Not priced** (`quote.not_priced`): a feature no end mill reaches, an opening narrower than the smallest end mill, or a hole no drill or end mill can make. Each is priced with the best tool that fits and listed, like undercuts.
+  - Each feature's tools and minutes are in `quote.tooling`.
+
+  The FabriCAD-convention price keeps its own rule (largest tool that fits the feature, from the profile's sizes), so `validate.py` is unchanged.
 - **Drilling on the mill** (`drill_on_mill`, D-61): holes share milling's clamps per direction and are billed at the milling machine rate.
 
-With the default profile's placeholder values, test parts quote $60–85 as one-offs in aluminium ($15–18 each for 10), and the six-sided part $164 ($32 each for 10).
+With the default profile's placeholder values, test parts quote $60–85 as one-offs in aluminium ($15–21 each for 10), and the six-sided part $164 ($32 each for 10).
 
 ## Hosted API
 
@@ -259,6 +267,7 @@ The primary direction of a feature is the opening with the largest area (for a t
 - **Coaxial holes at both ends of a shaft** formed one group whose midpoint is solid material, so both were rejected. Groups are split into separate stretches along the axis.
 - **Build each hole's volume from its own faces.** A single cylinder at the counterbore radius over the full depth takes a bite out of a neighbouring hole. That bite became a phantom hole and the rest was double-counted as milling. Each piece of removed volume is claimed once.
 
+- **FabriCAD's removal rates make small tools look free.** A Ø1 end mill interpolated from the table removes ~30,000 mm³/min, so clearing a corner by volume took 0.02 min. The quote times small-tool work by path length and feed (`_finish_min`), not by volume.
 - **Tool exchanges is not a usable target.** It is always 1 for milling and drilling, whatever tools are used. Only in turning does it equal the number of tools.
 - **Probe on the exact surface, not on the mesh.** A tessellation point on a curved face sits up to the mesh deflection (0.1 mm) inside the surface, so walls look like openings. `_point_on` projects onto the surface. This bug roughly doubled the number of directions per feature.
 - **Face centroids can fall outside the face.** For example, an O-ring groove's annulus has its centroid in the hole. Use a point on a mesh triangle, then project it.

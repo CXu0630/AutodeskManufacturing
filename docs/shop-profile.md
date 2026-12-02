@@ -125,7 +125,9 @@ Optional `costing.quote` block, read only by `--quote QTY` ([`cost-model.md`](co
 | `stock_allowance_mm` | mm | Added to each side of a bounding-box blank (not to `--stock`) |
 | `material_min` | currency per piece | Minimum stock charge |
 | `drill_on_mill` | bool | Holes share milling's clamps per direction, billed at the milling machine rate |
-| `materials[]` | – | `{material, density_g_cm3, price_per_kg, removal_rate_factor, rates_from}`. `removal_rate_factor` (default 1) scales the removal rates; `rates_from` names a material whose removal-rate table this one uses when it has none |
+| `materials[]` | – | `{material, density_g_cm3, price_per_kg, removal_rate_factor, rates_from, finish_feed_mm_min}`. `removal_rate_factor` (default 1) scales the removal rates; `rates_from` names a material whose removal-rate table this one uses when it has none; `finish_feed_mm_min` (default 600) is a Ø6 end mill's feed finishing corners and opening out holes, scaled by tool diameter |
+
+The quote's tooling also reads `tools`: `end_mills[].diameter_mm` and `reach_mm` (no reach = not limited) and `drills_mm` ([`cost-model.md`](cost-model.md#shop-quote)).
 
 ```
 per_job   = labour/60 · (programming_min + programming_min_per_feature · features + setup_min_per_clamp · clamps)
@@ -135,7 +137,7 @@ per_piece = per_job / quantity
           + max(stock volume · density · price_per_kg, material_min)
 ```
 
-Clamps are at least 1 (a plain block is faced once). In `shops/fabricad.yaml` the block is **not from FabriCAD**: typical small-shop placeholders set by hand (60 €/h, 30 min programming, 15 min setup per clamp, removal factor 0.15 steel / 0.25 aluminium), with Stainless 304 and Delrin borrowing steel's and aluminium's tables.
+Clamps are at least 1 (a plain block is faced once). In `shops/fabricad.yaml` the block is **not from FabriCAD**: typical small-shop placeholders set by hand (60 €/h, 30 min programming, 15 min setup per clamp, removal factor 0.15 steel / 0.25 aluminium), with Stainless 304 and Delrin borrowing steel's and aluminium's tables, and finish feeds of 350 (steel), 600 (aluminium), 200 (stainless) and 800 (Delrin) mm/min.
 
 ### Filling it in for a real shop
 
