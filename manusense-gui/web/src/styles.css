@@ -247,7 +247,8 @@ table.tools td.del button{border:0; background:transparent; color:var(--ink3); c
 .modal h2{margin:0 0 6px; font-size:18px; font-weight:500}
 .modal .check{display:flex; gap:8px; align-items:flex-start; font-size:12.5px; color:var(--ink2); margin-top:8px}
 /* card extras: target, related findings, verdict banner */
-.iss .target{font-size:12.5px; color:var(--ink); background:var(--ok-bg); border-left:2px solid var(--ok); padding:4px 8px; margin-top:8px}
+/* a computed target, not advice: neutral, not the green of accepted */
+.iss .target{font-size:12.5px; color:var(--ink2); background:#fff; border:1px solid var(--rule2); padding:4px 8px; margin-top:8px}
 .iss .related{margin-top:10px; border-top:1px dashed var(--rule2); padding-top:8px; font-size:12.5px}
 .iss .related .rel{margin-top:6px} .iss .related .rel-kv{color:var(--ink3); font-family:var(--mono); font-size:11px}
 .verdict{padding:10px 12px; margin-bottom:12px; border-left:3px solid var(--ink3); background:#fff; font-size:13px}

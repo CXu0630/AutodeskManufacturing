@@ -51,7 +51,7 @@ export function exportReport(s, fmt) {
       `${i.explanation}`, '',
       `Measured ${i.measured.value} ${i.measured.unit} · limit ${i.limit.value} ${i.limit.unit} · ${i.limit.source}`
         + (i.face_ids.length ? ` · faces ${i.face_ids.join(', ')}` : '') + (v ? ` · shop: ${v}` : ''), '',
-      ...(i.target ? [`Change to: ${i.target}`, ''] : []),
+      ...(i.target ? [`To pass this rule: ${i.target}`, ''] : []),
       ...(i.related || []).map((r) => `- Also on this feature: ${r.severity.toUpperCase()} ${r.title} (${r.check}): ${r.measured.value} ${r.measured.unit} vs ${r.limit.value} ${r.limit.unit}${r.target ? `; change to ${r.target}` : ''}`),
       ...((i.related || []).length ? [''] : []))
     for (const m of s.thread[i.key] || []) lines.push(`> **${m.role}:** ${m.text}`, '')

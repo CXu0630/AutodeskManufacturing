@@ -303,7 +303,7 @@ try:
         check("the 50:1 wall (W-02) is a card, marked unconfirmed", "wall height / wall thickness" in t.lower() and "unconfirmed" in t.lower())
         check("rule id and must/recommended on designer cards", re.search(r"W-01\.1 · must", t, re.I) is not None)
         go_step1(page); paste(page, (args.parts / "04_small_deep_hole.py").read_text()); click_check(page); t = to_check(page)
-        check("ratio cards give a target in mm", "Change to: hole depth ≤ 20 mm" in t, flat(t))
+        check("ratio cards give a target in mm", "To pass this rule: hole depth ≤ 20 mm" in t, flat(t))
 
         # 17. Deleting a feature is called out, and fixed cards are listed.
         four = (args.parts / "04_small_deep_hole.py").read_text()

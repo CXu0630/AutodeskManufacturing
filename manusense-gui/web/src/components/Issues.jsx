@@ -52,7 +52,7 @@ function Related({ items, machinist }) {
         <div key={r.check + r.title} className="rel">
           <span className={`chip ${r.severity}`}>{r.severity}</span> <b>{r.title}</b>
           <span className="rel-kv"> · yours {r.measured.value} {r.measured.unit} · limit {r.limit.value} {r.limit.unit}{machinist ? ` · ${r.check}` : ''}</span>
-          {r.target && <div className="target">Change to: {r.target}</div>}
+          {r.target && <div className="target" title="Worked out from the rule limit and your measurements, not a recommendation: pick what suits the part">To pass this rule: {r.target}</div>}
         </div>
       ))}
     </div>
@@ -85,7 +85,7 @@ export function DesignerIssue({ iss, thread, selected, onClick, fix }) {
       <p>{iss.explanation}</p>
       <div className="kv"><span>Yours <b>{m}</b></span><span>Shop limit <b>{lim}</b></span>{iss.code_line && <span>Code <b>line {iss.code_line}</b></span>}
         {whereText(iss) && <span>Where <b>{whereText(iss)}</b></span>}</div>
-      {iss.target && <div className="target">Change to: {iss.target}</div>}
+      {iss.target && <div className="target" title="Worked out from the rule limit and your measurements, not a recommendation: pick what suits the part">To pass this rule: {iss.target}</div>}
       <Related items={iss.related} />
       {fx && diff && (
         <div className="fix">
