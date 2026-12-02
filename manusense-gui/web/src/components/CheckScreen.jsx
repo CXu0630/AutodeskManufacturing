@@ -31,16 +31,31 @@ const proposalText = (p) => !p ? '' : [
 ].join(' · ')
 
 // The last agent change still in the code: what changed, and a way back.
+// The last agent change still in the code: what changed, and a way back. A change made in this page session gets
+// the full box; one restored from saved work (an earlier session) is a quiet line with its time, because a full
+// "the agent changed your code" box on load read as a fix nobody had asked for.
 export function AiChange({ s }) {
+  const [show, setShow] = useState(false)
   const e = [...s.aiLog].reverse().find((x) => !x.undone)
   if (!e || e.before == null || e.after !== s.builtCode) return null
   const d = lineDiff(e.before, e.after)
+  const diff = <div className="diff">{d.map((x, k) => <div key={k} className={x.t === '-' ? 'del' : x.t === '+' ? 'add' : ''}>{x.t === '…' ? '  …' : `${x.t} ${x.line}`}</div>)}</div>
+  const undo = <button className="btn small" style={{ marginTop: 8 }} disabled={!!s.busy || s.building} onClick={() => s.undoAi(e.id)}>Undo this change</button>
+  if (e.session !== s.session) {
+    const when = e.at ? new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'earlier'
+    return (
+      <div className="hint" style={{ marginTop: 12 }}>
+        This code includes an earlier agent change: <b>{e.id}</b> ({e.card}), {when}.
+        <button className="link-btn" onClick={() => setShow(!show)}>{show ? 'Hide the change' : 'Show the change'}</button>
+        {show && <>{diff}{undo}</>}
+      </div>
+    )
+  }
   return (
     <div className="notice" style={{ marginTop: 12 }}>
       <b>{e.id}: the agent changed your code</b> ({e.card}).
       Check the change before you rely on it: it can move or resize features you didn&apos;t ask about.
-      <div className="diff">{d.map((x, k) => <div key={k} className={x.t === '-' ? 'del' : x.t === '+' ? 'add' : ''}>{x.t === '…' ? '  …' : `${x.t} ${x.line}`}</div>)}</div>
-      <button className="btn small" style={{ marginTop: 8 }} disabled={!!s.busy || s.building} onClick={() => s.undoAi(e.id)}>Undo this change</button>
+      {diff}{undo}
     </div>
   )
 }

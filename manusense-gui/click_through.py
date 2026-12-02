@@ -1,7 +1,7 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
 (usability/round1/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
 verdicts, AI buttons without a key, export, reload, API keys typed into the UI, the verdict and grouped cards, removed features, the glossary,
-the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files, dropping a settings file, the ghosted view, steady tabs, the cards' source line and the round 3 fixes (sections 8-27). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files, dropping a settings file, the ghosted view, steady tabs, the cards' source line, the round 3 fixes and restored agent changes (sections 8-28). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
@@ -467,6 +467,24 @@ try:
         go_step1(page); paste(page, (args.parts / "03_deep_narrow_pocket.py").read_text()); click_check(page); t = to_check(page)
         check("deep slot: 'no end mill reaches' is a HIGH card, the verdict says not ready",
               "No end mill in the shop reaches this deep" in t and "Not ready for the shop" in t, flat(t))
+
+        # 28. Saved work whose code came from an agent change in an earlier session: a quiet line with its time, not
+        # the "the agent changed your code" box (it read as a fix nobody had asked for).
+        before_code = (args.parts / "01_sharp_corners.py").read_text()
+        after_code = before_code.replace("import cadquery as cq", "import cadquery as cq\n# changed by the agent")
+        saved = {"code": after_code, "originalCode": before_code, "sampleKey": "custom-9", "partName": "", "intents": [],
+                 "brief": {}, "verdicts": {}, "thread": {}, "shop": {}, "shopSaved": False,
+                 "aiLog": [{"id": "AI-2", "kind": "fix", "card": "ISS-001 · corners", "before": before_code, "after": after_code,
+                            "proposal": None, "at": "2026-12-01T19:05:00Z", "undone": False, "session": "earlier"}]}
+        p2 = browser.new_context(viewport={"width": 1600, "height": 1000}).new_page()
+        p2.add_init_script(f"localStorage.setItem('manusense.v1', {json.dumps(json.dumps(saved))})")
+        p2.goto(url); p2.get_by_text("Enter as designer").first.click()
+        p2.locator(".code:not(.readonly) textarea").wait_for(); p2.wait_for_timeout(2500)
+        p2.locator(".stepper button", has_text="Check & fix").click(); p2.locator("text=What the shop will flag").wait_for(timeout=120_000)
+        p2.wait_for_timeout(3000); t = p2.locator(".panel", has_text="What the shop will flag").first.inner_text()
+        check("restored earlier agent change: a quiet line, not the full box",
+              "includes an earlier agent change: AI-2" in t and "the agent changed your code" not in t, flat(t[-160:]))
+        p2.close()
 
         browser.close()
 finally:

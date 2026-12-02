@@ -32,7 +32,9 @@ const withImpacts = (rep, impacts) => rep && {
   } : i)),
 }
 
-let nextCustom = 1   // pasted parts: custom-1, custom-2… (a new key reframes the viewers)
+let nextCustom = 1
+// This page load: agent changes logged now are "this session"; ones restored from saved work are earlier.
+const SESSION = Math.random().toString(36).slice(2)   // pasted parts: custom-1, custom-2… (a new key reframes the viewers)
 // Label ids: unique within the part's labels. The counter alone restarted at 1 after a reload, so new labels took ids
 // of saved ones and re-attaching by id moved them onto each other's faces (usability round 3, R3-4).
 let nextId = 1
@@ -225,7 +227,7 @@ export function useManuSense() {
   const log = useCallback((kind, card, before, r) => {
     // intents: the labels before the change, so Undo puts them back as they were (not "moved")
     setAiLog((l) => [...l, { id: `AI-${l.length + 1}`, kind, card, before, after: r.code, proposal: r.proposal,
-      usage: r.usage, at: new Date().toISOString(), undone: false, intents: intentsRef.current }])
+      usage: r.usage, at: new Date().toISOString(), undone: false, intents: intentsRef.current, session: SESSION }])
   }, [])
 
   const metered = useCallback((r) => {
@@ -366,7 +368,7 @@ export function useManuSense() {
   return {
     boot, shop, shopSaved, saveShop, sampleKey, sampleLabel, loadSample,
     code, setCode, originalCode, builtCode, build, building, buildError, mesh, baseMesh, checkPart,
-    openFile, converting, fileNote, aiLog, undoAi, keys, setKeys: (k) => setKeysState(saveKeys(k)), aiReady, convertReady,
+    openFile, converting, fileNote, aiLog, undoAi, session: SESSION, keys, setKeys: (k) => setKeysState(saveKeys(k)), aiReady, convertReady,
     // A paste over the whole editor: a new part, or (if the designer says so) a new revision of this one, which keeps
     // its labels and rev A so Before/After shows the change. Cancel (and any test browser) means a new part.
     markNewPart: () => {
