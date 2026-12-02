@@ -67,7 +67,7 @@ def api(monkeypatch, tmp_path):
 
     monkeypatch.setattr(llm_usage, "CSV", tmp_path / "llm_usage.csv")
     monkeypatch.setattr(checks, "_REVIEWED", type(checks._REVIEWED)())   # no review carried over between tests
-    scripted_review(monkeypatch, calls=0)   # a fix reviews the part first; by default that review makes no API call
+    scripted_review(monkeypatch, calls=0)   # a fix needs a review first; by default it makes no API call
     # The user's key, as the UI sends it (backend/keys.py); the scripted agents never use it.
     client = TestClient(api_module.app, headers={"X-LLM-Provider": "openai", "X-LLM-Key": "sk-test-" + "x" * 40})
     return client, tmp_path / "llm_usage.csv"
@@ -124,6 +124,7 @@ EXPECTED = {"provider": "openai", "model": "gpt-5", "calls": 3, "input_tokens": 
 def test_fix_all_returns_usage_and_logs_a_row(api, monkeypatch):
     client, path = api
     scripted_designer(monkeypatch)
+    client.post("/api/review", json=BODY)   # review, then fix
     r = client.post("/api/fix_all", json={**BODY, "brief": {}})
     assert r.status_code == 200, r.text
     out = r.json()
@@ -137,6 +138,7 @@ def test_fix_all_returns_usage_and_logs_a_row(api, monkeypatch):
 def test_fix_one_card(api, monkeypatch):
     client, path = api
     scripted_designer(monkeypatch)
+    client.post("/api/review", json=BODY)
     r = client.post("/api/fix", json={**BODY, "brief": {}, "issue_id": "ISS-001"})
     assert r.status_code == 200, r.text
     assert r.json()["usage"] == EXPECTED
@@ -147,6 +149,7 @@ def test_fix_one_card(api, monkeypatch):
 def test_failed_fix_is_still_logged(api, monkeypatch):
     client, path = api
     scripted_designer(monkeypatch, fail=True)
+    client.post("/api/review", json=BODY)
     r = client.post("/api/fix_all", json={**BODY, "brief": {}})
     assert r.status_code == 502 and "submit_proposal" in r.json()["detail"]
     (row,) = csv.DictReader(path.open())
@@ -177,19 +180,19 @@ def test_review_returns_usage(api, monkeypatch):
     assert row["endpoint"] == "review" and row["issue_ids"] == ""
 
 
-def test_fix_reviews_first_then_reuses_the_review(api, monkeypatch):
-    """The validator agent's review is piped to the designer: a fix on an unreviewed version runs it first (its
-    usage is added in); a second fix on the same version reuses it."""
+def test_fix_needs_a_review_first(api, monkeypatch):
+    """The pipeline is review, then fix: no fix on a version the validator agent hasn't reviewed."""
     client, _ = api
-    seen = []
-    scripted_review(monkeypatch, calls=2, seen=seen)
     scripted_designer(monkeypatch)
-    first = client.post("/api/fix_all", json={**BODY, "brief": {}}).json()
-    assert first["review"] == "ran" and first["usage"]["calls"] == 2 + 3 and first["usage"]["model"] == "gpt-5"
+    for path in ("/api/fix_all", "/api/fix"):
+        r = client.post(path, json={**BODY, "brief": {}, "issue_id": "ISS-001"})
+        assert r.status_code == 409 and "validator agent first" in r.json()["detail"]
+    client.post("/api/review", json=BODY)
     rep = client.post("/api/analyze", json=BODY).json()["report"]
-    assert rep["reviewed"] and rep["reviewed_at"]   # the cards are now the reviewed ones, with when
-    again = client.post("/api/fix_all", json={**BODY, "brief": {}}).json()
-    assert again["review"] == "reused" and again["usage"]["calls"] == 3 and len(seen) == 1
+    assert rep["reviewed"] and rep["reviewed_at"]   # later checks of this version show the review
+    assert client.post("/api/fix_all", json={**BODY, "brief": {}}).status_code == 200
+    edited = {**BODY, "code": BODY["code"] + "\n# edited\n"}   # another version: not reviewed
+    assert client.post("/api/fix_all", json={**edited, "brief": {}}).status_code == 409
 
 
 def test_designer_gets_the_reviewed_brief(api, monkeypatch):
@@ -202,11 +205,3 @@ def test_designer_gets_the_reviewed_brief(api, monkeypatch):
     entry["brief"] = {**entry["brief"], "issues": entry["brief"]["issues"][:1]}
     client.post("/api/fix_all", json={**BODY, "brief": {}})
     assert briefs == [[keep]]
-
-
-def test_failed_review_falls_back_to_the_checks(api, monkeypatch):
-    client, _ = api
-    scripted_review(monkeypatch, calls=1, fail=True)
-    scripted_designer(monkeypatch)
-    r = client.post("/api/fix_all", json={**BODY, "brief": {}}).json()
-    assert r["review"].startswith("failed") and "CORNER_R = 2.0" in r["code"]

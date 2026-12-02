@@ -45,18 +45,13 @@ export function AiChange({ s }) {
   )
 }
 
-// A fix is the whole pipeline: the validator agent reviews this version (unless it already has), then the designer
-// agent works from that review (app/api.py _propose).
-const BUSY = (job, reviewed) => ({
-  fix: reviewed ? 'The designer agent is working from the validator agent\'s review (a few minutes)…'
-    : 'The validator agent reviews the part, then the designer agent fixes it (several minutes)…',
+// The pipeline is always review, then fix: the fix buttons appear only once the validator agent has reviewed this
+// version, and the designer agent works from that review (app/api.py).
+const BUSY = {
+  fix: 'The designer agent is working from the validator agent\'s review (a few minutes)…',
+  fixall: 'The designer agent is working from the validator agent\'s review (a few minutes)…',
   review: 'The validator agent is reviewing the results (cross-checks and judgment calls; up to a few minutes)…',
-}[job === 'fixall' ? 'fix' : job])
-
-// What the review step did, for the status line after a fix.
-const reviewNote = (r) => (!r?.review ? '' : r.review === 'ran' ? ' (Based on the validator agent\'s review, run first.)'
-  : r.review === 'reused' ? ' (Based on the validator agent\'s earlier review of this version.)'
-    : ` (The validator agent's review failed, so the designer worked from the automatic checks: ${r.review.replace(/^failed: /, '')})`)
+}
 
 export default function CheckScreen({ s, goIntent }) {
   const [sel, setSel] = useState(null)
@@ -76,7 +71,7 @@ export default function CheckScreen({ s, goIntent }) {
   const [fixing, setFixing] = useState(null)   // the card whose own fix is running
   const applyOne = async (target) => {
     setMsg(null); setUsage(null); setFixing(target.id)
-    try { const r = await s.applyFix(target.id); setSel(null); setUsage(r.usage); setMsg({ text: `Applied to ${target.id}: ${proposalText(r.proposal)}${reviewNote(r)}` }) }
+    try { const r = await s.applyFix(target.id); setSel(null); setUsage(r.usage); setMsg({ text: `Applied to ${target.id}: ${proposalText(r.proposal)}` }) }
     catch (e) { setMsg({ text: `No change applied to ${target.id}: ${e.message}`, err: true }) }
     finally { setFixing(null) }
   }
@@ -88,7 +83,7 @@ export default function CheckScreen({ s, goIntent }) {
     try {
       const r = await s.applyAll(); setSel(null); setUsage(r.usage)
       setMsg({ text: (r.proposal ? `Addressed ${r.applied.length} flag${r.applied.length === 1 ? '' : 's'}: ${proposalText(r.proposal)}`
-        : 'Nothing left for the agent: every open flag is accepted by the shop, settled by the review, or needs a change by hand.') + reviewNote(r) })
+        : 'Nothing left for the agent: every open flag is accepted by the shop, settled by the review, or needs a change by hand.') })
     } catch (e) { setMsg({ text: `No change applied: ${e.message}`, err: true }) }
   }
   const review = async () => {
@@ -148,7 +143,7 @@ export default function CheckScreen({ s, goIntent }) {
             <div className={`source ${rep.reviewed ? 'reviewed' : ''}`}>
               {rep.reviewed
                 ? <>Reviewed by the validator agent{rep.reviewed_at ? ` at ${rep.reviewed_at.slice(11, 16)}` : ''}: judgment calls settled where it could.</>
-                : <>Automatic checks only: not reviewed by the validator agent yet. A fix reviews first; or review now with “Review only (no fix)” below.</>}
+                : <>Automatic checks only: not reviewed by the validator agent yet. Review below to unlock the designer agent&apos;s fixes.</>}
             </div>
           )}
           <Verdict report={rep} />
@@ -160,23 +155,30 @@ export default function CheckScreen({ s, goIntent }) {
             {issues.map((iss) => (
               <DesignerIssue key={iss.id} iss={iss} thread={s.thread[iss.key]} selected={sel === iss.id}
                 onClick={() => setSel(sel === iss.id ? null : iss.id)}
-                fix={{ run: () => applyOne(iss), disabled: !!s.busy || !fixable(iss) || noAi, working: fixing === iss.id, why: fixWhy(iss) }} />
+                fix={rep.reviewed ? { run: () => applyOne(iss), disabled: !!s.busy || !fixable(iss) || noAi, working: fixing === iss.id, why: fixWhy(iss) } : null} />
             ))}
           </div>
           {issues.length > 0 && (
             <>
               <div className="actions">
-                <button className="btn primary" disabled={noAi || !!s.busy || !issues.some(fixable)} onClick={applyAll}>Fix all with the designer agent</button>
-                <button className="btn" disabled={noAi || !!s.busy} onClick={review}
-                  title={rep?.reviewed ? 'Run the validator agent again on this version and replace its review' : 'The validator agent reviews the results without changing the part'}>
-                  {rep?.reviewed ? 'Review again (no fix)' : 'Review only (no fix)'}
-                </button>
+                {rep?.reviewed ? (
+                  <>
+                    <button className="btn primary" disabled={noAi || !!s.busy || !issues.some(fixable)} onClick={applyAll}>Fix all with the designer agent</button>
+                    <button className="btn" disabled={noAi || !!s.busy} onClick={review}
+                      title="Run the validator agent again on this version and replace its review">Review again</button>
+                  </>
+                ) : (
+                  <button className="btn primary" disabled={noAi || !!s.busy} onClick={review}
+                    title="The validator agent reviews the results; then the designer agent can fix from its review">Review with the validator agent</button>
+                )}
               </div>
+              {!rep?.reviewed && !noAi && <div className="hint" style={{ marginTop: 6 }}>Step 1 of 2: the validator agent reviews the cards.
+                Then you can ask the designer agent to fix them, one card or all.</div>}
             </>
           )}
           {/* Outside the card list's block: a fix that clears every card must not hide its own result. */}
           {noAi && issues.length > 0 && <div className="hint" style={{ marginTop: 8 }}>{ai.message}</div>}
-          {s.busy && BUSY(s.busy, rep?.reviewed) && <div className="status-line busy">{BUSY(s.busy, rep?.reviewed)}</div>}
+          {s.busy && BUSY[s.busy] && <div className="status-line busy">{BUSY[s.busy]}</div>}
           {msg && <div className={`status-line ${msg.err ? 'err' : ''}`}>{msg.text}</div>}
           <AiChange s={s} />
           {usage && <div className="usage-line" title={usageTitle(usage)}>{usageLine(usage)}</div>}

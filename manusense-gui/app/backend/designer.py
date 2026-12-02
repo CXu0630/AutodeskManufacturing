@@ -43,7 +43,8 @@ def propose(code: str, shop: dict, material: str, intent_notes: str, issue_ids: 
     usage: optional dict that gets the proposer's provider, model, calls and token counts (backend/llm_usage.py),
     also when it fails. llm: {"provider", "client"} from the UI's API keys (backend/keys.py).
     review: the validator agent's review of this version (checks.reviewed): the designer works from its brief and
-    report, so findings the review dismissed aren't fixed and ones it promoted are. None: the automatic checks'.
+    report, so findings the review dismissed aren't fixed and ones it promoted are. The GUI always passes one
+    (api.py: review, then fix); None (the automatic checks') is for tests and other callers.
     """
     provider, client = llm["provider"], llm["client"]
     with tempfile.TemporaryDirectory() as tmp:

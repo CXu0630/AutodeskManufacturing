@@ -227,9 +227,9 @@ try:
         check("two bodies: the agent can't be asked to fix it", card.get_by_role("button", name=re.compile("Ask the agent")).count() == 0
               and "change it in the code by hand" in card.inner_text())
 
-        # 11. Without the user's AI key the AI buttons are off and say why.
-        allfix = page.get_by_role("button", name="Fix all with the designer agent")
-        check("no AI key: Fix all is disabled with the reason", allfix.is_disabled()
+        # 11. Without the user's AI key the review button is off and says why; no fix buttons before a review.
+        rev_btn = page.get_by_role("button", name="Review with the validator agent")
+        check("no AI key: Review is disabled with the reason", rev_btn.is_disabled()
               and "need your API key" in panel(page, "What the shop will flag"))
 
         # 12. Export: a Markdown report downloads.
@@ -273,12 +273,12 @@ try:
         page.locator(".modal .field", has_text="API key").first.locator("input").fill(fake)
         shot(page, "15_keys_dialog")
         page.get_by_role("button", name="Save").click()
-        allfix = page.get_by_role("button", name="Fix all with the designer agent")
-        check("user key: Fix all is enabled", allfix.is_enabled())
-        check("user key: each card has its own fix button, enabled",
-              page.locator(".iss .card-fix button").count() == page.locator(".iss").count()
-              and page.locator(".iss .card-fix button").first.is_enabled())
-        allfix.click()
+        rev_btn = page.get_by_role("button", name="Review with the validator agent")
+        check("user key: Review is enabled", rev_btn.is_enabled())
+        check("review first: no fix buttons before the validator agent has reviewed",
+              page.locator(".iss .card-fix button").count() == 0
+              and page.get_by_role("button", name="Fix all with the designer agent").count() == 0)
+        rev_btn.click()
         popup = page.locator(".modal.progress")
         popup.wait_for(timeout=10_000); shot(page, "15_progress_popup")
         check("while the agent runs: a popup says so and that it can be closed",
