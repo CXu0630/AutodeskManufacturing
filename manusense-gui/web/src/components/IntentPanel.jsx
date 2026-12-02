@@ -79,7 +79,7 @@ function LabelForm({ s, selection, target, more = [], onDone }) {
           <button key={p.id} className={`opt ${f.property === p.id ? 'on' : ''}`} onClick={() => set({ property: p.id, extra: {} })}>
             <span className="dot" />
             <span><div className="t">{p.label}</div><div className="h">{p.hint}</div></span>
-            <span className="tag">{p.geometric ? <span className="chip ghost" title="Measured after every change">enforced</span> : <span className="chip ghost" title="Passed to the machinist and the agent as text">note only</span>}</span>
+            <span className="tag">{p.geometric ? <span className="chip ghost" title="The checker can measure this. It isn't enforced yet: check the part after a change">measurable</span> : <span className="chip ghost" title="Passed to the machinist and the agent as text">note only</span>}</span>
           </button>
         ))}
       </div>
@@ -233,6 +233,8 @@ export default function IntentPanel({ s, selection, also = [], setSelection, onC
             <span className="label">All labels</span>
             {lost > 0 && <div className="notice" style={{ marginTop: 6, borderLeftColor: 'var(--high)', background: 'var(--high-bg)', color: 'var(--high)' }}>
               {lost} label{lost > 1 ? 's' : ''} lost their geometry after the last rebuild. Select the new face or edge and label it again.</div>}
+            {s.importNote && <div className="notice" style={{ marginTop: 6 }}>{s.importNote}
+              <button className="link-btn" onClick={() => s.setImportNote('')}>Dismiss</button></div>}
             <div className="labels" style={{ marginTop: 6 }}>
               {s.intents.length === 0 && <span className="hint">No labels yet.</span>}
               {s.intents.map((it) => (
@@ -248,7 +250,7 @@ export default function IntentPanel({ s, selection, also = [], setSelection, onC
       {tab === 'brief' && <Brief s={s} />}
 
       <div className="next-bar">
-        <span className="hint">{s.intents.length ? 'Fixes will respect these labels.' : 'You can also skip labels and check right away.'}</span>
+        <span className="hint">{s.intents.length ? 'The agent and the machinist see these labels. They aren\'t enforced yet: check the part after a fix.' : 'You can also skip labels and check right away.'}</span>
         <button className="btn primary" disabled={s.building} onClick={onContinue}>{s.building ? 'Building…' : 'Check part →'}</button>
       </div>
     </div>

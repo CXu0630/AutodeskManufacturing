@@ -93,8 +93,9 @@ The FabriCAD-convention price (`total_cost`) is per piece, handling-dominated, w
 - **Tooling** (rule estimator; `pricing.quote_tooling`), from the profile's `tools`, which the GUI sets to the checking shop's:
   - **Roughing:** the largest end mill that fits the narrowest opening the tool enters through (a closed T-slot's 8 mm neck, not its 20 mm groove) and whose `reach_mm` covers the depth. It cuts at the profile's removal rate for that diameter times `removal_rate_factor` (FabriCAD's rates are several times a real roughing pass).
   - **Corners:** inside corners along the approach that are tighter than the roughing tool's radius get a finishing pass with the largest end mill that fits them. Per corner, the path is a quarter turn at the roughing radius plus lead-in and lead-out, in axial steps of half the tool's diameter, at `finish_feed_mm_min` scaled by diameter ÷ 6. This is what makes a corner radius move the price: on the demo plate, R0.5 → R4 saves 0.7 min per piece.
-  - **Holes:** the shop's drill of the hole's size; otherwise the nearest smaller drill, plus opening out (helical) with an end mill when the gap is over 0.5 mm.
+  - **Holes:** the shop's drill of the hole's size (within 0.05 mm); otherwise the nearest smaller drill, plus opening out (helical) with an end mill.
   - **Not priced** (`quote.not_priced`): a feature no end mill reaches, an opening narrower than the smallest end mill, or a hole no drill or end mill can make. Each is priced with the best tool that fits and listed, like undercuts.
+  - **Can't make as drawn** (`quote.problems`: `reach`, `opening`, `hole`, `corner`): the not-priced items above, plus inside corners tighter than the smallest end mill's radius (it leaves its own). The GUI turns each into a HIGH card.
   - Each feature's tools and minutes are in `quote.tooling`.
 
   The FabriCAD-convention price keeps its own rule (largest tool that fits the feature, from the profile's sizes), so `validate.py` is unchanged.

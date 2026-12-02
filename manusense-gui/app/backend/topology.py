@@ -155,9 +155,20 @@ def match_targets(intents: list[dict], payload: dict) -> dict:
             out[it["id"]] = seen[key] = {"status": "lost", "id": None}
             continue
         taken[ttype].add(best["id"])
-        moved = _dist(fp["center"], best["fp"]["center"]) > 0.05
+        shift = _dist(fp["center"], best["fp"]["center"])
         reshaped = any(abs(fp.get(k, 0) - best["fp"].get(k, 0)) > 0.05 * max(abs(fp.get(k, 0)), 1e-6)
                        for k in ("area", "length", "radius"))
+        if fp.get("kind") == "PLANE" and fp.get("normal"):
+            # A plane moves when its offset along the normal changes. Its centre also shifts when holes in it move
+            # (round 3: the bottom datum "moved 0.1 mm" while it stayed put), so an in-plane shift alone counts as a
+            # move only when the face slid as a whole (over 1 mm, same area); otherwise it was reshaped.
+            n = fp["normal"]
+            off = abs(sum((a_ - b_) * c for a_, b_, c in zip(fp["center"], best["fp"]["center"], n)))
+            same_area = abs(fp.get("area", 0) - best["fp"].get("area", 0)) <= 0.01 * max(fp.get("area", 0), 1e-6)
+            moved = off > 0.05 or (shift > 1.0 and same_area)
+            reshaped = reshaped or (not moved and shift > 0.05)
+        else:
+            moved = shift > 0.05
         status = "moved" if moved else ("reshaped" if reshaped else "same")
         hit = {"status": status, "id": best["id"], "fp": best["fp"]}
         if ttype == "edge":

@@ -80,18 +80,45 @@ The Glossary still says "checked / note". "Clear selection (4)" covers the Ghost
 ## What worked best
 The verdict banner plus "To pass this rule" let Priya fix her pocket alone. Dale found the quote breakdown reads like a real quote sheet and the shop setup is "how I'd want to set up a shop". All four found the review-then-fix flow and the Undo clear, and Maya used the Ghosted view to understand through-holes.
 
+## Fixed after round 3 (ours)
+- **R3-4:** label ids stay unique after a reload or an import; saved duplicates are renumbered.
+- **R3-1 (wording only):** the UI no longer promises enforcement. Properties are "measurable" / "note only", and step 1 says "They aren't enforced yet: check the part after a fix". Enforcement is still Quill's.
+- **R3-5:** what the shop's tools can't do (no tool reaches, opening too narrow, hole too small, corners tighter than the smallest cutter) is a HIGH card that drives the verdict.
+- **R3-2 (GUI half):** a guard rejects an agent change that adds a can't-make finding (undercut, out of reach, tooling, whole-part). Dale's dovetail would now be rejected. Not caught: a change to a feature's purpose (Ø1 pin → Ø3), and a change that makes features unrecognisable.
+- **R3-6 (GUI half):** a part that isn't one valid solid in mm shows only its whole-part cards and no price.
+- **R3-7:**
+  - planes match by offset, so the datum isn't "moved" by holes moving in it;
+  - labels left behind by an import are named on both steps;
+  - a paste asks "new revision or new part?";
+  - a same-face, same-property label replaces the old one (no Locked + Prefer, no duplicates);
+  - Undo restores the labels.
+- **R3-8:**
+  - one corner target that clears every limit and the shop's smallest cutter, also at R0;
+  - sibling targets combined (Priya's hole now "diameter ≥ 3 mm");
+  - any hole without its exact drill is opened out (no more Ø3.3 for Ø3.4).
+- **R3-9:** the machinist's AI log shows the numbers changed, the code diff on request, and Locked labels that moved.
+- **R3-10:** the Markdown export has a plain verdict, review status, ISS ids, locations, targets, labels in words with positions, the import note, the AI diff, and the plain can't-judge and shop-missing lists.
+- **Minor:**
+  - Glossary;
+  - toolbar overlap;
+  - tools tile wrap;
+  - "-0.0";
+  - review time with its zone;
+  - `part` or `result` hint;
+  - a cost and time hint before AI buttons;
+  - "needs its own review" after a fix;
+  - W-01.3's limit in words;
+  - the Custom form keeps its machine name;
+  - the hand-off asks before replacing the shop;
+  - Open file on the Machinist screen;
+  - pasted parts named from their first comment;
+  - "shop imported from <file>".
+
+Not done: impossible "To pass" targets (R11.25 in an 8 mm slot; needs the feature's width), and the code panel cutting long lines.
+
 ## Suggested next steps
-1. **Ours, quick:**
-   - R3-4: label id counter.
-   - R3-5: can't-make findings as HIGH cards that drive the verdict.
-   - The UI wording that promises enforcement (R3-1), until enforcement exists.
-2. **Ours, small:**
-   - R3-7: plane matching by normal and offset; "N labels not carried over"; "paste as a new revision".
-   - R3-8: targets at R0, combined sibling targets, open out undersized drills.
-   - R3-10: export.
-   - The minor list.
-3. **With Quill, Vesper and Zephyr:**
-   - R3-1: lock enforcement.
-   - R3-2: reject fixes that add can't-make items or change a feature's purpose.
-   - R3-3: review log and no silent dismissals.
-   - R3-6: severity, coaxial holes, F-07.
+With Quill, Vesper and Zephyr:
+- R3-1: lock enforcement.
+- R3-2: the agent itself: don't change a feature's purpose, and don't make features unrecognisable.
+- R3-3: review log and no silent dismissals.
+- R3-6: severity, coaxial holes, F-07.

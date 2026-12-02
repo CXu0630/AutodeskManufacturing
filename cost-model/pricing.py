@@ -145,7 +145,7 @@ def quote_material(shop: dict, material: str) -> tuple[dict, dict]:
 # Shop-quote tooling (C5): which of the shop's tools cut each feature, and how long the small-tool work takes. The
 # FabriCAD-convention price keeps its own rule (largest tool that fits the feature, estimate.py).
 FINISH_FEED_MM_MIN = 600.0   # default wall feed of a Ø6 end mill, mm/min (costing.quote.materials[].finish_feed_mm_min)
-OPEN_OUT_MM = 0.5            # a hole this much bigger than the shop's nearest drill is opened out with an end mill
+OPEN_OUT_MM = 0.05           # a hole this much bigger than the shop's nearest drill is opened out with an end mill
 TOOL_CHANGE_MIN = 0.3        # each extra tool a feature needs (corner finishing, opening out)
 
 
@@ -183,14 +183,15 @@ def quote_tooling(items: list, shop: dict, process: str, table: list, speed: flo
     rate for it; inside corners tighter than that tool's radius get a finishing pass with the largest end mill that
     fits them (the path model in _finish_min). Drilling: the shop's drill of the hole's size, else the nearest
     smaller one plus opening out with an end mill (helical) when the gap is over OPEN_OUT_MM.
-    Returns {"cut_min", "features": [{at, kind, rough, finish, drill, open_out, minutes}], "not_priced": [...]}.
+    Returns {"cut_min", "features": [{at, kind, rough, finish, drill, open_out, minutes}], "not_priced": [...],
+    "problems": [{kind, at, text, ...}]}: what the shop's tools can't do as drawn (reach, opening, hole, corner).
     """
     g = lambda f, k: f[k] if isinstance(f, dict) else getattr(f, k)  # noqa: E731
     mills = _end_mills(shop)
     cap = shop["costing"]["milling"].get("max_tool_mm")
-    out, notes, total = [], [], 0.0
+    out, notes, problems, total = [], [], [], 0.0
     for f in items:
-        at = [round(x, 1) for x in g(f, "centroid")]
+        at = [round(x, 1) + 0.0 for x in g(f, "centroid")]   # + 0.0: no "-0.0" in messages
         vol, depth = g(f, "volume_mm3"), g(f, "depth_mm")
         row = {"at": at, "kind": g(f, "kind"), "rough": None, "finish": None, "drill": None, "open_out": None}
         if process == "milling":
@@ -200,12 +201,21 @@ def quote_tooling(items: list, shop: dict, process: str, table: list, speed: flo
                 t = mills[0]
                 notes.append(f"opening {opening:g} mm at {tuple(at)} is narrower than the shop's smallest end mill "
                              f"(Ø{t['d']:g}): not priced")
+                problems.append({"kind": "opening", "at": at, "opening_mm": opening, "tool_mm": t["d"], "text": notes[-1]})
             elif not reaches:
                 notes.append(f"no end mill in the shop reaches {depth:g} mm deep through {opening:g} mm at {tuple(at)} "
                              f"(longest that fits: Ø{t['d']:g} × {t['reach']:g} mm): long-reach tooling or EDM, not priced")
+                problems.append({"kind": "reach", "at": at, "depth_mm": depth, "opening_mm": opening, "tool_mm": t["d"],
+                                 "reach_mm": t["reach"], "text": notes[-1]})
             minutes = vol / (removal_rate(table, t["d"]) * speed)
             row["rough"] = t["d"]
             tight = [r for r in g(f, "corners_mm") if r < t["d"] / 2 - 1e-6]
+            small = mills[0]["d"] / 2
+            if any(0 < r < small - 1e-6 for r in tight):   # sharp (0) corners are the checker's F-01, not repeated here
+                r = min(x for x in tight if x > 0)
+                problems.append({"kind": "corner", "at": at, "radius_mm": r, "tool_mm": mills[0]["d"],
+                                 "text": f"inside corners of R{r:g} mm at {tuple(at)} are tighter than the shop's smallest "
+                                         f"end mill (Ø{mills[0]['d']:g}, R{small:g}): it leaves R{small:g}"})
             if tight:
                 ft, _ = _pick(mills, max(2 * min(tight), mills[0]["d"]), depth)
                 ft = ft or mills[0]
@@ -227,6 +237,7 @@ def quote_tooling(items: list, shop: dict, process: str, table: list, speed: flo
                 t, _ = _pick(mills, bore - 1e-3, depth)   # an end mill smaller than the hole, to circle it
                 if t is None and d is None:
                     notes.append(f"no drill or end mill in the shop makes the Ø{bore:g} hole at {tuple(at)}: not priced")
+                    problems.append({"kind": "hole", "at": at, "bore_mm": bore, "text": notes[-1]})
                 elif t is not None:
                     # helical: the end mill circles the hole, half its diameter down per turn
                     minutes += _finish_min(t["d"], depth, math.pi * max(bore - t["d"], 0.1), feed6) + TOOL_CHANGE_MIN
@@ -234,7 +245,7 @@ def quote_tooling(items: list, shop: dict, process: str, table: list, speed: flo
         row["minutes"] = round(minutes, 3)
         total += minutes
         out.append(row)
-    return {"cut_min": total, "features": out, "not_priced": notes}
+    return {"cut_min": total, "features": out, "not_priced": notes, "problems": problems}
 
 
 def quote(steps: list[dict], shop: dict, material: str, stock_mm: list[float], quantity: int = 1,
@@ -262,7 +273,7 @@ def quote(steps: list[dict], shop: dict, material: str, stock_mm: list[float], q
     clamps = max(clamps, 1)  # even a plain block is faced once
 
     machine_cost, cut_total = 0.0, 0.0
-    tooling, tool_notes = [], []
+    tooling, tool_notes, tool_problems = [], [], []
     feed6 = qm.get("finish_feed_mm_min", FINISH_FEED_MM_MIN)
     for s in steps:
         p = c[s["process"]]
@@ -271,6 +282,7 @@ def quote(steps: list[dict], shop: dict, material: str, stock_mm: list[float], q
                                speed, feed6)
             tooling += qt["features"]
             tool_notes += qt["not_priced"]
+            tool_problems += qt["problems"]
             cut = qt["cut_min"] + p["fixed_min"]
         else:
             cut = s["feature_cut_min"] / speed + p["fixed_min"]
@@ -313,5 +325,5 @@ def quote(steps: list[dict], shop: dict, material: str, stock_mm: list[float], q
         "stock_mm": stock_dims, "stock_kg": round(kg, 3),
         "excludes": QUOTE_EXCLUDES,
         # with per-feature items (the rule estimator): the shop's tools per feature, and what they can't do
-        "tooling": tooling, "not_priced": tool_notes,
+        "tooling": tooling, "not_priced": tool_notes, "problems": tool_problems,
     }

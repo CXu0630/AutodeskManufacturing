@@ -274,3 +274,5 @@ table.tools td.del button{border:0; background:transparent; color:var(--ink3); c
 .viewer .ghost-btn.on{background:var(--ink); color:#fff; border-color:var(--ink)}
 .source{font-size:12px; color:var(--ink2); padding:6px 10px; margin-bottom:10px; border:1px dashed var(--rule)}
 .source.reviewed{border-style:solid; border-color:var(--intent); background:var(--intent-bg); color:var(--intent)}
+.metrics .tools-v{font-size:13px; white-space:normal; word-break:break-word; display:block; line-height:1.35}
+.viewer .tools{max-width:calc(100% - 130px); flex-wrap:wrap}

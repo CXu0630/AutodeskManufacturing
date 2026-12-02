@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections import Counter
 from functools import lru_cache
 
 from fastapi import Body, FastAPI, HTTPException, Request
@@ -99,6 +100,30 @@ def _review_needed(body: dict) -> dict:
     return rv
 
 
+# Findings that mean "can't be made as drawn": whole-part (PART-), the shop's tools (TOOL-), an undercut (U-01).
+CANT_MAKE = ("PART-", "TOOL-", "U-01")
+
+
+def _cant_make(report: dict) -> Counter:
+    """How many can't-make findings a report has, per kind: cards, and the quote's not-priced items by their first
+    words ("undercut at …", "no end mill …")."""
+    n = Counter(i["check"] for i in report.get("issues", []) if i["check"].startswith(CANT_MAKE))
+    q = ((report.get("summary") or {}).get("quote") or {})
+    n.update(" ".join(x.split()[:2]) for x in q.get("not_priced") or [])
+    return n
+
+
+def _guard(body: dict, new_code: str) -> None:
+    """Reject an agent change that makes the part harder or impossible to make: a new can't-make finding on the new
+    code that the current code doesn't have (round 3: a taper that made a dovetail, corners below the smallest
+    cutter). The change isn't applied; the run was still paid."""
+    before, after = _cant_make(_analyze(body)), _cant_make(_analyze(body, new_code))
+    worse = sorted(k for k in after if after[k] > before.get(k, 0))
+    if worse:
+        raise HTTPException(502, "The agent's change was not applied: it would make the part harder or impossible to make "
+                                 f"({', '.join(worse)}). Fix this card by hand, or ask the shop.")
+
+
 def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str] | None, llm: dict,
              review: dict) -> dict:
     """The designer agent's change (slow, paid: an LLM session) from the validator agent's review of this version,
@@ -110,6 +135,8 @@ def _propose(body: dict, endpoint: str, card_ids: list[str], issue_ids: list[str
             llm=llm, review=review))
     except designer.FixError as e:
         raise HTTPException(502, _plain(e)) from e
+    if out["code"] != code:
+        _guard(body, out["code"])
     return {**out, "usage": usage}
 
 
@@ -215,7 +242,7 @@ def fix(request: Request, body: dict = Body(...)):
     if not iss:
         raise HTTPException(404, "Issue not found")
     if not iss["rule_issue_ids"]:
-        raise HTTPException(400, "The agent fixes manufacturability rules; this whole-part problem needs a change by hand.")
+        raise HTTPException(400, "The agent fixes rule findings; this card (a whole-part problem or the shop's tools) needs a change by hand.")
     return _propose(body, "fix", [iss["id"]], iss["rule_issue_ids"], llm, review)
 
 

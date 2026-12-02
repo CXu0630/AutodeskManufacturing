@@ -33,8 +33,29 @@ const withImpacts = (rep, impacts) => rep && {
 }
 
 let nextCustom = 1   // pasted parts: custom-1, custom-2… (a new key reframes the viewers)
+// Label ids: unique within the part's labels. The counter alone restarted at 1 after a reload, so new labels took ids
+// of saved ones and re-attaching by id moved them onto each other's faces (usability round 3, R3-4).
 let nextId = 1
-const newId = () => `I${String(nextId++).padStart(2, '0')}`
+const freshId = (list) => {
+  const taken = new Set(list.map((x) => x.id))
+  let id
+  do { id = `I${String(nextId++).padStart(2, '0')}` } while (taken.has(id))
+  return id
+}
+// Saved or imported labels with a repeated id get a new one.
+const uniqueIds = (list) => {
+  const seen = new Set()
+  return (list || []).map((it) => {
+    if (!it.id || seen.has(it.id)) it = { ...it, id: freshId([...seen].map((id) => ({ id })).concat(list)) }
+    seen.add(it.id)
+    return it
+  })
+}
+// A pasted part's name: its first comment, up to a colon or full stop ("# Motor mount plate: holds…").
+const firstComment = (src) => {
+  const m = src.match(/^\s*#\s*([^\n]+)/m) || src.match(/^\s*"""\s*([^\n]+)/)
+  return m ? m[1].split(/[:.]/)[0].trim().slice(0, 48) : ''
+}
 
 export function useManuSense() {
   const [boot, setBoot] = useState(null)              // {samples, taxonomy}
@@ -64,7 +85,11 @@ export function useManuSense() {
   const [converting, setConverting] = useState(null)  // {name, stage} while a CAD file converts
   const [fileNote, setFileNote] = useState('')        // how the last opened file was read (conversion deviation)
   const pendingName = useRef('')
+  const [importNote, setImportNote] = useState('')    // labels an import left behind, said on both steps
+  const [shopSource, setShopSource] = useState('')    // who last set the shop: 'machinist' or 'imported from <file>'
   const [keys, setKeysState] = useState(loadKeys)     // the user's API keys (lib/keys.js); never saved with the work
+  const shopRef = useRef(shop)
+  shopRef.current = shop
   const intentsRef = useRef(intents)
   intentsRef.current = intents
   const newPartRef = useRef(false)                    // the editor's whole text was replaced by a paste
@@ -81,8 +106,8 @@ export function useManuSense() {
       if (newPartRef.current) {
         newPartRef.current = false
         setSampleKey(`custom-${nextCustom++}`); setOriginalCode(src); setBaseMesh(null)
-        setPartName(pendingName.current); pendingName.current = ''
-        setIntents([]); intentsRef.current = []; setVerdicts({}); setThread({}); setAiLog([])
+        setPartName(pendingName.current || firstComment(src)); pendingName.current = ''
+        setIntents([]); intentsRef.current = []; setVerdicts({}); setThread({}); setAiLog([]); setImportNote('')
         setBrief((b) => ({ ...DEFAULT_BRIEF, quantity: b.quantity, envelope: [...res.mesh.bbox] }))
         return true
       }
@@ -102,7 +127,8 @@ export function useManuSense() {
     newPartRef.current = false
     setShop({ ...defShopRef.current, ...w.shop }); setShopSaved(!!w.shopSaved)
     setSampleKey(w.sampleKey || `custom-${nextCustom++}`); setPartName(w.partName || ''); setCode(w.code); setOriginalCode(w.originalCode || w.code)
-    setIntents(w.intents || []); intentsRef.current = w.intents || []
+    const its = uniqueIds(w.intents)
+    setIntents(its); intentsRef.current = its; setImportNote(w.importNote || ''); setShopSource(w.shopSource || '')
     setBrief({ ...DEFAULT_BRIEF, ...w.brief }); setVerdicts(w.verdicts || {}); setThread(w.thread || {})
     setAiLog(w.aiLog || []); setBaseMesh(null); setReport(null); setBaseReport(null)
     return build(w.code)
@@ -139,11 +165,13 @@ export function useManuSense() {
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify({
           code, originalCode, sampleKey, partName, intents, brief, verdicts, thread, shop, shopSaved, aiLog,
+          importNote, shopSource,
         }))
       } catch { /* storage full or blocked: work still lives in this tab */ }
     }, 400)
     return () => clearTimeout(t)
-  }, [builtCode, code, originalCode, sampleKey, partName, intents, brief, verdicts, thread, shop, shopSaved, aiLog])
+  }, [builtCode, code, originalCode, sampleKey, partName, intents, brief, verdicts, thread, shop, shopSaved, aiLog,
+    importNote, shopSource])
 
   // Envelope defaults to the part's bounding box the first time it builds.
   useEffect(() => {
@@ -195,8 +223,9 @@ export function useManuSense() {
   // Keep each generation's token use and cost (r.usage, null when no API call was made).
   // Every applied agent change, so the designer can see and undo it and the machinist can see what the AI did.
   const log = useCallback((kind, card, before, r) => {
+    // intents: the labels before the change, so Undo puts them back as they were (not "moved")
     setAiLog((l) => [...l, { id: `AI-${l.length + 1}`, kind, card, before, after: r.code, proposal: r.proposal,
-      usage: r.usage, at: new Date().toISOString(), undone: false }])
+      usage: r.usage, at: new Date().toISOString(), undone: false, intents: intentsRef.current }])
   }, [])
 
   const metered = useCallback((r) => {
@@ -227,6 +256,7 @@ export function useManuSense() {
     const e = aiLog.find((x) => x.id === id)
     if (!e || e.undone || e.before == null) return
     setAiLog((l) => l.map((x) => (x.id === id ? { ...x, undone: true } : x)))
+    if (e.intents) { setIntents(e.intents); intentsRef.current = e.intents }
     setCode(e.before); await build(e.before)
   }, [aiLog, build])
 
@@ -262,8 +292,12 @@ export function useManuSense() {
         if (d.schema === 'manusense-settings/1') throw new Error(`${file.name} is a settings file: drop it on the Design intent panel, or use Import settings there.`)
         if (!d.code || !d.report) throw new Error(`${file.name}: not a Manu-Sense check file (export one with "data (JSON)").`)
         setFileNote(`Opened the check ${file.name}, exported ${String(d.exported || '').slice(0, 16).replace('T', ' ')}.`)
+        // The file's shop replaces the receiver's only if they say so (round 3: a machinist's own shop was overwritten).
+        const takeShop = d.shop && JSON.stringify(d.shop) !== JSON.stringify(shopRef.current)
+          && window.confirm(`Use the shop settings in ${file.name} (${d.shop.name})?\n\nOK: use the file's shop.\nCancel: keep yours.`)
         return await restore({ code: d.code, originalCode: d.rev_a_code, partName: d.part, intents: d.intents, brief: d.brief,
-          verdicts: d.verdicts, thread: d.notes, shop: d.shop, shopSaved: true, aiLog: d.ai_changes || [] })   // without the code before each change: shown, not undoable
+          verdicts: d.verdicts, thread: d.notes, shop: takeShop || !d.shop ? d.shop : shopRef.current, shopSaved: true,
+          shopSource: takeShop ? `from ${file.name}` : 'machinist', aiLog: d.ai_changes || [] })   // without the code before each change: shown, not undoable
       }
       if (/\.py$/i.test(file.name)) {
         src = await file.text()
@@ -299,9 +333,14 @@ export function useManuSense() {
   }, [originalCode, build])
 
   // ---------------------------------------------------------------- intents
+  // A label on the same face and property as an existing one replaces it (no Locked + Prefer on one hole, no
+  // duplicates); the newest says what the designer means now.
   const addIntent = useCallback((draft) => {
-    const it = { ...draft, id: newId(), match: 'same' }
-    setIntents((l) => [...l, it]); return it.id
+    setIntents((l) => {
+      const same = (x) => x.target.type === draft.target.type && x.target.id === draft.target.id && x.property === draft.property
+      const rest = l.filter((x) => !same(x))
+      return [...rest, { ...draft, id: freshId(l), match: 'same' }]
+    })
   }, [])
   const updateIntent = useCallback((id, patch) => setIntents((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x))), [])
   const removeIntent = useCallback((id) => setIntents((l) => l.filter((x) => x.id !== id)), [])
@@ -314,7 +353,7 @@ export function useManuSense() {
   }, [])
   const setVerdict = useCallback((key, v) => setVerdicts((x) => ({ ...x, [key]: v })), [])
 
-  const saveShop = useCallback((s) => { setShop(s); setShopSaved(true) }, [])
+  const saveShop = useCallback((s, source = 'machinist') => { setShop(s); setShopSaved(true); setShopSource(source) }, [])
 
   // Paid services run only on the user's own keys (the server has none), billed to them.
   const aiReady = { ok: !!keys.llm, provider: keys.provider || 'openai',
@@ -328,7 +367,14 @@ export function useManuSense() {
     boot, shop, shopSaved, saveShop, sampleKey, sampleLabel, loadSample,
     code, setCode, originalCode, builtCode, build, building, buildError, mesh, baseMesh, checkPart,
     openFile, converting, fileNote, aiLog, undoAi, keys, setKeys: (k) => setKeysState(saveKeys(k)), aiReady, convertReady,
-    markNewPart: () => { newPartRef.current = true; setFileNote('') },
+    // A paste over the whole editor: a new part, or (if the designer says so) a new revision of this one, which keeps
+    // its labels and rev A so Before/After shows the change. Cancel (and any test browser) means a new part.
+    markNewPart: () => {
+      const revision = !!builtCode && typeof window !== 'undefined'
+        && window.confirm(`Is the pasted code a new revision of “${sampleLabel}”?\n\nOK: keep its labels and compare with its rev A.\nCancel: start a new part.`)
+      newPartRef.current = !revision; setFileNote('')
+    },
+    importNote, setImportNote, shopSource,
     intents, addIntent, updateIntent, removeIntent, brief, setBrief,
     report: current ? report : null, baseReport: current ? baseReport : null, analyzeError,
     applyFix, applyAll, reviewNow, resetToRevA, busy, lastUsage, aiTotal,

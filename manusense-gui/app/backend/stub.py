@@ -82,7 +82,17 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
         notices.append(res["shop_note"])
 
     now = cost.unit_cost(part, material, quantity, shop)
-    if not now["ok"]:
+    if now["ok"]:
+        issues = issues + sanity.tool_cards(now["quote"].get("problems") or [], part.faces)
+        # whole-part cards first, then what the shop's tools can't do, then the rest (HIGH first): a stable sort
+        issues.sort(key=lambda i: (not i["check"].startswith("PART"), not i["check"].startswith("TOOL"), i["severity"] != "high"))
+    # Not one valid solid in mm (separate bodies, invalid, drawn in metres): the feature checks and the price would
+    # describe something else, so only the whole-part cards show and nothing is priced until it's fixed (round 3).
+    if any(i["check"] in ("PART-01", "PART-02", "PART-03") for i in issues):
+        issues = [i for i in issues if i["check"].startswith("PART")]
+        notices.append("Other checks and the price are hidden until the part is one valid solid in millimetres.")
+        now = {"ok": False}
+    if not now["ok"] and now.get("message"):
         notices.append(now["message"])
     for i, iss in enumerate(issues, 1):
         iss["id"] = f"ISS-{i:03d}"

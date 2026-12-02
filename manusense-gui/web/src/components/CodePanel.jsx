@@ -72,7 +72,7 @@ export default function CodePanel({ s, onSubmit }) {
         </button>
         <button className="btn" disabled={!s.changed} onClick={s.resetToRevA}>Reset to rev A</button>
       </div>
-      <p className="hint" style={{ margin: '10px 0 0' }}>The final shape must be assigned to a variable named <span className="mono">part</span>.
+      <p className="hint" style={{ margin: '10px 0 0' }}>The final shape must be assigned to a variable named <span className="mono">part</span> or <span className="mono">result</span>.
         Labels stay attached to the same geometry when you rebuild. <span className="mono">⌘/Ctrl+Enter</span> checks the part; Esc leaves the editor.</p>
     </div>
   )

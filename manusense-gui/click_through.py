@@ -1,7 +1,7 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
 (usability/round1/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
 verdicts, AI buttons without a key, export, reload, API keys typed into the UI, the verdict and grouped cards, removed features, the glossary,
-the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files, dropping a settings file, the ghosted view, steady tabs and the cards' source line (sections 8-26). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files, dropping a settings file, the ghosted view, steady tabs, the cards' source line and the round 3 fixes (sections 8-27). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
@@ -145,7 +145,7 @@ try:
         # 1. Paste a new part, no Build, Check part: checks the pasted part, not the sample (#1).
         paste(page, corners); click_check(page); t = to_check(page); shot(page, "1_pasted_unbuilt")
         check("unbuilt paste: Check builds it and checks the pasted code", checked_code(page) == corners)
-        check("unbuilt paste: results are 01_sharp_corners'", "corner" in t.lower() and "2 open" in t, flat(t))   # 7 findings, 2 cards
+        check("unbuilt paste: results are 01_sharp_corners'", "corner" in t.lower() and "3 open" in t, flat(t))   # 7 findings + tooling, 3 cards
 
         # 2. The pasted part is its own rev A (#4): title, max size, baseline.
         title = page.locator(".part-head .name").first.inner_text()
@@ -386,8 +386,8 @@ try:
         check("import: two labels and the brief came in", labels == 2 and purpose == "Holds a NEMA 17 motor", f"{labels} labels, {purpose!r}")
 
         # 22. The demo's settings files (usability/demo/make_settings.py) import cleanly: all 15 labels exact on rev A
-        # (two labels on one hole share its face); on rev B the moved frame bolts are found but left out, and so is the
-        # bottom datum (its centre shifts with the bolt holes in it); the resized sensor hole is kept.
+        # (two labels on one hole share its face); on rev B the moved frame bolts are found but left out (and named),
+        # the bottom datum is the same plane (reshaped: the holes in it moved), the resized sensor hole is kept.
         def import_file(path):
             page.get_by_role("button", name="Import settings…").click()
             page.locator(".modal input[type=file]").set_input_files(str(path))
@@ -405,10 +405,12 @@ try:
         go_step1(page); paste(page, rev_b); page.get_by_role("button", name="Build model").click(); wait_idle(page)
         rows = import_file(demo / "motor_mount-settings.json")
         moved = [r for r in rows if "moved" in r.lower()]
-        check("demo settings on rev B: frame bolts and datum moved, the rest match", len(moved) == 5
-              and sum("exact match" in r.lower() or "resized" in r.lower() for r in rows) == 10, f"{len(moved)} moved")
+        check("demo settings on rev B: the 4 frame bolts moved, the rest match (datum: same plane)", len(moved) == 4
+              and sum("exact match" in r.lower() or "resized" in r.lower() for r in rows) == 11, f"{len(moved)} moved")
         n = page.locator(".labels").last.locator(".lab").count()
-        check("demo settings on rev B: 10 labels imported", n == 10, str(n))
+        check("demo settings on rev B: 11 labels imported", n == 11, str(n))
+        check("demo settings on rev B: the 4 left behind are named", "4 labels from motor_mount-settings.json not carried over"
+              in page.locator(".panel", has_text="Design intent").first.inner_text())
         click_check(page); t = to_check(page); shot(page, "22_demo_rev_b")
         check("demo settings on rev B: ready for the shop", "Ready for the shop" in t, flat(t))
 
@@ -441,6 +443,30 @@ try:
         # 26. The cards say where they come from: automatic checks until the validator agent has reviewed this version.
         go_step1(page); paste(page, corners); click_check(page); t = to_check(page)
         check("cards say they're automatic checks, not yet reviewed", "Automatic checks only" in t, flat(t))
+
+        # 27. Round 3 fixes: label ids stay unique after a reload (R3-4); a paste can be a new revision (R3-7); the
+        # export's verdict is plain (R3-10); what the shop's tools can't do is a HIGH card (R3-5).
+        go_step1(page); paste(page, rev_a); page.get_by_role("button", name="Build model").click(); wait_idle(page)
+        import_file(demo / "motor_mount-settings.json"); page.wait_for_timeout(1000)
+        page.reload(); page.get_by_text("Enter as designer").first.click(); editor(page).wait_for(); wait_idle(page)
+        import_file(demo / "motor_mount-settings.json"); page.wait_for_timeout(1000)
+        ids = page.evaluate("() => (JSON.parse(localStorage.getItem('manusense.v1') || '{}').intents || []).map((x) => x.id)")
+        check("reload then import again: 15 labels, unique ids (no duplicates, no scrambling)",
+              len(ids) == 15 and len(set(ids)) == 15, f"{len(ids)} labels, {len(set(ids))} ids")
+        page.once("dialog", lambda d: d.accept())   # "Is the pasted code a new revision of …?" → yes
+        paste(page, rev_b); page.get_by_role("button", name="Build model").click(); wait_idle(page)
+        click_check(page); t = to_check(page); page.wait_for_timeout(1500); shot(page, "27_revision")
+        ba = panel(page, "Before / after")
+        check("paste as a new revision: labels kept, Before/After against rev A", page.locator(".labels.mini-labels .lab").count() > 0
+              and "Fixed since rev A" in ba, flat(ba))
+        with page.expect_download() as dl:
+            page.get_by_role("button", name="report (Markdown)").click()
+        md = Path(dl.value.path()).read_text()
+        check("export: plain verdict and review status, no internal status names",
+              "**Verdict:** Ready for the shop" in md and "Automatic checks only" in md and "blocked_on_user" not in md, md[:200])
+        go_step1(page); paste(page, (args.parts / "03_deep_narrow_pocket.py").read_text()); click_check(page); t = to_check(page)
+        check("deep slot: 'no end mill reaches' is a HIGH card, the verdict says not ready",
+              "No end mill in the shop reaches this deep" in t and "Not ready for the shop" in t, flat(t))
 
         browser.close()
 finally:

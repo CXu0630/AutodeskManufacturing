@@ -214,25 +214,45 @@ def _mm(v: float, up: bool) -> str:
     return f"{v:g} mm"
 
 
-def _target(chk: dict, feat: dict) -> str | None:
-    """For a ratio rule, the change in mm that passes it: "corner radius ≥ 1.95 mm" (the tool is fixed), or
-    "pocket depth ≤ 2 mm, or corner radius ≥ 4 mm". Usability U2: "≥ 1.3" was read as 1.3 mm."""
+def _r20(v: float, up: bool) -> float:
+    return math.ceil(v * 20 - 1e-9) / 20 if up else math.floor(v * 20 + 1e-9) / 20
+
+
+def _target_opts(chk: dict, feat: dict) -> list[dict]:
+    """For a ratio rule, the changes in mm that pass it, as options {param, sym, mm, note}: "corner radius ≥ 1.95"
+    (the tool is fixed), or "pocket depth ≤ 2" / "corner radius ≥ 4". Usability U2: "≥ 1.3" was read as 1.3 mm."""
     num, _, den = (chk.get("parameter") or "").partition(" / ")
     m, v, op = chk.get("measured"), chk.get("required"), chk.get("operator") or ""
     if chk.get("kind") != "ratio" or not den or not isinstance(m, (int, float)) or not m or not v or op[:1] not in "<>":
-        return None
+        return []
     mp = feat.get("measured_parameters") or {}
     a, b = mp.get(num), mp.get(den)
     if not isinstance(a, (int, float)) and not isinstance(b, (int, float)):
-        return None
+        return []
     b = b if isinstance(b, (int, float)) else a / m
     a = a if isinstance(a, (int, float)) else m * b
     small = op.startswith("<")    # the ratio must come down
-    out = [f"{num.replace('_', ' ')} {'≤' if small else '≥'} {_mm(v * b, not small)}"
-           + (f" (the shop's tool is {'R' if 'radius' in den else 'Ø'}{round(b, 2):g} mm)" if "tool" in den else "")]
+    out = [{"param": num, "sym": "≤" if small else "≥", "mm": _r20(v * b, not small),
+            "note": f"the shop's tool is {'R' if 'radius' in den else 'Ø'}{round(b, 2):g} mm" if "tool" in den else None}]
     if "tool" not in den:
-        out.append(f"{den.replace('_', ' ')} {'≥' if small else '≤'} {_mm(a / v, small)}")
-    return ", or ".join(out)
+        out.append({"param": den, "sym": "≥" if small else "≤", "mm": _r20(a / v, small), "note": None})
+    return out
+
+
+def _fmt_opts(opts: list[dict]) -> str | None:
+    return ", or ".join(f"{o['param'].replace('_', ' ')} {o['sym']} {o['mm']:g} mm" + (f" ({o['note']})" if o["note"] else "")
+                        for o in opts) or None
+
+
+def _bound(chk: dict) -> dict | None:
+    """A threshold rule in mm as a bound {param, sym, mm}: '> 0.794' becomes '≥ 0.8' (a size that passes)."""
+    op, v = chk.get("operator") or "", chk.get("required")
+    if chk.get("kind") != "threshold" or (chk.get("unit") or "") != "mm" or not isinstance(v, (int, float)) or op[:1] not in "<>":
+        return None
+    up = op.startswith(">")
+    strict = op in (">", "<")
+    return {"param": chk.get("parameter"), "sym": "≥" if up else "≤",
+            "mm": _r20(v + (0.05 if strict and up else -0.05 if strict else 0), up)}
 
 
 def _issue(iss: dict, faces: dict[str, list[int]], code_line) -> dict:
@@ -243,6 +263,9 @@ def _issue(iss: dict, faces: dict[str, list[int]], code_line) -> dict:
     label = _label(rule["id"]) or ftype.capitalize()
     unit = chk.get("unit") or ""
     measured, limit = _num(chk.get("measured")), f"{chk.get('operator') or ''} {_num(chk.get('required'))}".strip()
+    if kind == "comparison" and chk.get("required") is None:   # W-01.3 "> W-01 minimum for material": no number to show
+        right = ((_rules().get(rule["id"]) or {}).get("check") or {}).get("right") or "the limit"
+        limit = f"{chk.get('operator') or ''} the {right.replace('_', ' ')}".strip()
     if kind == "absence":
         title, measured, limit = f"{label} found", "present", "none"
     elif kind == "enum_value":
@@ -267,7 +290,9 @@ def _issue(iss: dict, faces: dict[str, list[int]], code_line) -> dict:
         "limit": {"value": limit, "unit": unit, "source": f"{rule['id']} ({rule['strength']}): {rule['source_value']}"},
         "explanation": f"{rule['ears_text']} {_rationale(rule.get('rationale'))}".strip(),
         "strength": rule["strength"],
-        "target": _target(chk, feat),
+        "target": _fmt_opts(_target_opts(chk, feat)),
+        "target_opts": _target_opts(chk, feat),
+        "bound": _bound(chk),
         "where": [p for p in [(feat.get("locator") or {}).get("point_mm")] if p],
         "explanation_machinist": f"{rule['id']} {rule['strength']}, {rule['rule_type']}: {param or label} {measured} "
                                  f"vs {limit} {unit}".rstrip() + (f", margin {_num(chk.get('margin'))}." if chk.get("margin") is not None else ".")
@@ -357,9 +382,10 @@ def _unconfirmed(item: dict, feats: dict[str, dict]) -> dict | None:
                   "source": f"{rule['id']} ({rule['ears']['strength']}): {rule.get('source_value')}"},
         "explanation": f"{rule['ears']['text']} {_rationale(rule.get('rationale'))} {why}".strip(),
         "explanation_machinist": f"{rule['id']} unconfirmed: {item['summary']}",
-        "strength": rule["ears"]["strength"], "target": None,
+        "strength": rule["ears"]["strength"], "target": None, "target_opts": [], "bound": None,
         "where": [p for p in [(feat.get("location") or {}).get("point_mm")] if p],
         "code_line": None, "suggested_fix": None, "rule_issue_ids": [], "places": 1,
+        "fix_hint": "Unconfirmed: check it on the model first. The agent doesn't take it; change it by hand if it's real.",
     }
 
 
@@ -389,9 +415,49 @@ def _person_item(item: dict) -> dict | None:
 FEATURE_KINDS = {"hole": "hole", "partial_hole": "hole", "pocket": "pocket"}   # counted for "features removed"
 
 
-def _group(cards: list[dict]) -> list[dict]:
+@lru_cache(maxsize=1)
+def _corner_floor() -> float:
+    """The largest corner-radius limit in the ruleset (F-01, F-02.1, F-02.2 for metal): a radius above it clears them
+    all, so a sharp corner gets one number to aim for instead of one rule at a time (round 3, R3-8)."""
+    vals = [_bound({**r["check"], "required": r["check"].get("value")})["mm"] for r in _rules().values()
+            if (r.get("check") or {}).get("parameter") == "corner_radius" and r["check"].get("kind") == "threshold"
+            and "metal" in (r.get("applies_to") or {}).get("materials", [])]
+    return max(vals) if vals else 0.0
+
+
+def _combine(g: dict, small_r: float | None) -> None:
+    """Targets of one feature's findings that agree with each other (round 3: "diameter ≥ 1.5" on one finding while
+    the other needs ≥ 3): each option is raised (or lowered) to the strictest threshold of the same size."""
+    cards = [g, *g["related"]]
+    bounds: dict[tuple, float] = {}
+    for c in cards:
+        b = c.get("bound")
+        if b:
+            k = (b["param"], b["sym"])
+            bounds[k] = max(bounds.get(k, b["mm"]), b["mm"]) if b["sym"] == "≥" else min(bounds.get(k, b["mm"]), b["mm"])
+    for c in cards:
+        opts = [dict(o) for o in c.get("target_opts") or []]
+        for o in opts:
+            k = (o["param"], o["sym"])
+            if k in bounds:
+                o["mm"] = max(o["mm"], bounds[k]) if o["sym"] == "≥" else min(o["mm"], bounds[k])
+        c["target"] = _fmt_opts(opts) or c.get("target")
+    # Corners: one radius that clears every corner limit, and the shop's smallest cutter.
+    if g.get("bound") and g["bound"]["param"] == "corner_radius":
+        need = max(_corner_floor(), small_r or 0)
+        try:
+            yours = float(g["measured"]["value"])
+        except (TypeError, ValueError):
+            yours = 0.0
+        if yours < need:
+            g["target"] = (f"corner radius ≥ {need:g} mm clears every corner-radius limit"
+                           + (f" and the shop's smallest cutter (R{small_r:g})" if small_r else "")
+                           + (f"; about R{_r20(1.3 * small_r, True):g} is easier to cut" if small_r else ""))
+
+
+def _group(cards: list[dict], small_r: float | None = None) -> list[dict]:
     """One card per physical problem (usability U3): cards on the same faces (F-02.2, F-03 and F-04 on one set of
-    pocket corners) become the most severe one, with the others under "related"."""
+    pocket corners) become the most severe one, with the others under "related". Their targets are then combined."""
     out: list[dict] = []
     for c in sorted(cards, key=lambda c: c["severity"] != "high"):
         fs = set(c["face_ids"])
@@ -399,10 +465,24 @@ def _group(cards: list[dict]) -> list[dict]:
         if g is None:
             out.append({**c, "related": []})
             continue
-        g["related"].append({k: c[k] for k in ("check", "title", "severity", "measured", "limit", "explanation",
-                                                "strength", "target")})
+        g["related"].append({k: c.get(k) for k in ("check", "title", "severity", "measured", "limit", "explanation",
+                                                   "strength", "target", "target_opts", "bound")})
         g["rule_issue_ids"] = g["rule_issue_ids"] + c["rule_issue_ids"]
+    for g in out:
+        _combine(g, small_r)
     return out
+
+
+def _smallest_mill_r(shop: dict) -> float | None:
+    """The checking shop's smallest end mill radius: the Custom form's, or the chosen profile's (None for auto)."""
+    choice = shop.get("profile")
+    if not choice:
+        ds = [t["d"] for t in end_mills(shop)]
+    elif choice.startswith("auto") or not (SHOPS / f"{choice}.yaml").exists():
+        return None
+    else:
+        ds = [e["diameter_mm"] for e in (contracts.load_validated(SHOPS / f"{choice}.yaml", "shop_profile").get("tools") or {}).get("end_mills", [])]
+    return min(ds) / 2 if ds else None
 
 
 # The validator agent's reviews, per version of the part (code, shop, material, quantity): later checks of that
@@ -465,13 +545,13 @@ def check(code: str, shop: dict, material: str, code_line, review: bool = False,
         if f["type"] in FEATURE_KINDS:
             counts[FEATURE_KINDS[f["type"]]] = counts.get(FEATURE_KINDS[f["type"]], 0) + 1
     res = {
-        "issues": _group(list(cards.values()) + promoted),
+        "issues": _group(list(cards.values()) + promoted, _smallest_mill_r(shop)),
         "verdict": report["verdict"],
         "user_items": [u["summary"] for u in report["user_items"]],
         "person_items": person,
         "feature_counts": counts,
         "reviewed": review,
-        "reviewed_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime()) if review else None,
+        "reviewed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime()) if review else None,   # with the zone
         "shop_note": run["shop_note"],
     }
     if review:

@@ -25,7 +25,7 @@ const TERMS = [
   ['Deburring', 'Removing the sharp edges cutting leaves behind.'],
   ['Rev A', 'Your first version of this part; Before/After compares against it.'],
   ['Design-intent label', 'What must not change and why: Locked (never), ± Tolerance (only within it), Prefer (a trade-off), Free.'],
-  ['Checked / note', 'A "checked" label can be measured after a change; a "note" is passed to the machinist and the agent as text.'],
+  ['Measurable / note only', 'A "measurable" label is about geometry the checker can measure (not enforced yet: check the part after a change); a "note only" label is passed to the machinist and the agent as text.'],
   ['Counterbore', 'A stepped hole that sinks a screw head.'],
   ['AI run cost', 'What the AI helper cost on your API key, only when you use it. Not part of the part\'s price.'],
 ]

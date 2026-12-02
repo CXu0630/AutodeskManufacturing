@@ -45,7 +45,11 @@ export default function ImportSettings({ s, file, onClose }) {
       const b = Object.fromEntries(BRIEF_KEYS.filter((k) => k in src.brief).map((k) => [k, src.brief[k]]))
       s.setBrief({ ...s.brief, ...b })
     }
-    if (use.shop && src.shop) s.saveShop({ ...s.shop, ...src.shop })
+    if (use.shop && src.shop) s.saveShop({ ...s.shop, ...src.shop }, `imported from ${src.name}`)
+    // Say which labels stayed behind, on both steps, so a dropped Locked label isn't silent (round 3, R3-7).
+    const left = use.labels ? src.labels.filter((l) => !l.on || l.m.status === 'lost') : src.labels
+    s.setImportNote(left.length ? `${left.length} label${left.length === 1 ? '' : 's'} from ${src.name} not carried over: `
+      + left.map(({ it, m }) => `${propLabel(tax, it)} (${strictLabel(tax, it.strictness)}) on ${targetName(it.target)}, ${MATCH[m.status]}`).join('; ') : '')
     if (use.labels) {
       const have = new Set(s.intents.map((x) => `${x.target.type}:${x.target.id}:${x.property}`))
       for (const { it, m, on } of src.labels) {

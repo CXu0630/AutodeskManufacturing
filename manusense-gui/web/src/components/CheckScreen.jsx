@@ -47,6 +47,9 @@ export function AiChange({ s }) {
 
 // The pipeline is always review, then fix: the fix buttons appear only once the validator agent has reviewed this
 // version, and the designer agent works from that review (app/api.py).
+// "20:31 EST": the review's time with its zone (round 3: a bare time next to UTC in the export).
+const clock = (iso) => { try { return new Date(iso.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }) } catch { return iso.slice(11, 16) } }
+
 const BUSY = {
   fix: 'The designer agent is working from the validator agent\'s review (a few minutes)…',
   fixall: 'The designer agent is working from the validator agent\'s review (a few minutes)…',
@@ -106,13 +109,14 @@ export default function CheckScreen({ s, goIntent }) {
             <BriefSummary brief={s.brief} />
             <div className="labels mini-labels" style={{ marginTop: 12 }}>
               {s.intents.length === 0 && <span className="hint">No geometry labels. Every fix is allowed.</span>}
+              {s.importNote && <div className="notice">{s.importNote}</div>}
               {s.intents.map((it) => <LabelRow key={it.id} it={it} tax={tax} compact />)}
             </div>
           </div>
           <div className="panel">
             <Sec no="" title="Current code" aside={s.changed ? 'edited since rev A' : 'rev A'} />
             <CodeEditor value={s.builtCode} readOnly height={260} />
-            <p className="hint" style={{ margin: '8px 0 0' }}>Checked against <b>{s.shop?.name} · {s.shop?.machine}</b>, in {s.brief.material}{s.shopSaved ? ' · profile updated by the machinist' : ''}.</p>
+            <p className="hint" style={{ margin: '8px 0 0' }}>Checked against <b>{s.shop?.name} · {s.shop?.machine}</b>, in {s.brief.material}{s.shopSaved ? ` · shop ${s.shopSource === 'machinist' || !s.shopSource ? 'set by the machinist' : s.shopSource}` : ''}.</p>
           </div>
         </div>
 
@@ -142,8 +146,9 @@ export default function CheckScreen({ s, goIntent }) {
           {rep && issues.length + (rep.person_items?.length || 0) > 0 && (
             <div className={`source ${rep.reviewed ? 'reviewed' : ''}`}>
               {rep.reviewed
-                ? <>Reviewed by the validator agent{rep.reviewed_at ? ` at ${rep.reviewed_at.slice(11, 16)}` : ''}: judgment calls settled where it could.</>
-                : <>Automatic checks only: not reviewed by the validator agent yet. Review below to unlock the designer agent&apos;s fixes.</>}
+                ? <>Reviewed by the validator agent{rep.reviewed_at ? ` at ${clock(rep.reviewed_at)}` : ''}: judgment calls settled where it could.</>
+                : <>Automatic checks only: not reviewed by the validator agent yet.{s.aiLog.some((e) => !e.undone && e.after === s.builtCode)
+                  ? ' The agent changed the part, so this version needs its own review before the next fix.' : ''} Review below to unlock the designer agent&apos;s fixes.</>}
             </div>
           )}
           <Verdict report={rep} />
@@ -172,8 +177,8 @@ export default function CheckScreen({ s, goIntent }) {
                     title="The validator agent reviews the results; then the designer agent can fix from its review">Review with the validator agent</button>
                 )}
               </div>
-              {!rep?.reviewed && !noAi && <div className="hint" style={{ marginTop: 6 }}>Step 1 of 2: the validator agent reviews the cards.
-                Then you can ask the designer agent to fix them, one card or all.</div>}
+              {!noAi && <div className="hint" style={{ marginTop: 6 }}>{rep?.reviewed ? 'Each fix takes 1–3 minutes and about $0.05–0.25 on your key.'
+                : 'Step 1 of 2: the validator agent reviews the cards (2–4 minutes, about $0.10–0.20 on your key). Then you can ask the designer agent to fix them, one card or all.'}</div>}
             </>
           )}
           {/* Outside the card list's block: a fix that clears every card must not hide its own result. */}

@@ -131,6 +131,7 @@ def summary_fields(res: dict) -> dict:
             "stock_mm": q["stock_mm"], "stock_kg": q["stock_kg"],
             "excludes": q["excludes"], "not_priced": (res.get("not_priced") or []) + (q.get("not_priced") or []),
             "tooling": q.get("tooling") or [],
+            "problems": q.get("problems") or [],   # what the shop's tools can't do as drawn: cards (sanity.tool_cards)
         },
         "cost": {
             "currency": res["currency"], "usd_rate": res["usd_rate"], "shop": SHOP["name"],

@@ -3,6 +3,7 @@
 Scripted agents only: no OpenAI or Anthropic API is ever called here.
 """
 import csv
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -139,11 +140,12 @@ def test_fix_one_card(api, monkeypatch):
     client, path = api
     scripted_designer(monkeypatch)
     client.post("/api/review", json=BODY)
-    r = client.post("/api/fix", json={**BODY, "brief": {}, "issue_id": "ISS-001"})
+    card = next(i for i in client.post("/api/analyze", json=BODY).json()["report"]["issues"] if i["rule_issue_ids"])
+    r = client.post("/api/fix", json={**BODY, "brief": {}, "issue_id": card["id"]})
     assert r.status_code == 200, r.text
     assert r.json()["usage"] == EXPECTED
     (row,) = csv.DictReader(path.open())
-    assert row["endpoint"] == "fix" and row["issue_ids"] == "ISS-001"
+    assert row["endpoint"] == "fix" and row["issue_ids"] == card["id"]
 
 
 def test_failed_fix_is_still_logged(api, monkeypatch):
@@ -205,3 +207,29 @@ def test_designer_gets_the_reviewed_brief(api, monkeypatch):
     entry["brief"] = {**entry["brief"], "issues": entry["brief"]["issues"][:1]}
     client.post("/api/fix_all", json={**BODY, "brief": {}})
     assert briefs == [[keep]]
+
+
+def test_guard_rejects_a_fix_that_makes_the_part_unmakeable(api, monkeypatch):
+    """Round 3: the agent tapered the 45 mm slot the wrong way (a dovetail) and the app called it a fix. A change that
+    adds a can't-make finding (undercut, out of reach, ...) is not applied."""
+    from dfm_designer import proposer
+    from dfm_designer.proposal import CodeEdit, Proposal
+
+    slot = (Path(__file__).resolve().parents[2] / "usability" / "test-parts" / "03_deep_narrow_pocket.py").read_text()
+
+    class Dovetail:
+        def __init__(self, **_):
+            self.model, self.calls, self.usage = "gpt-5", 1, {"input_tokens": 10, "output_tokens": 10}
+
+        def propose(self, req, work, params, source):
+            # Dale's run: the taper narrows upward, so the slot opens 3.3 mm wide over a wider bottom
+            bad = source.replace('extrude(45).edges("|Z").fillet(2)', 'extrude(45, taper=3).faces("<Z").edges().fillet(2)')
+            return Proposal(req["request_id"], 1, code_edit=CodeEdit(bad,
+                                                                    [i["issue_id"] for i in work.issues], "taper the slot"))
+
+    monkeypatch.setitem(proposer.PROPOSERS, "openai", Dovetail)
+    client, _ = api
+    body = {**BODY, "code": slot}
+    client.post("/api/review", json=body)
+    r = client.post("/api/fix_all", json={**body, "brief": {}})
+    assert r.status_code == 502 and "not applied" in r.json()["detail"], r.text

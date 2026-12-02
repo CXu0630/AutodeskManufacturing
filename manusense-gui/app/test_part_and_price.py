@@ -92,3 +92,41 @@ def test_two_labels_on_one_face_keep_that_face():
     labels = [{"id": p, "target": {"type": "face", "id": hole["id"], "fp": hole["fp"]}} for p in ("pos", "dia")]
     m = topology.match_targets(labels, mesh)
     assert m["pos"]["id"] == m["dia"]["id"] == hole["id"] and m["dia"]["status"] == "same"
+
+
+def test_tool_cards_drive_the_verdict():
+    """Round 3 (R3-5): what the shop's tools can't do is a HIGH card, not only a line in the quote."""
+    slot = analyze((PARTS / "03_deep_narrow_pocket.py").read_text())
+    assert slot["issues"][0]["check"] == "TOOL-01" and slot["issues"][0]["severity"] == "high"
+    plate = analyze((PARTS.parent / "demo" / "motor_mount_rev_a.py").read_text())
+    corners = next(i for i in plate["issues"] if i["check"] == "TOOL-04")
+    assert corners["face_ids"] and "R1.5" in corners["limit"]["value"]
+    assert not [i for i in analyze((PARTS.parent / "demo" / "motor_mount_rev_b.py").read_text())["issues"]]
+
+
+def test_targets_of_one_feature_agree():
+    """Round 3 (R3-8): the hole's ratio target took the stricter diameter limit of its sibling; a sharp corner gets one
+    radius that clears every limit."""
+    holes = analyze((PARTS / "04_small_deep_hole.py").read_text())["issues"]
+    assert holes[0]["target"].endswith("hole diameter ≥ 3 mm")
+    corner = next(i for i in analyze((PARTS / "01_sharp_corners.py").read_text())["issues"] if i["check"] == "F-01")
+    assert corner["target"].startswith("corner radius ≥ 1.5 mm clears every corner-radius limit")
+
+
+def test_whole_part_problems_hide_the_rest_and_the_price():
+    rep = analyze(BOX.format("0.06, 0.04, 0.008"))
+    assert [i["check"] for i in rep["issues"]] == ["PART-03"] and rep["summary"]["est_cost_usd"] is None
+
+
+def test_datum_plane_is_not_moved_by_holes_moving_in_it():
+    """Round 3: rev B's bottom datum showed 'moved 0.1 mm' because the bolt holes in it moved."""
+    import json
+
+    from backend import geometry, topology
+    demo = PARTS.parent / "demo"
+    labels = json.loads((demo / "motor_mount-settings.json").read_text())["intents"]
+    mesh = topology.mesh_payload(geometry.run_cadquery((demo / "motor_mount_rev_b.py").read_text()))
+    m = topology.match_targets(labels, mesh)
+    datum = next(it for it in labels if "Datum" in it["why"])
+    assert m[datum["id"]]["status"] == "reshaped"
+    assert sum(1 for it in labels if m[it["id"]]["status"] == "moved") == 4   # the four frame bolts

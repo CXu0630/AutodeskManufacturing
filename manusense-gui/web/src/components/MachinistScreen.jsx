@@ -5,6 +5,7 @@ import { BriefSummary } from './CheckScreen'
 import { LabelRow } from './IntentPanel'
 import { labeledSets, PartHead } from './IntentScreen'
 import PartViewer from './PartViewer'
+import { lineDiff } from '../lib/diff'
 import { issueAt, issueFaceColors, MachinistIssue, Metrics, QuoteBreakdown, ReportNotice, Verdict } from './Issues'
 
 // 'change': makeable if the designer changes something the note names (Dale: "T-slot OK if you add an entry hole").
@@ -65,19 +66,44 @@ function DrillSizes({ value, onChange }) {
 }
 
 // What the designer agent changed on this part, so the shop sees AI edits it didn't ask for.
+// The numbers an agent change moved: "BOLT_EDGE 3.25 → 3.75", from the code diff (assignments of literals).
+export function paramChanges(before, after) {
+  if (before == null || after == null) return []
+  const vals = (src) => Object.fromEntries([...src.matchAll(/^\s*([A-Za-z_]\w*)\s*=\s*([-\d.]+)\b/gm)].map((m) => [m[1], m[2]]))
+  const a = vals(before), b = vals(after)
+  return Object.keys(b).filter((k) => k in a && a[k] !== b[k]).map((k) => `${k} ${a[k]} → ${b[k]}`)
+}
+
+// What the designer agent changed on this part, so the shop sees AI edits it didn't ask for: the numbers it moved,
+// the code diff on request, and any Locked label that moved (round 3, R3-9).
 function AiLog({ s }) {
+  const [open, setOpen] = useState(null)
   if (!s.aiLog.length) return null
+  const last = [...s.aiLog].reverse().find((e) => !e.undone)
+  const movedLocks = s.intents.filter((it) => it.strictness === 'locked' && it.match && it.match !== 'same')
   return (
     <div className="panel">
       <Sec no="" title="Changes by the designer agent" aside={`${s.aiLog.length}`} />
       <div className="ai-log">
-        {s.aiLog.map((e) => (
-          <div key={e.id} className={`e ${e.undone ? 'undone' : ''}`}>
-            <div className="h"><b>{e.id}</b><span>{e.card}</span>{e.undone && <span className="chip ghost">undone</span>}</div>
-            <div className="hint">{(e.proposal?.changes || []).map((c) => `${c.parameter} ${c.old} → ${c.new}`).join(' · ')
-              || e.proposal?.code_edit?.reason || 'code edit'}</div>
-          </div>
-        ))}
+        {s.aiLog.map((e) => {
+          const nums = paramChanges(e.before, e.after)
+          return (
+            <div key={e.id} className={`e ${e.undone ? 'undone' : ''}`}>
+              <div className="h"><b>{e.id}</b><span>{e.card}</span>{e.undone && <span className="chip ghost">undone</span>}</div>
+              {nums.length > 0 && <div className="mono" style={{ fontSize: 12.5 }}>{nums.join(' · ')}</div>}
+              <div className="hint">{(e.proposal?.changes || []).map((c) => `${c.parameter} ${c.old} → ${c.new}`).join(' · ')
+                || e.proposal?.code_edit?.reason || 'code edit'}</div>
+              {e === last && movedLocks.length > 0 && (
+                <div className="removed"><b>Locked labels moved:</b> {movedLocks.map((it) => `${it.target.type} ${it.target.id} (${it.why || it.property})`).join('; ')}.
+                  The designer locked these; ask before making it.</div>
+              )}
+              {e.before != null && <button className="link-btn" style={{ marginLeft: 0 }} onClick={() => setOpen(open === e.id ? null : e.id)}>
+                {open === e.id ? 'Hide the code change' : 'Show the code change'}</button>}
+              {open === e.id && <div className="diff">{lineDiff(e.before, e.after).map((x, k) => (
+                <div key={k} className={x.t === '-' ? 'del' : x.t === '+' ? 'add' : ''}>{x.t === '…' ? '  …' : `${x.t} ${x.line}`}</div>))}</div>}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -100,7 +126,11 @@ function ShopPanel({ s }) {
   const choice = (s.boot?.shops || []).find((p) => p.id === d.profile)
   const pickProfile = (id) => {
     const p = (s.boot?.shops || []).find((x) => x.id === id)
-    set(p ? { profile: id, name: p.name, machine: p.machines[0] || 'auto-selected per part' } : { profile: null })
+    // The Custom form keeps its own shop and machine name while a shared profile is picked (round 3: they were
+    // overwritten), and gets them back when switched back.
+    const own = d.profile ? { name: d.custom_name ?? d.name, machine: d.custom_machine ?? d.machine } : { name: d.name, machine: d.machine }
+    set(p ? { profile: id, name: p.name, machine: p.machines[0] || 'auto-selected per part', custom_name: own.name, custom_machine: own.machine }
+      : { profile: null, name: own.name, machine: own.machine })
   }
   return (
     <div className="panel">
@@ -192,7 +222,8 @@ export default function MachinistScreen({ s }) {
 
       <div>
         <div className="panel">
-          <Sec no="02" title="Incoming part" aside="Click a colored face to see its flag" />
+          <Sec no="02" title="Incoming part" aside={<label className="link-btn" style={{ marginLeft: 0 }}>Open a check file…
+            <input type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) s.openFile(f) }} /></label>} />
           <PartHead label={s.sampleLabel} mesh={s.mesh} from="From the designer" />
           <PartViewer mesh={s.mesh} mode="view" faceColors={issueFaceColors(rep, sel)} labeled={labeled}
             onPick={(t) => { const iss = t && issueAt(rep, t.id); setSel(iss && iss.id !== sel ? iss.id : null) }}
@@ -209,6 +240,7 @@ export default function MachinistScreen({ s }) {
         <div className="panel">
           <Sec no="" title="Designer intent" aside={`${s.intents.length} label${s.intents.length === 1 ? '' : 's'}`} />
           <BriefSummary brief={s.brief} />
+          {s.importNote && <div className="notice" style={{ marginTop: 10 }}>{s.importNote}</div>}
           <div className="labels mini-labels" style={{ marginTop: 10 }}>
             {s.intents.length === 0 && <span className="hint">The designer hasn't locked anything yet.</span>}
             {s.intents.map((it) => <LabelRow key={it.id} it={it} tax={tax} compact />)}
