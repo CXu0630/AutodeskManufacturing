@@ -6,6 +6,7 @@ Persona agents (designer Maya, job-shop lead Dale, student Priya, DFM engineer R
 | --- | --- |
 | [`round1/`](round1/README.md) | Round 1: ranked issues with owners (numbered #1–#10, C1–C6, U1–U13), per-persona reports, screenshots |
 | [`round2/`](round2/README.md) | Round 2, with AI fixes on: findings A1–A8, per-persona reports with screenshots as evidence |
+| [`round3/`](round3/README.md) | Round 3, after the fixes (review-then-fix pipeline, shop-quote tooling): findings R3-1–R3-10, per-persona reports with screenshots |
 | [`test-parts/`](test-parts/README.md) | Ten parts with intentional defects: the regression set |
 | [`demo/`](demo/README.md) | The demo part (motor mount rev A/B) and importable settings |
 

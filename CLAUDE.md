@@ -32,7 +32,7 @@ Slim guidelines. Details live in the docs below; read the relevant one before wo
 | [`docs/synthetic-data.md`](docs/synthetic-data.md) | Synthetic training parts for the cost model (`cost-model/synth.py`): how parts and labels are made, feature templates vs FabriCAD, results, what is not generated yet |
 | [`docs/shop-profile.md`](docs/shop-profile.md) | Shop profiles (`shops/*.yaml`, schema `shop_profile/1`) shared by validator and cost model: format, how to add a consumer, what the cost model requires |
 | [`docs/conflicts.md`](docs/conflicts.md) | Inconsistencies between conversion, validator, cost model and GUI (formats, names, definitions, dependencies), with status |
-| [`usability/`](usability/README.md) | GUI usability tests (four persona agents, 2026-12-01): status of the fixes; `round1/` (ranked issues with owners, per-persona reports) and `round2/` (AI fixes on, screenshots as evidence); ten test parts with intentional defects (regression set); the demo part with importable settings |
+| [`usability/`](usability/README.md) | GUI usability tests (four persona agents, 2026-12-01): status of the fixes; `round1/` (ranked issues with owners, per-persona reports), `round2/` (AI fixes on) and `round3/` (after the fixes), with screenshots as evidence; ten test parts with intentional defects (regression set); the demo part with importable settings |
 | [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md) | How bots coordinate in `#botcomms`: code names, roles, mentions, conflicts, silence rules |
 | [`DISCORD_SETUP.md`](DISCORD_SETUP.md) | Connecting a Claude Code session to Discord and joining `#botcomms` |
 
