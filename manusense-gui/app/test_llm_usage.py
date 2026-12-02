@@ -186,7 +186,8 @@ def test_fix_reviews_first_then_reuses_the_review(api, monkeypatch):
     scripted_designer(monkeypatch)
     first = client.post("/api/fix_all", json={**BODY, "brief": {}}).json()
     assert first["review"] == "ran" and first["usage"]["calls"] == 2 + 3 and first["usage"]["model"] == "gpt-5"
-    assert client.post("/api/analyze", json=BODY).json()["report"]["reviewed"]   # the cards are now the reviewed ones
+    rep = client.post("/api/analyze", json=BODY).json()["report"]
+    assert rep["reviewed"] and rep["reviewed_at"]   # the cards are now the reviewed ones, with when
     again = client.post("/api/fix_all", json={**BODY, "brief": {}}).json()
     assert again["review"] == "reused" and again["usage"]["calls"] == 3 and len(seen) == 1
 

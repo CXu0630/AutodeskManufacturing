@@ -144,6 +144,13 @@ export default function CheckScreen({ s, goIntent }) {
           {!rep && <div className="empty">{s.analyzeError
             ? <><b>Check failed</b>{s.analyzeError}</> : <><b>Checking this model…</b>Results appear here when the check finishes.</>}</div>}
           {/* verdict is null when the validator could not run: no issues then means unchecked, not ready. */}
+          {rep && issues.length + (rep.person_items?.length || 0) > 0 && (
+            <div className={`source ${rep.reviewed ? 'reviewed' : ''}`}>
+              {rep.reviewed
+                ? <>Reviewed by the validator agent{rep.reviewed_at ? ` at ${rep.reviewed_at.slice(11, 16)}` : ''}: judgment calls settled where it could.</>
+                : <>Automatic checks only: not reviewed by the validator agent yet. A fix reviews first; or review now with “Review only (no fix)” below.</>}
+            </div>
+          )}
           <Verdict report={rep} />
           {s.changed && <RemovedFeatures base={s.baseReport} now={rep} />}
           {rep && issues.length === 0 && (rep.verdict
@@ -160,8 +167,9 @@ export default function CheckScreen({ s, goIntent }) {
             <>
               <div className="actions">
                 <button className="btn primary" disabled={noAi || !!s.busy || !issues.some(fixable)} onClick={applyAll}>Fix all with the designer agent</button>
-                <button className="btn" disabled={noAi || !!s.busy || rep?.reviewed} onClick={review}>
-                  {rep?.reviewed ? 'Reviewed by the validator agent' : 'Review only (no fix)'}
+                <button className="btn" disabled={noAi || !!s.busy} onClick={review}
+                  title={rep?.reviewed ? 'Run the validator agent again on this version and replace its review' : 'The validator agent reviews the results without changing the part'}>
+                  {rep?.reviewed ? 'Review again (no fix)' : 'Review only (no fix)'}
                 </button>
               </div>
             </>

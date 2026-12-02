@@ -14,6 +14,7 @@ import math
 import re
 import sys
 import tempfile
+import time
 from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
@@ -469,6 +470,7 @@ def check(code: str, shop: dict, material: str, code_line, review: bool = False,
         "person_items": person,
         "feature_counts": counts,
         "reviewed": review,
+        "reviewed_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime()) if review else None,
         "shop_note": run["shop_note"],
     }
     if review:

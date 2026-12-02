@@ -1,7 +1,7 @@
 """Click through the designer flow in headless Chrome: the usability regressions on stale results and pasted parts
 (usability/round1/README.md #1, #4, #7), then file upload, the shop quote, whole-part checks, machinist limits and
 verdicts, AI buttons without a key, export, reload, API keys typed into the UI, the verdict and grouped cards, removed features, the glossary,
-the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files, dropping a settings file, the ghosted view and steady tabs (sections 8-25). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
+the check-file hand-off, multi-face labels, importing settings onto a revision, the demo's settings files, dropping a settings file, the ghosted view, steady tabs and the cards' source line (sections 8-26). Not a pytest test: it needs a built web/dist, Google Chrome and Playwright.
 
     pip install playwright                       # uses the installed Google Chrome, no browser download
     cd web && npm run build && cd ..
@@ -437,6 +437,10 @@ try:
         before = xs(); page.get_by_role("button", name="Whole part").click(); after = xs()
         page.get_by_role("button", name="Label geometry").click()
         check("intent tabs stay put when switching", before == after == xs(), f"{before} {after}")
+
+        # 26. The cards say where they come from: automatic checks until the validator agent has reviewed this version.
+        go_step1(page); paste(page, corners); click_check(page); t = to_check(page)
+        check("cards say they're automatic checks, not yet reviewed", "Automatic checks only" in t, flat(t))
 
         browser.close()
 finally:

@@ -108,6 +108,7 @@ def analyze(code: str, part: geo.Part, shop: dict, locked: list[str] | None = No
         "bbox_mm": part.bbox,
         "verdict": res.get("verdict"),
         "reviewed": res.get("reviewed", False),
+        "reviewed_at": res.get("reviewed_at"),   # local time of the validator agent's review, if any
         "summary": {
             "issue_count": len(open_issues),
             "high_count": sum(1 for i in open_issues if i["severity"] == "high"),
