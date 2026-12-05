@@ -27,12 +27,51 @@ Deterministic tools measure and verify; the LLM interprets preferences and feedb
 | [`DISCORD_SETUP.md`](DISCORD_SETUP.md) | Connecting a Claude Code session to Discord |
 | [`CLAUDE.md`](CLAUDE.md) | Short guidelines and doc directory for Claude Code sessions |
 
-## Local setup
+## Run the app
 
-```
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -r requirements.txt
-uv pip install --python .venv/bin/python -e "validator[dev,review]" -e "designer[dev]"  # validator (cnc-dfm, cnc-dfm-review on OpenAI or Claude), designer agent; the cost model uses the validator too
+You need Git, Python 3.12 and Node 18+ (on macOS: `brew install python@3.12 node`). Commands are for macOS/Linux; on Windows activate with `.venv\Scripts\activate`.
+
+### 1. Get the code and install
+
+```bash
+git clone https://github.com/CXu0630/AutodeskManufacturing.git
+cd AutodeskManufacturing
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r manusense-gui/requirements.txt
+pip install -e "validator[dev,review]" -e "designer[dev]"
 ```
 
-This installs CadQuery 2.5.2 (the same version as the Modal image), the Modal client and the `cnc-dfm` validator. Check it with `cd validator && ../.venv/bin/python -m pytest` and `../.venv/bin/python tools/golden.py`; `python tools/export_skills.py` (in `validator/`) builds the portable skills bundle in `validator/dist/`. To run Claude Code with Discord, use `./claude-discord.sh` (see [`DISCORD_SETUP.md`](DISCORD_SETUP.md)).
+This installs CadQuery 2.5.2 (the same version as the Modal images), the Modal client, the GUI's server, the `cnc-dfm` validator and the `dfm-designer` agent. The cost model uses these and needs nothing more (only the trained model needs torch).
+
+### 2. Run the GUI
+
+```bash
+cd manusense-gui/web && npm install && npm run build && cd ../..   # once, and after UI changes
+cd manusense-gui/app && python api.py                              # open http://127.0.0.1:8000
+```
+
+The GUI runs the validator and the cost model itself. Try the demo part and test parts in [`usability/`](usability/README.md). The server needs no keys: the designer agent and AI review use your own OpenAI or Anthropic key, and opening CAD or mesh files uses a conversion key, both entered under **API keys** in the top bar. Without them those buttons are disabled; everything else works. Details, and running the UI with live reload: [`manusense-gui/README.md`](manusense-gui/README.md).
+
+### 3. Run the parts from the command line
+
+From the repo root, with `.venv` active:
+
+```bash
+cnc-dfm -C validator run --request fixtures/golden/mixed/request.yaml      # DFM check: probe + evaluate
+cnc-dfm -C validator report --request fixtures/golden/mixed/request.yaml   # report.md, report.json, brief.json in validator/runs/golden-mixed/iter-1/
+python cost-model/predict.py cost-model/examples/bracket.py --material steel --quote 10   # operations, price and a shop quote
+```
+
+These need keys (set them in the environment, never in the repo):
+
+- **AI review and designer agent** (`OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` with `--provider claude` / `--proposer claude`): `cnc-dfm-review` ([`docs/validator.md`](docs/validator.md#pipeline)) and `dfm-designer propose` ([`docs/designer.md`](docs/designer.md#run)).
+- **CAD/mesh → CadQuery** (`CADENA_API_KEY`, issued by the team): `python cadena-cadquery-conversion/cadena_client.py part.step` ([`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md#using-it)).
+
+### 4. Check the install
+
+```bash
+cd validator && python -m pytest && python tools/golden.py
+```
+
+`python tools/export_skills.py` (in `validator/`) builds the portable skills bundle in `validator/dist/`. To run Claude Code with Discord, use `./claude-discord.sh` (see [`DISCORD_SETUP.md`](DISCORD_SETUP.md)).
